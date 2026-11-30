@@ -30,6 +30,12 @@
       "name": "French",
       "nativeName": "Français",
       "direction": "ltr"
+    },
+    {
+      "code": "uk",
+      "name": "Ukrainian",
+      "nativeName": "Українська",
+      "direction": "ltr"
     }
   ]
 }
