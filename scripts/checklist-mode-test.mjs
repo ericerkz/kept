@@ -303,6 +303,29 @@ try {
       assert.doesNotMatch(markdown, /kept-checklist-anchor/);
     }
     console.log(`PASS ${label}: toolbar insertion, tap above/below, double Enter, IME safety, multiple-list placement and boundary safety, Undo/Redo, rich content, offline/recovery, autosave and reopen`);
+    const checkedBelow = await seed('checked below', { noteBody: '', isCbox: true, checkBoxes: [
+      { id: 0, data: 'Open row', done: false, indentLevel: 0 },
+      { id: 1, data: 'Done one', done: true, indentLevel: 0 },
+      { id: 2, data: 'Done two', done: true, indentLevel: 0 }
+    ] });
+    // #190: focus the newly added row, even with completed rows displayed below it.
+    await api('/users/me/preferences', 'PATCH', { moveCompletedChecklistItemsToBottom: true }, token);
+    await page.goto(fixture.origin + '/');
+    await open(checkedBelow.id);
+    const draft = editor.locator('[data-checklist-draft]');
+    await click(draft);
+    if (mobile) await page.keyboard.insertText('N'); // input event, as with a soft keyboard
+    else await page.keyboard.type('N');
+    await page.keyboard.type('ew item');
+    const added = editor.locator('[data-cbox-id="3"]');
+    assert.equal(await added.textContent(), 'New item');
+    assert.equal(await added.evaluate(el => document.activeElement === el), true);
+    assert.equal(await editor.locator('[data-cbox-id="1"]').textContent(), 'Done one');
+    assert.equal(await editor.locator('[data-cbox-id="2"]').textContent(), 'Done two');
+    await close();
+    await saved(checkedBelow.id, note => note.checkBoxes.some(row => row.id === 3 && row.data === 'New item'));
+    console.log(`${label}: new checklist row retains typing focus with completed rows below`);
+
     await context.close();
   }
 } finally {

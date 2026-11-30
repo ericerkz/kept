@@ -37,6 +37,7 @@
     "test:takeout": "node --test server/takeout-zip.test.js server/takeout-import.test.js",
     "test:checklist-sort": "node --test src/app/utils/checklist-sort.test.ts scripts/checklist-sort-editor.test.cjs",
     "test:checklist-remove": "node --test scripts/checklist-remove.test.cjs",
+    "test:checklist-new-item-focus": "node --test scripts/checklist-new-item-focus.test.cjs",
     "test:uuid:http": "node scripts/uuid-http-test.mjs",
     "test:native": "node server/native-client.test.js",
     "test:android-back": "node --test scripts/android-back-navigation.test.cjs",
