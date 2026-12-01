@@ -32,7 +32,7 @@ function load(file) {
     require(id) {
       if (id === '@angular/core') return { Component: decorator, ViewChild: () => () => {}, Input: () => () => {}, HostBinding: () => () => {}, HostListener: () => () => {} };
       if (id.endsWith('/i18n/messages')) return require('../test-support/i18n.cjs');
-      if (/\/(checklist-sort|checkbox-indent|checklist-placement)$/.test(id)) return load(`src/app/utils/${id.split('/').at(-1)}.ts`);
+      if (/\/(checklist-sort|checkbox-indent|checklist-placement|checklist-paste)$/.test(id)) return load(`src/app/utils/${id.split('/').at(-1)}.ts`);
       return {};
     }
   });
@@ -313,4 +313,27 @@ test('the menus and toolbar are wired as designed', () => {
   const en = JSON.parse(fs.readFileSync('translations/en.json', 'utf8')).shared;
   for (const key of ['input.checklist_actions', 'input.checklist_removed', 'input.remove_checklist', 'input.remove_checklist_count.one',
     'input.remove_checklist_count.other', 'code.convert_to_text']) assert.ok(en[key], key);
+});
+
+
+test('pasted-list conversion Undo only acts on the unchanged editor session', () => {
+  for (const change of ['none', 'row', 'draft', 'body', 'title', 'session', 'destroyed']) {
+    const editor = Object.create(InputComponent.prototype);
+    const snapshot = { titleHtml: '', bodyHtml: '', checkBoxes: [{ id: 1, data: 'Tea' }], drafts: {} };
+    const replaced = [];
+    Object.assign(editor, { editorGeneration: 1, destroyed: false,
+      checklistModeSnapshot: () => snapshot,
+      replaceChecklist: (id, text) => replaced.push([id, text()]) });
+    editor.offerPastedListAsText('list', '- Tea\n- Coffee');
+    const action = snackbars.at(-1).onActionClick;
+    if (change === 'row') snapshot.checkBoxes[0].data = 'Tea with milk';
+    if (change === 'draft') snapshot.drafts.list = 'Another item';
+    if (change === 'body') snapshot.bodyHtml = 'Later writing';
+    if (change === 'title') snapshot.titleHtml = 'New title';
+    if (change === 'session') editor.editorGeneration++;
+    if (change === 'destroyed') editor.destroyed = true;
+    action();
+    assert.equal(replaced.length, change === 'none' ? 1 : 0, change);
+    if (change === 'none') assert.deepEqual(replaced[0], ['list', '<div>- Tea</div><div>- Coffee</div>']);
+  }
 });
