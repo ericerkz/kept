@@ -96,8 +96,8 @@ try {
   assert.equal(await composer.locator('.note-title[contenteditable]').innerText(), 'An article & more');
   const body = composer.locator('.note-body[contenteditable]').first();
   assert.match(await body.innerText(), /First paragraph\.\n+Second/);
-  assert.equal(await body.evaluate(el => el.querySelector('a[href]')?.getAttribute('href') || el.querySelector('[data-url]')?.dataset.url),
-    'https://news.example.test/story?id=7&ref=home');
+  assert.equal(await body.locator('.editor-link-preview-slot').getAttribute('data-url'), 'https://news.example.test/story?id=7&ref=home');
+  await body.locator('.editor-link-preview-slot .editor-link-preview-card').waitFor();
   const windowType = await worker.evaluate(async origin => (await chrome.windows.getAll({ populate: true }))
     .find(win => win.tabs.some(tab => tab.url?.startsWith(origin)))?.type, fixture.origin);
   assert.equal(windowType, 'popup', 'opens in its own small window');

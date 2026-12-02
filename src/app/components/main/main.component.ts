@@ -366,9 +366,12 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.destroyed || (!this.auth.isLocal && !this.auth.currentUser)) return;
     const quickAdd = this.quickAdd.take();
     if (!quickAdd) return;
+    // Just a page: save the link alone, so the note shows as its large preview
+    // card, which has the page's title. Selected text keeps the title above it.
+    const linkOnly = !!quickAdd.url && !quickAdd.text && this.preferences.value.richLinkPreviews;
     this.Shared.widgetCreateRequested.next({
       requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      type: 'plain', title: quickAdd.title, bodyHtml: quickAddBodyHtml(quickAdd)
+      type: 'plain', title: linkOnly ? '' : quickAdd.title, bodyHtml: quickAddBodyHtml(quickAdd)
     });
   }
 

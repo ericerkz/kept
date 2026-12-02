@@ -48,9 +48,9 @@ try {
     assert.equal(await title(page).innerText(), 'Reading <img src=x onerror="window.pwned=1"> list');
     assert.equal(await page.evaluate(() => window.pwned), undefined);
     assert.match(await body(page).innerText(), /First line\nSecond line/);
-    // The link shows as a link, or as its preview card.
-    assert.equal(await body(page).evaluate(el => el.querySelector('a[href]')?.getAttribute('href') || el.querySelector('[data-url]')?.dataset.url),
-      'https://example.com/article?a=1&b=2');
+    // The link shows as its preview card, as it will in the saved note.
+    assert.equal(await body(page).locator('.editor-link-preview-slot').getAttribute('data-url'), 'https://example.com/article?a=1&b=2');
+    await body(page).locator('.editor-link-preview-slot .editor-link-preview-card').waitFor();
     await page.waitForTimeout(1500);
     assert.ok(!(await notes()).some(note => note.noteTitle.includes('Reading')), 'opening the link saves nothing by itself');
     await composer(page).locator('.close-btn').click();
@@ -63,6 +63,27 @@ try {
     assert.match(saved.noteBody, /href="https:\/\/example\.com\/article\?a=1&amp;b=2"/);
     assert.ok(!/<img/i.test(saved.noteTitle));
     console.log('PASS signed in: filled in, text only, saved on close');
+    await context.close();
+  }
+
+  // Just a page, nothing selected: the link alone, shown as its large card.
+  {
+    const { context, page } = await open();
+    const url = 'https://example.com/only-a-page';
+    await page.goto(link({ title: 'Only a page', url }));
+    await body(page).locator('.editor-link-preview-card').waitFor();
+    assert.equal(await title(page).innerText(), '', 'the card has the page\'s title');
+    assert.equal(await body(page).locator('.editor-link-preview-slot').getAttribute('data-url'), url);
+    await composer(page).locator('.close-btn').click();
+    let saved;
+    for (let i = 0; i < 50 && !saved; i++) {
+      saved = (await notes()).find(note => note.noteBody?.includes('only-a-page'));
+      if (!saved) await page.waitForTimeout(200);
+    }
+    assert.ok(saved, 'closing saves the note');
+    assert.equal(saved.noteTitle, '');
+    await page.locator(`app-notes .note-main--link-only`).first().waitFor();
+    console.log('PASS just a page: saved as a link note');
     await context.close();
   }
 

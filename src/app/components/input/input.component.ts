@@ -457,6 +457,7 @@ export class InputComponent implements OnInit {
   private fillQuickAdd({ title = '', bodyHtml = '' }: WidgetCreateRequest) {
     this.noteTitle.nativeElement.textContent = title
     this.setEditorBodyHtml(bodyHtml)
+    this.hydrateEditorLinkPreviews()
     this.updateInputLength({ title: this.noteTitle.nativeElement.innerHTML.length, body: this.noteBody?.nativeElement.innerHTML.length || 0 })
     this.untouchedQuickAdd = true
   }
