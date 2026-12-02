@@ -461,9 +461,11 @@ export class InputComponent implements OnInit {
     void this.saveQuickAdd(!!quickAdd?.closeWhenSaved)
   }
 
-  // Once the note reaches the server, say so. A window opened just for it (by
-  // the browser extension) then closes after a moment, unless the user moves
-  // the mouse in it or types: then it stays open for them to add to the note.
+  // Say it's saved as soon as it's saved in this browser. A window opened just
+  // for it (by the browser extension) then closes once the note has also
+  // reached the server, which can take longer when Kept first syncs on opening,
+  // unless the user moves the mouse in it or types: then it stays open for them
+  // to add to the note.
   quickAddSaved = false
 
   private async saveQuickAdd(closeWindow: boolean) {
@@ -478,15 +480,15 @@ export class InputComponent implements OnInit {
     try {
       const saved = await this.saveNote(false)
       const syncId = this.newNoteSyncId
-      if (saved === false || !syncId || generation !== this.editorGeneration) return
-      if (!(await this.notesService.waitUntilSent(syncId, 15000)) || this.destroyed || generation !== this.editorGeneration) return
+      if (saved === false || !syncId || this.destroyed || generation !== this.editorGeneration) return
+      const sent = this.notesService.waitUntilSent(syncId, 30000)
       this.quickAddSaved = true
       this.cd.detectChanges()
       await new Promise(resolve => setTimeout(resolve, 1950))
       if (this.destroyed) return
       this.quickAddSaved = false
       this.cd.detectChanges()
-      if (closeWindow && !stay && generation === this.editorGeneration) window.close()
+      if (closeWindow && await sent && !stay && !this.destroyed && generation === this.editorGeneration) window.close()
     } finally {
       for (const type of events) window.removeEventListener(type, keepOpen, { capture: true })
     }

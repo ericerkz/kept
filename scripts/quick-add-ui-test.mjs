@@ -159,6 +159,25 @@ try {
     await staying.close({ runBeforeUnload: true });
     await waitForNote(page, note => note.noteBody?.includes('example.com/stays') && note.noteBody.includes('my thoughts'));
     console.log('PASS close=1: closes once saved, or stays open for more');
+
+    // A slow server: "Saved" shows as soon as the note is saved in the browser,
+    // and the window waits for the server before it closes.
+    const slow = route => setTimeout(() => route.continue().catch(() => {}), 4000);
+    await context.route('**/api/sync/mutations', slow);
+    await context.route('**/api/notes', route => route.request().method() === 'POST' ? slow(route) : route.continue());
+    const waiting = await popup({ title: 'Slow server', url: 'https://example.com/slow' });
+    const waitingClosed = waiting.waitForEvent('close', { timeout: 20000 });
+    await composer(waiting).waitFor();
+    const shownAt = Date.now();
+    await savedBar(waiting).waitFor({ timeout: 1500 });
+    assert.ok(Date.now() - shownAt < 1500, 'the animation does not wait for the server');
+    await waiting.waitForTimeout(2500);
+    assert.ok(!waiting.isClosed(), 'the window waits until the server has the note');
+    await waitingClosed;
+    await context.unroute('**/api/sync/mutations');
+    await context.unroute('**/api/notes');
+    await waitForNote(page, note => note.noteBody?.includes('example.com/slow'));
+    console.log('PASS slow server: Saved straight away, closes once the server has it');
     await context.close();
   }
 } finally {
