@@ -36,7 +36,8 @@ try {
     for (const test of [...cases,
       { name: 'join', rows: [row('<b>Alpha</b>', 0), row('<i>Beta</i> tail', 1, 1), row('Child', 2, 2), row('Last', 3)] },
       { name: 'keyboard', rows: [row('First row', 0), row('', 1), row('Wrapped checklist text '.repeat(20), 2), row('Last row', 3)] },
-      { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] }
+      { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] },
+      { name: 'completed-nesting', rows: [row('Milk', 0), row('Eggs', 1, 0, true), row('Bread', 2)] }
     ]) {
       const note = await api('/notes', 'POST', {
         noteTitle: `${label} ${test.name}`, noteBody: '', isCbox: true, pinned: false,
@@ -233,6 +234,33 @@ try {
     assert.deepEqual(await fields.allTextContents(), ['Parent', 'Movable', 'Last'], 'horizontal dragging must preserve row order');
     await close();
     assert.deepEqual((await api(`/notes/${drag.id}`, 'GET', undefined, token)).checkBoxes.map(cb => cb.indentLevel), [0, 0, 0]);
+    const nesting = seeded.find(test => test.name === 'completed-nesting');
+    await open(nesting.id);
+    const bread = editor.locator('[data-cbox-id="2"]');
+    await setCaret(bread, 0);
+    await page.keyboard.press('Tab');
+    assert.equal(await editor.locator('[data-cbox-row-id="2"] .cbox-move-icon').evaluate(el => parseFloat(el.style.marginInlineStart)), 32);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await editor.locator('[data-cbox-row-id="2"] .cbox-move-icon').evaluate(el => parseFloat(el.style.marginInlineStart)), 0);
+    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+    const tick = async id => {
+      const target = editor.locator(`[data-cbox-row-id="${id}"] .cbox-icon`);
+      if (mobile) await target.tap(); else await target.click();
+    };
+    await tick(0); // Milk and Bread enter Completed together.
+    await tick(1); // Eggs leaves Completed without adopting Bread.
+    assert.equal(await bread.evaluate(el => el.classList.contains('cbox-done')), true);
+    await close();
+    const nestedSaved = await api(`/notes/${nesting.id}`, 'GET', undefined, token);
+    assert.deepEqual(nestedSaved.checkBoxes.map(cb => cb.id), [0, 2, 1]);
+    assert.deepEqual(nestedSaved.checkBoxes.map(cb => cb.indentLevel), [0, 1, 0]);
+    assert.deepEqual(nestedSaved.checkBoxes.map(cb => cb.done), [true, true, false]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await open(nesting.id);
+    await tick(0);
+    assert.equal(await bread.evaluate(el => el.classList.contains('cbox-done')), false);
+    await close();
+    assert.deepEqual((await api(`/notes/${nesting.id}`, 'GET', undefined, token)).checkBoxes.map(cb => cb.id), [0, 2, 1]);
     console.log(`PASS ${label}: Enter, Backspace joins, first-row/selection safety, arrow navigation including wrapped/empty rows, formatting, nesting, caret, undo/redo, drag, saved data`);
     await context.close();
   }

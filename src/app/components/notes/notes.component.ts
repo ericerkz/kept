@@ -445,9 +445,11 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private toggleChecklistItemWithChildren(checkBoxes: CheckboxI[] = [], id: number) {
     const index = checkBoxes.findIndex(item => item.id === id)
     if (index < 0) return
+    // Stored subtrees keep the same parent when rows change completion section.
+    const children = descendantIndexes(checkBoxes, index)
     const done = !checkBoxes[index].done
     checkBoxes[index].done = done
-    for (const childIndex of descendantIndexes(checkBoxes, index)) {
+    for (const childIndex of children) {
       checkBoxes[childIndex].done = done
     }
   }

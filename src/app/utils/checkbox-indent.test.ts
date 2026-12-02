@@ -1,7 +1,7 @@
 // node --test src/app/utils/checkbox-indent.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_INDENT_LEVEL, descendantIndexes, maxIndentLevelAt, normalizeIndentLevel, normalizeIndentLevels } from './checkbox-indent.ts';
+import { MAX_INDENT_LEVEL, descendantIndexes, displayedIndentLevelAt, reindentChecklistItems, maxIndentLevelAt, normalizeIndentLevel, normalizeIndentLevels } from './checkbox-indent.ts';
 
 const rows = (...levels: number[]) => levels.map(indentLevel => ({ indentLevel }));
 
@@ -75,4 +75,61 @@ test('separate checklists never share indentation or child completion boundaries
   assert.deepEqual(descendantIndexes(items, 0), [1]);
   assert.deepEqual(normalizeIndentLevels(items).map(item => item.indentLevel), [0, 1, 0, 1]);
   assert.deepEqual(items.map(item => item.indentLevel), [0, 1, 1, 2]);
+});
+
+test('explicit nesting stores the visible parent and child together across completion changes', () => {
+  const original = [
+    { data: 'Milk', done: false, indentLevel: 0 },
+    { data: 'Eggs', done: true, indentLevel: 0 },
+    { data: 'Bread', done: false, indentLevel: 0 },
+    { data: 'Jam', done: true, indentLevel: 1 }
+  ];
+  const nested = reindentChecklistItems(original, 2, 1, { separateDone: true });
+  assert.deepEqual(nested.map(row => row.data), ['Milk', 'Bread', 'Jam', 'Eggs']);
+  assert.deepEqual(nested.map(row => row.indentLevel), [0, 1, 2, 0]);
+  assert.deepEqual(descendantIndexes(nested, 0), [1, 2]);
+  nested.forEach(row => row.done = true);
+  assert.deepEqual(descendantIndexes(nested, 3), [], 'unchecking Eggs cannot adopt Bread');
+  assert.deepEqual(original.map(row => row.data), ['Milk', 'Eggs', 'Bread', 'Jam'], 'input order untouched');
+  assert.equal(original[2].indentLevel, 0, 'input depths untouched');
+});
+
+test('outdenting keeps siblings attached to their original parent', () => {
+  const original = rows(0, 1, 2, 1, 0).map((row, id) => ({ ...row, id }));
+  for (const separateDone of [false, true]) {
+    const result = reindentChecklistItems(original, 1, 0, { separateDone });
+    assert.deepEqual(result.map(row => row.id), [0, 3, 1, 2, 4]);
+    assert.deepEqual(result.map(row => row.indentLevel), [0, 1, 0, 1, 0]);
+    assert.deepEqual(descendantIndexes(result, 0), [1]);
+    assert.deepEqual(descendantIndexes(result, 2), [3]);
+  }
+});
+
+test('Completed nesting uses displayed depths while preserving hidden ancestors', () => {
+  const items = [
+    { id: 0, indentLevel: 0, done: false },
+    { id: 1, indentLevel: 1, done: true },
+    { id: 2, indentLevel: 0, done: true }
+  ];
+  assert.equal(displayedIndentLevelAt(items, 1, { separateDone: true }), 0);
+  const nested = reindentChecklistItems(items, 2, 1, { separateDone: true });
+  assert.deepEqual(nested.map(row => row.indentLevel), [0, 1, 2]);
+  assert.deepEqual(descendantIndexes(nested, 1), [2]);
+  assert.equal(displayedIndentLevelAt(nested, 2, { separateDone: true }), 1);
+});
+
+test('nesting never crosses lists, exceeds maximum depth, or changes rows on a no-op', () => {
+  const items = [
+    { id: 0, listId: 'a', indentLevel: 0 },
+    { id: 1, listId: 'b', indentLevel: 0 },
+    { id: 2, listId: 'b', indentLevel: 0 }
+  ];
+  assert.equal(reindentChecklistItems(items, 1, 1, { separateDone: true }), items);
+  const nested = reindentChecklistItems(items, 2, 1, { separateDone: true });
+  assert.equal(nested[0], items[0]);
+  assert.deepEqual(nested.map(row => row.indentLevel), [0, 0, 1]);
+  assert.equal(reindentChecklistItems(items, -1, 1), items);
+  const deep = rows(0, 1, 2, 3).map((row, id) => ({ ...row, id, done: id === 3 }));
+  deep.push({ id: 4, indentLevel: 0, done: true });
+  assert.equal(reindentChecklistItems(deep, 4, 1, { separateDone: true }), deep);
 });

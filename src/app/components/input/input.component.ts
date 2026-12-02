@@ -31,7 +31,7 @@ import { NoteLockService } from 'src/app/services/note-lock.service';
 import { EncryptedFilesService, type LockChange } from 'src/app/services/encrypted-files.service';
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
-import { MAX_INDENT_LEVEL, descendantIndexes, maxIndentLevelAt, normalizeIndentLevel, normalizeIndentLevels } from 'src/app/utils/checkbox-indent';
+import { MAX_INDENT_LEVEL, descendantIndexes, displayedIndentLevelAt, reindentChecklistItems, normalizeIndentLevel, normalizeIndentLevels, type IndentOptions } from 'src/app/utils/checkbox-indent';
 import { sortChecklistItems } from 'src/app/utils/checklist-sort';
 import { checklistItemHtml, parseChecklistLines, type ChecklistPasteItem } from 'src/app/utils/checklist-paste';
 import { environment } from 'src/environments/environment';
@@ -1262,7 +1262,7 @@ export class InputComponent implements OnInit {
     this.syncCboxDomIntoModel()
     const index = this.checkBoxes.findIndex(item => item.id === id)
     if (index < 0) return false
-    return this.applyCboxIndentLevel(index, this.checkboxIndentLevel(this.checkBoxes[index]) + step, options)
+    return this.applyCboxIndentLevel(index, displayedIndentLevelAt(this.checkBoxes, index, this.indentOptions()) + step, options)
   }
 
   private setCboxIndentLevel(id: number, indentLevel: number, options: { commit?: boolean } = {}) {
@@ -1273,20 +1273,10 @@ export class InputComponent implements OnInit {
   }
 
   private applyCboxIndentLevel(index: number, indentLevel: number, options: { commit?: boolean }) {
-    const currentIndent = this.checkboxIndentLevel(this.checkBoxes[index])
-    const nextIndent = Math.min(normalizeIndentLevel(indentLevel), maxIndentLevelAt(this.checkBoxes, index))
-    if (currentIndent === nextIndent) return false
-
-    // Nested rows keep their relative depth when their parent moves.
-    const delta = nextIndent - currentIndent
-    for (const childIndex of descendantIndexes(this.checkBoxes, index)) {
-      this.checkBoxes[childIndex] = {
-        ...this.checkBoxes[childIndex],
-        indentLevel: normalizeIndentLevel(this.checkboxIndentLevel(this.checkBoxes[childIndex]) + delta)
-      }
-    }
-    this.checkBoxes[index] = { ...this.checkBoxes[index], indentLevel: nextIndent }
-    this.checkBoxes = [...this.checkBoxes]
+    const next = reindentChecklistItems(this.checkBoxes, index, indentLevel, this.indentOptions())
+    if (next === this.checkBoxes) return false
+    if (options.commit !== false) this.pushCboxHistorySnapshot()
+    this.checkBoxes = next
     this.noteToEdit.checkBoxes = this.checkBoxes
     this.cd.detectChanges()
 
@@ -1301,14 +1291,21 @@ export class InputComponent implements OnInit {
     return descendantIndexes(this.checkBoxes, index)
   }
 
+  // Explicit nesting follows the visible section; completion follows the stored tree.
+  private indentOptions(): IndentOptions {
+    return { separateDone: !!this.preferences?.value?.moveCompletedChecklistItemsToBottom }
+  }
+
   private toggleCboxDoneWithChildren(id: number) {
     this.syncCboxDomIntoModel()
     const index = this.checkBoxes.findIndex(x => x.id === id)
     if (index < 0) return false
 
+    // Find the children before the row changes section.
+    const children = this.childIndexesForParent(index)
     const done = !this.checkBoxes[index].done
     this.checkBoxes[index].done = done
-    for (const childIndex of this.childIndexesForParent(index)) {
+    for (const childIndex of children) {
       this.checkBoxes[childIndex].done = done
     }
     this.checkBoxes = [...this.checkBoxes]
@@ -2783,7 +2780,7 @@ export class InputComponent implements OnInit {
     this.cboxTouchIndentHandled = false
     this.cboxTouchStartX = event.clientX
     this.cboxTouchStartY = event.clientY
-    this.cboxTouchStartIndent = this.checkboxIndentLevel(this.checkBoxes.find(cb => cb.id === id))
+    this.cboxTouchStartIndent = displayedIndentLevelAt(this.checkBoxes, this.checkBoxes.findIndex(cb => cb.id === id), this.indentOptions())
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move'
       const row = event.currentTarget as HTMLElement
@@ -4247,7 +4244,7 @@ export class InputComponent implements OnInit {
       this.draggedCboxId = id
       this.dragReadyCboxId = id
       this.cboxTouchDragging = true
-      this.cboxTouchStartIndent = this.checkboxIndentLevel(this.checkBoxes.find(cb => cb.id === id))
+      this.cboxTouchStartIndent = displayedIndentLevelAt(this.checkBoxes, this.checkBoxes.findIndex(cb => cb.id === id), this.indentOptions())
       const row = document.querySelector<HTMLElement>(`[data-cbox-row-id="${id}"]`)
       if (row) {
         this.createCboxDragImage(row, this.cboxTouchStartX, this.cboxTouchStartY)
