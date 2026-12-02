@@ -259,7 +259,9 @@ export class InputComponent implements OnInit {
   private drawingLastPoint?: DrawingPoint
   private drawingResize?: ResizeObserver
   private drawingSelectionStart?: DrawingPoint
-  private movingSelection?: { canvas: HTMLCanvasElement, offset: DrawingPoint, lastRect: DrawingSelection, handle?: string, aspectRatio?: number, fixedPoint?: DrawingPoint }
+  // `base` is the drawing without the lifted piece. Each step redraws it and
+  // places the piece on top, so nothing the piece passes over is erased.
+  private movingSelection?: { canvas: HTMLCanvasElement, base: HTMLCanvasElement, offset: DrawingPoint, lastRect: DrawingSelection, handle?: string, aspectRatio?: number, fixedPoint?: DrawingPoint }
   draggedInlineImage?: HTMLElement
   draggedInlineObject?: HTMLElement
   draggedCboxId?: number;
@@ -3925,17 +3927,12 @@ export class InputComponent implements OnInit {
       const rect = this.normalizeSelection(this.drawingSelection);
       if (rect.w < 1 || rect.h < 1) return;
 
-      const image = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
-      ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
-      
-      const offscreen = document.createElement('canvas');
-      offscreen.width = rect.w;
-      offscreen.height = rect.h;
-      offscreen.getContext('2d')?.putImageData(image, 0, 0);
+      const { piece, base } = this.liftDrawingSelection(ctx, rect);
 
       const point = this.drawingPoint(event);
       this.movingSelection = {
-        canvas: offscreen,
+        canvas: piece,
+        base,
         offset: { x: point.x - rect.x, y: point.y - rect.y },
         lastRect: rect,
         handle,
@@ -3954,6 +3951,22 @@ export class InputComponent implements OnInit {
     }
   }
 
+  // Takes the selected pixels off the canvas: the piece to move, and a copy of
+  // the drawing without it.
+  private liftDrawingSelection(ctx: CanvasRenderingContext2D, rect: DrawingSelection) {
+    const image = ctx.getImageData(rect.x, rect.y, rect.w, rect.h)
+    ctx.clearRect(rect.x, rect.y, rect.w, rect.h)
+    const piece = document.createElement('canvas')
+    piece.width = rect.w
+    piece.height = rect.h
+    piece.getContext('2d')?.putImageData(image, 0, 0)
+    const base = document.createElement('canvas')
+    base.width = ctx.canvas.width
+    base.height = ctx.canvas.height
+    base.getContext('2d')?.drawImage(ctx.canvas, 0, 0)
+    return { piece, base }
+  }
+
   private startDrawingSelection(point: DrawingPoint) {
     try {
       const existing = this.drawingSelection
@@ -3962,16 +3975,11 @@ export class InputComponent implements OnInit {
         if (!ctx) return
         const rect = this.normalizeSelection(existing)
         if (rect.w < 1 || rect.h < 1) return;
-        const image = ctx.getImageData(rect.x, rect.y, rect.w, rect.h)
-        ctx.clearRect(rect.x, rect.y, rect.w, rect.h)
-        
-        const offscreen = document.createElement('canvas');
-        offscreen.width = rect.w;
-        offscreen.height = rect.h;
-        offscreen.getContext('2d')?.putImageData(image, 0, 0);
+        const { piece, base } = this.liftDrawingSelection(ctx, rect)
 
         this.movingSelection = {
-          canvas: offscreen,
+          canvas: piece,
+          base,
           offset: { x: point.x - rect.x, y: point.y - rect.y },
           lastRect: rect
         }
@@ -4023,7 +4031,12 @@ export class InputComponent implements OnInit {
           next.y = Math.round(point.y - this.movingSelection.offset.y);
         }
 
-        ctx.clearRect(this.movingSelection.lastRect.x - 2, this.movingSelection.lastRect.y - 2, this.movingSelection.lastRect.w + 4, this.movingSelection.lastRect.h + 4)
+        // Put back what was under the piece, then draw it at its new place.
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.globalCompositeOperation = 'copy'
+        ctx.drawImage(this.movingSelection.base, 0, 0)
+        ctx.restore()
         if (next.w > 0 && next.h > 0) {
           ctx.imageSmoothingEnabled = true
           ctx.imageSmoothingQuality = 'high'
