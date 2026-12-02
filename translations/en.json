@@ -1713,7 +1713,9 @@
     "widgets.gallery_list_name": "Kept notes",
     "widgets.gallery_note_description": "Shows one note's full content on your Home Screen.",
     "widgets.gallery_note_name": "Kept note",
+    "widgets.hide_ticked_items": "Hide ticked items",
     "widgets.label_type": "Label",
+    "widgets.one_line_per_item": "One line per item",
     "widgets.show": "Show",
     "widgets.show_create_buttons": "Show quick-create buttons",
     "widgets.sort": "Sort"

@@ -5794,6 +5794,10 @@
     "widgets.gallery_note_name": [
       "KeptWidgets/KeptSingleNoteWidget.swift:112"
     ],
+    "widgets.hide_ticked_items": [
+      "KeptWidgets/WidgetConfiguration.swift:67",
+      "KeptWidgets/WidgetConfiguration.swift:145"
+    ],
     "widgets.label_type": [
       "KeptWidgets/WidgetConfiguration.swift:30"
     ],
@@ -5829,6 +5833,10 @@
     ],
     "widgets.note_unavailable": [
       "KeptWidgets/KeptSingleNoteWidget.swift:51"
+    ],
+    "widgets.one_line_per_item": [
+      "KeptWidgets/WidgetConfiguration.swift:66",
+      "KeptWidgets/WidgetConfiguration.swift:144"
     ],
     "widgets.pinned_first": [
       "KeptWidgets/WidgetConfiguration.swift:23"
