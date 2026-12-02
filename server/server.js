@@ -44,6 +44,7 @@ const fullBackup = require('./full-backup');
 const backupRetention = require('./backup-retention');
 const { readTakeoutZip, findKeepJsonEntries } = require('./takeout-zip');
 const { createRequestDeadlines } = require('./request-deadlines');
+const { parseListenTarget, removeStaleSocket } = require('./listen-target');
 
 // Upload clients send flat metadata fields. Never interpret nested objects or
 // attacker-chosen array indexes while parsing multipart field names.
@@ -61,7 +62,9 @@ const requestDeadlines = createRequestDeadlines();
 app.use(requestDeadlines.requestBodyDeadline);
 const { allowLargeUpload } = requestDeadlines;
 const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, app);
-const port = Number(process.env.PORT || 3000);
+// A port number, a Windows named pipe (iisnode) or a Unix socket path (#199).
+const listenTarget = parseListenTarget(process.env.PORT, 3000);
+const port = listenTarget.listen;
 const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const uploadDir = process.env.UPLOAD_DIR || path.join(dataDir, 'uploads');
 const attachmentDir = process.env.ATTACHMENT_DIR || path.join(dataDir, 'attachments');
@@ -4167,7 +4170,9 @@ app.post('/api/auth/browser/adopt', browserSessions.protect, requireAuth, asyncR
 mountOAuthAndMcpRoutes(app, {
   get, all, run, asyncRoute, requireAuth, createSession, browserSessions,
   createUser, getAppSetting, withDatabaseTransaction, registerLimiter,
-  oauthRegistrationLimiter, oauthAuthorizationLimiter, oauthTokenLimiter, internalBaseUrl: `http://127.0.0.1:${port}`
+  oauthRegistrationLimiter, oauthAuthorizationLimiter, oauthTokenLimiter,
+  // Remote MCP calls Kept's own API over a local port; there is none on a pipe or socket.
+  internalBaseUrl: listenTarget.path ? null : `http://127.0.0.1:${port}`
 });
 
 app.get('/api/setup/status', asyncRoute(async (_req, res) => {
@@ -9516,9 +9521,15 @@ init().then(() => {
   startBackupScheduler();
   cleanupStaleTakeoutUploads();
   setInterval(() => workspaceImport.prune().catch(error => console.error('Transfer cleanup failed:', error.message)), 30 * 60 * 1000).unref?.();
+  removeStaleSocket(listenTarget);
   server.listen(port, () => {
-    console.log(`Keep API listening on http://127.0.0.1:${port}`);
-    console.log(`Keep realtime listening on ws://127.0.0.1:${port}/api/realtime`);
+    if (listenTarget.path) {
+      console.log(`Keep API and realtime listening on ${listenTarget.path}`);
+      console.log('Remote MCP connections are unavailable when Kept listens on a pipe or socket.');
+    } else {
+      console.log(`Keep API listening on http://127.0.0.1:${port}`);
+      console.log(`Keep realtime listening on ws://127.0.0.1:${port}/api/realtime`);
+    }
     console.log(`SQLite database: ${dbPath}`);
     scheduleStartupMaintenance();
   });

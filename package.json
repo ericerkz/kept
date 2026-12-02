@@ -102,6 +102,7 @@
     "test:code-blocks:ui": "node scripts/code-blocks-ui-test.mjs",
     "test:sync-leave": "node --test server/sync-leave-shared-note.test.js scripts/sync-refused-mutation.test.cjs",
     "test:upload-timeout": "node --test server/upload-request-timeout.test.js",
+    "test:listen-target": "node --test server/listen-target.test.js",
     "test:review-fixes:ui": "node scripts/review-fixes-ui-test.mjs",
     "test:encrypted-notes": "node --test server/encrypted-notes.test.js server/encrypted-note-removal.test.js src/app/utils/note-crypto.test.ts scripts/note-lock-encryption.test.cjs scripts/encrypted-note-local-restore.test.cjs scripts/encrypted-note-card.test.cjs"
   },
