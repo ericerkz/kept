@@ -45,6 +45,11 @@ type DrawingPoint = { x: number, y: number }
 type DrawingSelection = { x: number, y: number, w: number, h: number }
 type ChecklistModeSnapshot = { titleHtml: string, bodyHtml: string, checkBoxes: CheckboxI[], drafts?: Record<string, string>, isCbox: boolean, isHybridNote: boolean, showTextAfterChecklist: boolean }
 type ChecklistModeChange = { before: ChecklistModeSnapshot, after: ChecklistModeSnapshot }
+type ChecklistTextTouch = {
+  id: number, identifier: number, el: HTMLDivElement, x: number, y: number,
+  moved: boolean, wasFocused: boolean, disabledEditing: boolean,
+  held: boolean, nativeMenu: boolean, hadSelection: boolean
+}
 type PlaceDialogView = 'choose' | 'manage' | 'add' | 'search'
 type PlaceListItem = LocationSavedPlace | { id: 'home-prompt' | 'work-prompt'; name: string; address: string; placeType: SavedPlaceType; prompt: true }
 type EditorAppPlugin = {
@@ -270,7 +275,10 @@ export class InputComponent implements OnInit {
   private cboxTouchStartIndent = 0;
   private pendingCboxFocusPoint?: { id: number, x: number, y: number };
   private pendingCboxFocusRange?: Range;
-  private cboxTextTouch?: { id: number, x: number, y: number, moved: boolean, wasFocused: boolean, disabledEditing: boolean };
+  private cboxTextTouch?: ChecklistTextTouch;
+  private cboxTextHoldTimer?: ReturnType<typeof setTimeout>;
+  // Restore editing before native long-press recognition, without focusing.
+  private static readonly CBOX_TEXT_HOLD_MS = 300;
   private lastCboxTouchToggleAt = 0;
   activePointers: Map<number, { x: number, y: number }> = new Map();
   drawingTransform = { scale: 1, x: 0, y: 0 };
@@ -328,6 +336,7 @@ export class InputComponent implements OnInit {
       }
       this.notePlaceholder.nativeElement.hidden = true; this.noteMain.nativeElement.hidden = false
     } else {
+      this.cancelCboxTextTouch()
       this.notePlaceholder.nativeElement.hidden = false; this.noteMain.nativeElement.hidden = true
     }
   }
@@ -1458,6 +1467,7 @@ export class InputComponent implements OnInit {
   }
 
   reset() {
+    this.cancelCboxTextTouch()
     this.editorGeneration++
     this.checklistModeUndo = []
     this.checklistModeRedo = []
@@ -2350,13 +2360,16 @@ export class InputComponent implements OnInit {
         this.placeCboxCaretAtPoint(el, pending.x, pending.y)
         return
       }
-      const range = document.createRange()
       const sel = window.getSelection()
       if (focusRange && el.contains(focusRange.commonAncestorContainer)) {
         sel?.removeAllRanges()
         sel?.addRange(focusRange)
         return
       }
+      // Native long-press selection owns the caret; don't collapse it to the
+      // end of the row when the browser focuses an editable during the hold.
+      if ((this.cboxTextTouch?.id === focusedId && this.cboxTextTouch.held) || this.hasCboxTextSelection(el)) return
+      const range = document.createRange()
       range.selectNodeContents(el)
       range.collapse(false)
       sel?.removeAllRanges()
@@ -2377,59 +2390,100 @@ export class InputComponent implements OnInit {
   }
 
   cboxTextTouchStart(event: TouchEvent, id: number, el: HTMLDivElement) {
+    this.cancelCboxTextTouch()
+    this.pendingCboxFocusPoint = undefined
+    if (event.touches.length !== 1) return
     const touch = event.touches[0]
-    if (!touch) return
     const wasFocused = document.activeElement === el
-    if (!wasFocused) el.contentEditable = 'false'
-    this.cboxTextTouch = {
-      id,
-      x: touch.clientX,
-      y: touch.clientY,
-      moved: false,
-      wasFocused,
-      disabledEditing: !wasFocused
+    const start: ChecklistTextTouch = {
+      id, identifier: touch.identifier, el,
+      x: touch.clientX, y: touch.clientY,
+      moved: false, wasFocused, disabledEditing: !wasFocused,
+      held: false, nativeMenu: false, hadSelection: this.hasCboxTextSelection(el)
     }
+    this.cboxTextTouch = start
+    if (start.disabledEditing) el.contentEditable = 'false'
+    // Restore editability before native long-press recognition, without
+    // focusing the field or moving its selection (which would open a keyboard).
+    this.cboxTextHoldTimer = setTimeout(() => {
+      this.cboxTextHoldTimer = undefined
+      if (this.cboxTextTouch !== start || start.moved) return
+      if (this.destroyed || !el.isConnected) { this.cancelCboxTextTouch(); return }
+      start.held = true
+      el.contentEditable = 'true'
+      start.disabledEditing = false
+    }, InputComponent.CBOX_TEXT_HOLD_MS)
+  }
+
+  private clearCboxTextHold() {
+    if (this.cboxTextHoldTimer !== undefined) clearTimeout(this.cboxTextHoldTimer)
+    this.cboxTextHoldTimer = undefined
+  }
+
+  private cancelCboxTextTouch() {
+    this.clearCboxTextHold()
+    if (this.cboxTextTouch?.disabledEditing) this.cboxTextTouch.el.contentEditable = 'true'
+    this.cboxTextTouch = undefined
+  }
+
+  private hasCboxTextSelection(el: HTMLDivElement) {
+    const selection = window.getSelection()
+    return !!(selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode
+      && el.contains(selection.anchorNode) && el.contains(selection.focusNode))
+  }
+
+  cboxTextContextMenu(id: number, el: HTMLDivElement) {
+    const start = this.cboxTextTouch
+    if (!start || start.id !== id || start.moved) return
+    this.clearCboxTextHold()
+    start.nativeMenu = true
+    this.pendingCboxFocusPoint = undefined
+    el.contentEditable = 'true'
+    start.disabledEditing = false
   }
 
   cboxTextTouchMove(event: TouchEvent, id: number, el: HTMLDivElement) {
-    const touch = event.touches[0]
     const start = this.cboxTextTouch
-    if (!touch || !start || start.id !== id) return
-    const dx = Math.abs(touch.clientX - start.x)
-    const dy = Math.abs(touch.clientY - start.y)
-    if (dx <= 10 && dy <= 10) return
+    if (!start || start.id !== id) return
+    if (event.touches.length !== 1) { this.cancelCboxTextTouch(); return }
+    const touch = event.touches[0]
+    if (touch.identifier !== start.identifier) return
+    if (Math.abs(touch.clientX - start.x) <= 10 && Math.abs(touch.clientY - start.y) <= 10) return
 
-    start.moved = true
+    this.clearCboxTextHold()
     this.pendingCboxFocusPoint = undefined
-    if (!start.wasFocused && document.activeElement === el) el.blur()
-  }
-
-  cboxTextTouchCancel(id: number, el: HTMLDivElement) {
-    if (this.cboxTextTouch?.id === id) {
-      if (this.cboxTextTouch.disabledEditing) el.contentEditable = 'true'
-      this.cboxTextTouch = undefined
+    // Movement may be adjusting the OS selection, rather than scrolling.
+    if (!start.moved && (start.nativeMenu || this.hasCboxTextSelection(el))) return
+    start.moved = true
+    if (!start.wasFocused) {
+      // This also covers a scroll that starts after the 300ms hold expired.
+      el.contentEditable = 'false'
+      start.disabledEditing = true
+      if (document.activeElement === el) el.blur()
     }
   }
 
+  cboxTextTouchCancel(id: number, el: HTMLDivElement) {
+    if (this.cboxTextTouch?.id === id) this.cancelCboxTextTouch()
+  }
+
   focusCboxFromTouch(event: TouchEvent, id: number, el: HTMLDivElement) {
-    const touch = event.changedTouches[0]
-    if (!touch) return
     const start = this.cboxTextTouch
-    this.cboxTextTouch = undefined
     if (!start || start.id !== id) return
-    if (start.disabledEditing) el.contentEditable = 'true'
-    const dx = Math.abs(touch.clientX - start.x)
-    const dy = Math.abs(touch.clientY - start.y)
-    if (start.moved || dx > 10 || dy > 10) {
+    const touch = Array.from(event.changedTouches).find(touch => touch.identifier === start.identifier)
+    if (!touch) return
+    this.cancelCboxTextTouch()
+    const moved = start.moved || Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10
+    if (moved && !start.wasFocused && !start.nativeMenu && !this.hasCboxTextSelection(el) && document.activeElement === el) el.blur()
+    if (start.held || start.nativeMenu || moved || (!start.hadSelection && this.hasCboxTextSelection(el))) {
+      // A long press belongs to the system menu/selection. Never turn its
+      // release into our ordinary tap-to-place-caret operation.
       this.pendingCboxFocusPoint = undefined
-      if (!start.wasFocused && document.activeElement === el) el.blur()
       return
     }
 
     this.pendingCboxFocusPoint = { id, x: touch.clientX, y: touch.clientY }
-    if (document.activeElement !== el) {
-      el.focus({ preventScroll: true })
-    }
+    if (document.activeElement !== el) el.focus({ preventScroll: true })
     requestAnimationFrame(() => {
       const pending = this.pendingCboxFocusPoint
       if (pending && pending.id === id && document.activeElement === el) {
@@ -4494,6 +4548,7 @@ export class InputComponent implements OnInit {
   //? isEditing  -----------------------------------------------------------
 
   innerData(note: NoteI) {
+    this.cancelCboxTextTouch()
     this.checklistModeUndo = []
     this.checklistModeRedo = []
     this.notePhClick()
@@ -5241,6 +5296,7 @@ export class InputComponent implements OnInit {
   ngOnDestroy() {
     this.destroyed = true;
     this.clearComposerDraft();
+    this.cancelCboxTextTouch();
     document.removeEventListener('visibilitychange', this.visibilitySave)
     window.removeEventListener('pagehide', this.flushAutosave)
     for (const handle of this.backgroundSaveHandles) void handle.remove()

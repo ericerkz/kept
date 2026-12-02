@@ -38,7 +38,8 @@ try {
       { name: 'keyboard', rows: [row('First row', 0), row('', 1), row('Wrapped checklist text '.repeat(20), 2), row('Last row', 3)] },
       { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] },
       { name: 'completed-nesting', rows: [row('Milk', 0), row('Eggs', 1, 0, true), row('Bread', 2)] },
-      { name: 'undo-typing', rows: [row('Milk', 0), row('Second', 1)] }
+      { name: 'undo-typing', rows: [row('Milk', 0), row('Second', 1)] },
+      { name: 'touch-selection', rows: [row('Long press this checklist text', 0)] }
     ]) {
       const note = await api('/notes', 'POST', {
         noteTitle: `${label} ${test.name}`, noteBody: '', isCbox: true, pinned: false,
@@ -282,6 +283,42 @@ try {
     await open(undoTyping.id);
     assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed'], 'Undo must not autosave stale text');
     await close();
+    if (mobile) {
+      const touchNote = seeded.find(test => test.name === 'touch-selection');
+      await open(touchNote.id);
+      const text = editor.locator('[data-cbox-id="0"]');
+      const dispatchTouch = async (type, y = 100) => text.evaluate((el, { type, y }) => {
+        const touch = new Touch({ identifier: 1, target: el, clientX: 100, clientY: y });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+          touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }));
+      }, { type, y });
+      await text.evaluate(el => { el.blur(); window.getSelection().removeAllRanges(); });
+      await dispatchTouch('touchstart');
+      await page.waitForFunction(() => document.querySelector('app-input .note-main:not([hidden]) [data-cbox-id="0"]')?.contentEditable === 'true');
+      await text.evaluate(el => {
+        el.focus();
+        const range = document.createRange(); range.setStart(el.firstChild, 0); range.setEnd(el.firstChild, 4);
+        const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        return new Promise(resolve => setTimeout(resolve, 0)); // The delayed focus handler must preserve selection.
+      });
+      await dispatchTouch('touchmove', 160);
+      await dispatchTouch('touchend', 160);
+      assert.equal(await page.evaluate(() => window.getSelection().toString()), 'Long');
+      assert.equal(await text.evaluate(el => el.contentEditable), 'true');
+
+      await text.evaluate(el => { el.blur(); window.getSelection().removeAllRanges(); });
+      await dispatchTouch('touchstart');
+      await page.waitForFunction(() => document.querySelector('app-input .note-main:not([hidden]) [data-cbox-id="0"]')?.contentEditable === 'true');
+      await dispatchTouch('touchmove', 160);
+      assert.equal(await text.evaluate(el => el.contentEditable), 'false', 'a slow-start scroll must disable editing again');
+      await dispatchTouch('touchend', 160);
+      assert.equal(await text.evaluate(el => document.activeElement === el), false);
+      assert.equal(await text.evaluate(el => el.contentEditable), 'true');
+      await text.tap();
+      assert.equal(await text.evaluate(el => document.activeElement === el), true, 'a subsequent ordinary tap still works');
+      await close();
+    }
     console.log(`PASS ${label}: Enter, Backspace joins, first-row/selection safety, arrow navigation including wrapped/empty rows, formatting, nesting, caret, undo/redo, drag, saved data`);
     await context.close();
   }
