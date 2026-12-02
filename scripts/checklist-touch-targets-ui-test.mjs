@@ -116,6 +116,46 @@ try {
       await context.close();
       console.log('mouse: compact checklist layout unchanged passed.');
     }
+
+    // Touch, note cards in the list: compact previews like with a mouse, each
+    // checkbox level with its text (a 44px box there put the text above it).
+    {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+      const session = await (await context.request.get(fixture.origin + '/api/auth/browser/session')).json();
+      assert.ok((await context.request.post(fixture.origin + '/api/auth/browser/login', {
+        data: credentials, headers: { 'X-CSRF-Token': session.csrfToken, Origin: fixture.origin }
+      })).ok());
+      await context.addInitScript(() => localStorage.setItem('kept_notification_permission_prompt_dismissed', '1'));
+      const page = await context.newPage();
+      await page.goto(fixture.origin);
+      const card = page.locator('app-notes .note-container').filter({ hasText: 'Touch target check' }).first();
+      await card.locator('.overview-cbox-row').first().waitFor();
+      await page.waitForTimeout(500);
+      const rows = await card.locator('.overview-cbox-row').evaluateAll(elements => elements.map(row => {
+        const box = row.querySelector('.cbox-icon').getBoundingClientRect();
+        const text = row.querySelector('.overview-cbox-note');
+        const line = parseFloat(getComputedStyle(text).lineHeight);
+        const top = text.getBoundingClientRect().top;
+        return { width: box.width, height: box.height, mask: getComputedStyle(row.querySelector('.cbox-icon')).maskSize,
+          offset: Math.abs((box.top + box.height / 2) - (top + line / 2)), row: row.getBoundingClientRect().height };
+      }));
+      assert.ok(rows.length >= 2);
+      for (const row of rows) {
+        assert.deepEqual([row.width, row.height, row.mask], [24, 24, '18px 18px'], 'card checkboxes stay compact');
+        assert.ok(row.offset <= 4, `each checkbox is level with its first line of text (off by ${row.offset}px)`);
+        assert.ok(row.row < 44);
+      }
+      // Ticking from the card still works with a tap.
+      const breadBox = card.locator('.overview-cbox-row').filter({ hasText: 'Bread' }).locator('.cbox-icon');
+      await breadBox.scrollIntoViewIfNeeded();
+      const box = await breadBox.boundingBox();
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      // Ticked items may move to the collapsed Completed section, so check it's no longer an unticked row.
+      await page.waitForFunction(() => ![...document.querySelectorAll('app-notes .overview-cbox-row')]
+        .some(row => row.textContent.includes('Bread') && !row.querySelector('.cbox-icon.done') && row.getClientRects().length));
+      await context.close();
+      console.log('touch: note cards keep compact, aligned checklist rows passed.');
+    }
   } finally {
     await browser.close();
   }

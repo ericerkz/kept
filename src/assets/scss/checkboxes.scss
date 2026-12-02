@@ -376,4 +376,16 @@ body:not(.light-theme) .cbox-cancel-icon {
     -webkit-mask-size: 22px 22px;
     mask-size: 22px 22px;
   }
+
+  // Note cards in the list are compact previews: keep their checkboxes the
+  // size they are with a mouse, level with the text beside them. A 44px box
+  // there put each item's text above its checkbox. The editor keeps the
+  // larger targets.
+  .overview-cbox-row .cbox-icon {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    -webkit-mask-size: 18px 18px;
+    mask-size: 18px 18px;
+  }
 }
