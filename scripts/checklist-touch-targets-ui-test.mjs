@@ -26,6 +26,13 @@ try {
     })
   });
   assert.ok(note.ok);
+  // An untitled card: its first row makes room for the pin.
+  const untitled = await fetch(fixture.origin + '/api/notes', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` },
+    body: JSON.stringify({ noteTitle: '', noteBody: '', isCbox: true, labels: [], images: [],
+      checkBoxes: [{ id: 1, data: 'Untitled one', done: false }, { id: 2, data: 'Untitled two', done: false }, { id: 3, data: 'Untitled three', done: false }] })
+  });
+  assert.ok(untitled.ok);
 
   const browser = await chromium.launch({ headless: true });
   try {
@@ -131,20 +138,27 @@ try {
       const card = page.locator('app-notes .note-container').filter({ hasText: 'Touch target check' }).first();
       await card.locator('.overview-cbox-row').first().waitFor();
       await page.waitForTimeout(500);
-      const rows = await card.locator('.overview-cbox-row').evaluateAll(elements => elements.map(row => {
+      // The first rendered line of each item's text, measured from the text itself.
+      const measureCard = target => target.locator('.overview-cbox-row').evaluateAll(elements => elements.map(row => {
         const box = row.querySelector('.cbox-icon').getBoundingClientRect();
-        const text = row.querySelector('.overview-cbox-note');
-        const line = parseFloat(getComputedStyle(text).lineHeight);
-        const top = text.getBoundingClientRect().top;
+        const walker = document.createTreeWalker(row.querySelector('.overview-cbox-note'), NodeFilter.SHOW_TEXT);
+        let node; while ((node = walker.nextNode()) && !node.textContent.trim());
+        const range = document.createRange(); range.selectNodeContents(node);
+        const line = [...range.getClientRects()].sort((a, b) => a.top - b.top)[0];
         return { width: box.width, height: box.height, mask: getComputedStyle(row.querySelector('.cbox-icon')).maskSize,
-          offset: Math.abs((box.top + box.height / 2) - (top + line / 2)), row: row.getBoundingClientRect().height };
+          offset: Math.abs((box.top + box.height / 2) - (line.top + line.height / 2)), row: Math.round(row.getBoundingClientRect().height) };
       }));
+      const rows = await measureCard(card);
       assert.ok(rows.length >= 2);
       for (const row of rows) {
         assert.deepEqual([row.width, row.height, row.mask], [24, 24, '18px 18px'], 'card checkboxes stay compact');
-        assert.ok(row.offset <= 4, `each checkbox is level with its first line of text (off by ${row.offset}px)`);
+        assert.ok(row.offset <= 1.5, `each checkbox is centred on its first line of text (off by ${row.offset}px)`);
         assert.ok(row.row < 44);
       }
+      // Untitled cards: the room kept for the pin doesn't make the first row taller.
+      const untitledRows = await measureCard(page.locator('app-notes .note-container').filter({ hasText: 'Untitled one' }).first());
+      assert.equal(new Set(untitledRows.map(row => row.row)).size, 1, `untitled rows are evenly spaced (${untitledRows.map(row => row.row)})`);
+      for (const row of untitledRows) assert.ok(row.offset <= 1.5, `untitled card checkbox centred (off by ${row.offset}px)`);
       // Ticking from the card still works with a tap.
       const breadBox = card.locator('.overview-cbox-row').filter({ hasText: 'Bread' }).locator('.cbox-icon');
       await breadBox.scrollIntoViewIfNeeded();
@@ -154,7 +168,7 @@ try {
       await page.waitForFunction(() => ![...document.querySelectorAll('app-notes .overview-cbox-row')]
         .some(row => row.textContent.includes('Bread') && !row.querySelector('.cbox-icon.done') && row.getClientRects().length));
       await context.close();
-      console.log('touch: note cards keep compact, aligned checklist rows passed.');
+      console.log('touch: note cards keep compact, centred, evenly spaced checklist rows passed.');
     }
   } finally {
     await browser.close();

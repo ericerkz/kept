@@ -339,7 +339,10 @@
         content: '';
         float: right;
         width: 32px;
-        height: 36px;
+        // Keep text clear of the pin, down to its bottom edge (27px into the
+        // row, after 2px row padding and the first line's centring padding).
+        // A one-line first row stays the same height as the others.
+        height: calc(11px + var(--preview-cbox-line-height) / 2);
         margin-left: 4px;
       }
     }
@@ -624,6 +627,9 @@
     line-height: var(--preview-cbox-line-height);
     overflow: hidden;
     padding-inline-start: var(--preview-cbox-note-padding-left);
+    // Centre the first line on the checkbox (24px box, 2px down): 14px less
+    // half a line, so it holds for every preview text size.
+    padding-top: max(0px, calc(14px - var(--preview-cbox-line-height) / 2));
   }
 
   .overview-cbox-content {
