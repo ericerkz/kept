@@ -184,6 +184,11 @@
                 } @else if (user.enabled !== false && auth.currentUser?.id !== user.id) {
                   <button type="button" class="btn-secondary" (click)="toggleUserEnabled(user)">{{ 'user_management.disable' | translate }}</button>
                 }
+                @if (auth.currentUser?.id !== user.id) {
+                  <button type="button" class="btn-secondary role-change" [attr.aria-expanded]="confirmRoleUserId === user.id" (click)="openRoleChange(user)">
+                    {{ (user.role === 'admin' ? 'user_management.make_user' : 'user_management.make_admin') | translate }}
+                  </button>
+                }
                 <button type="button" class="btn-secondary" (click)="openResetPassword(user.id!)">
                   {{(resetPasswordUserId === user.id) ? ('common.cancel' | translate) : ('navbar.reset_password' | translate)}}
                 </button>
@@ -206,6 +211,23 @@
                     <button type="button" class="btn-secondary" (click)="cancelDeleteUser()">{{ 'common.cancel' | translate }}</button>
                   </div>
                 </div>
+              }
+
+              @if (confirmRoleUserId === user.id) {
+                <div class="role-confirmation-inline">
+                  <div class="confirmation-text">
+                    {{ (user.role === 'admin' ? 'user_management.make_value0_a_regular_user_they_will_lose_access_to_user_management' : 'user_management.make_value0_an_administrator_they_will_be_able_to_manage_every_acc') | translate: { value0: (user.displayName || user.username) } }}
+                  </div>
+                  <div class="confirmation-actions">
+                    <button type="button" [disabled]="isChangingRole" (click)="changeRole(user)">
+                      {{ (user.role === 'admin' ? 'user_management.make_user' : 'user_management.make_admin') | translate }}
+                    </button>
+                    <button type="button" class="btn-secondary" (click)="openRoleChange(user)">{{ 'common.cancel' | translate }}</button>
+                  </div>
+                </div>
+              }
+              @if (roleFeedback?.userId === user.id) {
+                <div class="pw-inline-feedback role-feedback" [class.error]="roleFeedback!.error" [class.success]="!roleFeedback!.error" [attr.role]="roleFeedback!.error ? 'alert' : 'status'">{{(roleFeedback!.text) | uiText}}</div>
               }
 
               @if (resetPasswordUserId === user.id) {

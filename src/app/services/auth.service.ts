@@ -798,6 +798,14 @@ export class AuthService implements OnDestroy {
     ));
   }
 
+  async adminSetUserRole(userId: number, role: 'admin' | 'user') {
+    return await firstValueFrom(this.http.patch<UserI>(
+      `${this.apiUrl}/users/${userId}/role`,
+      { role },
+      { headers: this.authHeaders() }
+    ));
+  }
+
   async getRegistrationSettings() {
     return await firstValueFrom(this.http.get<{ selfRegistrationEnabled: boolean, requireApproval: boolean, passwordLoginEnabled?: boolean }>(
       `${this.apiUrl}/settings/registration`

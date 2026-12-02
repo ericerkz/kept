@@ -729,4 +729,4 @@ document.getElementById('approve').onclick=async()=>{const button=document.getEl
 }
 
 module.exports = { initOAuthTables, mountOAuthAndMcpRoutes, oauthTokenCanCallApi, resolveOAuthAccessToken, SUPPORTED_SCOPES,
-  passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration };
+  oidcSettings, passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration };

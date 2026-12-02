@@ -38,7 +38,7 @@ const { initNativeClientSchema, occurrenceId } = require('./native-client');
 const { mountImageProxyRoutes } = require('./image-proxy');
 const { nextRepeatDueAt, isRepeatOccurrence } = require('./reminder-recurrence');
 const { initOAuthTables, mountOAuthAndMcpRoutes, oauthTokenCanCallApi, resolveOAuthAccessToken,
-  passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration } = require('./oauth-mcp');
+  oidcSettings, passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration } = require('./oauth-mcp');
 const mailer = require('./mailer');
 const { createIntegrationRequests } = require('./integration-requests');
 const integrationRequests = createIntegrationRequests();
@@ -4756,6 +4756,35 @@ app.patch('/api/users/:id/toggle-enabled', requireAuth, requireAdmin, asyncRoute
   }
   const updated = await get('SELECT * FROM users WHERE id = ?', [userId]);
   res.json(publicUser(updated));
+}));
+
+// Promote a user to admin or make an admin a regular user (#210), without
+// letting the server lose its last way in.
+app.patch('/api/users/:id/role', requireAuth, requireAdmin, databaseRoute(async (req, res) => {
+  const userId = Number(req.params.id);
+  const role = req.body?.role;
+  if (role !== 'admin' && role !== 'user') return res.status(400).json({ error: 'Role must be user or admin.' });
+  const user = await get('SELECT * FROM users WHERE id = ?', [userId]);
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+  if (req.user.id === userId) return res.status(400).json({ error: 'You cannot change your own role.' });
+  if (role === 'user' && user.role === 'admin') {
+    if (await isOriginalAdminUser(userId)) {
+      return res.status(403).json({ error: 'The original administrator account must stay an administrator.' });
+    }
+    const others = await get(`SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND enabled = 1 AND id != ?`, [userId]);
+    if (others.count < 1) return res.status(400).json({ error: 'At least one administrator account is required.' });
+    // With password sign-in off, the server won't start without an admin linked to SSO.
+    const { issuer } = oidcSettings();
+    if (passwordLoginDisabled() && user.enabled && await get('SELECT 1 FROM oidc_identities WHERE userId = ? AND issuer = ?', [userId, issuer])) {
+      const linked = await get(`SELECT COUNT(*) AS count FROM users JOIN oidc_identities ON oidc_identities.userId = users.id
+        WHERE users.role = 'admin' AND users.enabled = 1 AND users.id != ? AND oidc_identities.issuer = ?`, [userId, issuer]);
+      if (linked.count < 1) {
+        return res.status(400).json({ error: 'Password sign-in is off, so at least one administrator must be linked to single sign-on.' });
+      }
+    }
+  }
+  if (user.role !== role) await run('UPDATE users SET role = ? WHERE id = ?', [role, userId]);
+  res.json(publicUser(await get('SELECT * FROM users WHERE id = ?', [userId])));
 }));
 
 // Public, generic managed-hosting metadata: whether this instance is

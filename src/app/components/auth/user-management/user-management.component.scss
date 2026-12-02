@@ -753,3 +753,42 @@ h1 { margin-bottom: 0; }
 }
 
 
+
+// ── Role change (#210) ───────────────────────────────────────────────────
+.role-confirmation-inline {
+  margin-top: 12px;
+  padding: 12px;
+  width: 100%;
+  border: 1px solid #5f6368;
+  border-radius: 8px;
+  animation: fadeIn 0.2s ease-out;
+
+  .confirmation-text {
+    color: #e8eaed;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .confirmation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    button {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+  }
+}
+
+.role-feedback {
+  margin-top: 8px;
+  width: 100%;
+}
+
+:host-context(.light-theme) {
+  .role-confirmation-inline {
+    border-color: #dadce0;
+    .confirmation-text { color: #202124; }
+  }
+}

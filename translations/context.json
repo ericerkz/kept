@@ -3752,6 +3752,9 @@
     "user_management.control_whether_new_visitors_can_register_their_own_accounts_and_": [
       "src/app/components/auth/user-management/user-management.component.html"
     ],
+    "user_management.could_not_change_the_role": [
+      "src/app/components/auth/user-management/user-management.component.ts"
+    ],
     "user_management.could_not_create_user": [
       "src/app/components/auth/user-management/user-management.component.ts"
     ],
@@ -3834,6 +3837,18 @@
       "src/app/components/auth/user-management/user-management.component.html"
     ],
     "user_management.lets_you_send_someone_a_link_to_set_up_their_own_username_and_pas": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_admin": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_user": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_value0_a_regular_user_they_will_lose_access_to_user_management": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_value0_an_administrator_they_will_be_able_to_manage_every_acc": [
       "src/app/components/auth/user-management/user-management.component.html"
     ],
     "user_management.manage_subscription": [
@@ -3988,6 +4003,12 @@
     ],
     "user_management.value0_included": [
       "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.value0_is_now_a_regular_user": [
+      "src/app/components/auth/user-management/user-management.component.ts"
+    ],
+    "user_management.value0_is_now_an_administrator": [
+      "src/app/components/auth/user-management/user-management.component.ts"
     ],
     "user_management.view_on_github": [
       "src/app/components/auth/user-management/user-management.component.html"

@@ -42,7 +42,8 @@ async function startFixture({ env = {} } = {}) {
   return {
     origin, directory,
     get output() { return output; },
-    async restart() { await stop(); await start(); },
+    // Optionally restart with extra environment settings (kept for later restarts).
+    async restart(moreEnv) { await stop(); if (moreEnv) env = { ...env, ...moreEnv }; await start(); },
     async sql(statement, args = []) {
       const db = new sqlite3.Database(dbPath);
       try {
