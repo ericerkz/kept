@@ -2,7 +2,7 @@ import { uiText } from '../i18n/messages';
 import { parseDateSearch } from '../../../shared/note-search-date';
 import { MAX_FILE_BYTES, prepareNoteImage } from '../utils/note-images';
 import { applyBinderMembership, applyPersonalOrganization, projectSharedOrganization } from '../utils/shared-note-organization';
-import { attachmentMimeType } from '../utils/attachments';
+import { attachmentMimeType, viewableAttachmentType } from '../utils/attachments';
 import { NoteLockService } from './note-lock.service';
 import { Injectable } from '@angular/core';
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -1036,7 +1036,12 @@ export class NotesService {
     const blob = await firstValueFrom(this.http.get(`${environment.apiUrl}/attachments/${attachment.id}`, {
       headers: this.auth.authHeaders(), responseType: 'blob'
     }));
-    if (this.offlineSync.partition && attachment.syncId) await this.offlineStore.putBlob(this.offlineSync.partition, `attachment:${attachment.syncId}`, blob);
+    // Keeping a copy for offline use is best effort: browsers that can't store
+    // files (Safari private windows) still open and download it.
+    if (this.offlineSync.partition && attachment.syncId) {
+      try { await this.offlineStore.putBlob(this.offlineSync.partition, `attachment:${attachment.syncId}`, blob); }
+      catch (error) { console.warn('Could not keep an offline copy of this attachment', error); }
+    }
     return blob;
   }
 
@@ -1056,6 +1061,32 @@ export class NotesService {
 
   canUseNativeDownloads() {
     return Capacitor.getPlatform() === 'android';
+  }
+
+  // Opening an attachment in a browser tab (#184). The native apps keep
+  // downloading for now. Returns the type to show it as, or '' to download.
+  attachmentViewType(attachment: Pick<NoteAttachmentI, 'originalName'>) {
+    if (Capacitor.isNativePlatform()) return '';
+    const type = viewableAttachmentType(attachment.originalName);
+    // Browsers without a PDF viewer (Chrome on Android) would only show a blank
+    // tab and download it under a random name.
+    if (type === 'application/pdf' && (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== true) return '';
+    return type;
+  }
+
+  // Must run in the click itself: browsers block tabs opened after waiting on
+  // the network. The file is shown in it once it has been fetched.
+  openAttachmentTab() {
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    return tab;
+  }
+
+  showBlobInTab(tab: Window, blob: Blob, type: string) {
+    const url = URL.createObjectURL(new Blob([blob], { type }));
+    tab.location.href = url;
+    // Long enough for the viewer to load and save it.
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
   }
 
   async downloadImage(src: string, filename?: string) {

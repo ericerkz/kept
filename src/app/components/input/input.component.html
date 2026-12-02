@@ -825,9 +825,10 @@
     <div class="attachments-list">
       @for (attachment of attachments; track attachment.syncId || attachment.id) {
         <div class="attachment-card" role="button" tabindex="0"
-          (click)="downloadAttachment(attachment, $event)"
-          (keydown.enter)="downloadAttachment(attachment, $event)"
-          (keydown.space)="downloadAttachment(attachment, $event)">
+          [attr.title]="canOpenAttachment(attachment) ? ('input.open_attachment' | translate) : null"
+          (click)="openAttachment(attachment, $event)"
+          (keydown.enter)="openAttachment(attachment, $event)"
+          (keydown.space)="openAttachment(attachment, $event)">
           <span class="material-symbols-outlined attachment-type">{{attachmentIcon(attachment)}}</span>
           <span class="attachment-name">{{attachment.originalName}}</span>
           <span class="attachment-size">{{formatFileSize(attachment.fileSize)}}</span>

@@ -18,3 +18,15 @@ export function attachmentMimeType(filename: string, type = '') {
   if (!expected || (supplied && supplied !== 'application/octet-stream' && supplied !== 'text/plain' && supplied !== expected)) throw new Error('Choose a supported document, text file or archive.');
   return supplied === 'text/plain' ? supplied : expected;
 }
+
+// Attachments a browser can show (#184): PDFs, and text formats shown as plain
+// text. Never XML or HTML as markup: the file would run with Kept's access.
+const VIEWABLE: Record<string,string> = {
+  pdf:'application/pdf',
+  txt:'text/plain;charset=utf-8',csv:'text/plain;charset=utf-8',md:'text/plain;charset=utf-8',
+  json:'text/plain;charset=utf-8',xml:'text/plain;charset=utf-8'
+};
+export function viewableAttachmentType(filename = '') {
+  const extension = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  return VIEWABLE[extension] || '';
+}

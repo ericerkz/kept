@@ -371,3 +371,18 @@ test('image preparation reports incomplete work and retries only files still mis
   assert.equal(await service.prepare(note()), true);
   assert.deepEqual(fetched, ['one', 'two', 'two'], 'already decrypted images are reused');
 });
+
+test('an encrypted note\'s attachment can be decrypted for viewing without saving it (#184)', async () => {
+  const { service, crypto, files: Files, auth } = loadLockService({ prompts: ['view', 'view'] });
+  const plain = note();
+  const stored = { ...plain, ...(await service.sealOutgoing(await service.createLockFields(plain), plain)) };
+  service.rememberRow(stored, { id: 21, syncId: 'viewable-file', originalName: crypto.ENCRYPTED_FILE_NAME, fileSize: 64, mimeType: 'application/octet-stream' });
+  service.recordFile(stored, 'viewable-file', { name: 'notes.txt', type: 'text/plain', size: 6, kind: 'attachment' });
+  const sealed = await crypto.sealFile(service.dataKey(stored), new Blob(['SECRET']));
+  let saved = 0;
+  const notes = { fetchAttachmentBlob: async row => { assert.equal(row.syncId, 'viewable-file'); return sealed; }, saveBlob: async () => { saved++; } };
+  const files = new Files(service, notes, auth);
+  const blob = await files.decrypted(stored, { syncId: 'viewable-file', originalName: 'notes.txt', mimeType: 'text/plain' });
+  assert.equal(await blob.text(), 'SECRET');
+  assert.equal(saved, 0, 'viewing never saves a copy');
+});

@@ -3593,6 +3593,32 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
   }
 
+  canOpenAttachment(attachment: NoteAttachmentI) {
+    return !!this.notesService.attachmentViewType(attachment)
+  }
+
+  // Clicking an attachment opens files a browser can show in a new tab; the
+  // download button and other file types still download (#184).
+  async openAttachment(attachment: NoteAttachmentI, event: Event, note?: NoteI) {
+    const type = this.notesService.attachmentViewType(attachment)
+    if (!type) return this.downloadAttachment(attachment, event, note)
+    event.preventDefault()
+    event.stopPropagation()
+    const tab = this.notesService.openAttachmentTab()
+    if (!tab) return this.downloadAttachment(attachment, event, note)
+    try {
+      let blob: Blob
+      if (attachment.encrypted && note && this.noteLock.isEncrypted(note)) {
+        this.noteLock.rememberRows(note)
+        blob = await this.encryptedFiles.decrypted(note, attachment)
+      } else blob = await this.notesService.fetchAttachmentBlob(attachment)
+      this.notesService.showBlobInTab(tab, blob, type)
+    } catch (error: any) {
+      tab.close()
+      this.showMessage(error?.error?.error || 'Could not open attachment.')
+    }
+  }
+
   async downloadImage(src: string, filename: string | undefined, event: Event) {
     if (!this.notesService.canUseNativeDownloads()) return
     event.preventDefault()
