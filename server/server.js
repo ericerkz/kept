@@ -1430,6 +1430,12 @@ async function deleteUserAndOwnedData(userId) {
   await run('DELETE FROM users WHERE id = ?', [userId]);
 }
 
+// Emails aren't unique in the database (older servers may already have
+// duplicates), so new accounts are checked here, ignoring case (#209).
+async function emailInUse(email) {
+  return !!await get('SELECT id FROM users WHERE email IS NOT NULL AND LOWER(TRIM(email)) = ?', [String(email).trim().toLowerCase()]);
+}
+
 async function createUser({ username, displayName, password, role, email, enabled, totpSecret, totpBackupCodes }) {
   const cleanUsername = normalizeUsername(username);
   const cleanDisplayName = String(displayName || '').trim() || cleanUsername;
@@ -1451,6 +1457,12 @@ async function createUser({ username, displayName, password, role, email, enable
     const error = new Error('Please enter a valid email address.');
     error.status = 400;
     throw error;
+  }
+  if (await get('SELECT id FROM users WHERE username = ? COLLATE NOCASE', [cleanUsername])) {
+    throw Object.assign(new Error('That username is already taken.'), { status: 409 });
+  }
+  if (cleanEmail && await emailInUse(cleanEmail)) {
+    throw Object.assign(new Error('An account with that email address already exists.'), { status: 409 });
   }
 
   const passwordSalt = randomHex(16);
@@ -4856,6 +4868,7 @@ app.post('/api/users/invite', requireAuth, requireAdmin, inviteLimiter, requireP
   if (!validateEmail(email) || !email) {
     return res.status(400).json({ error: 'A valid email address is required.' });
   }
+  if (await emailInUse(email)) return res.status(409).json({ error: 'An account with that email address already exists.' });
   const role = req.body.role === 'admin' ? 'admin' : 'user';
 
   const token = randomHex(32);

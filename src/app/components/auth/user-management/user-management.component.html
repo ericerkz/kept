@@ -94,6 +94,8 @@
             </button>
           </div>
         </form>
+        @if (createError) { <div class="error global-msg create-user-feedback" role="alert" style="margin-top: 16px;">{{(createError) | uiText}}</div> }
+        @if (createSuccess) { <div class="success global-msg create-user-feedback" role="status" style="margin-top: 16px;">{{(createSuccess) | uiText}}</div> }
       </section>
     </div>
 

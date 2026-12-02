@@ -51,6 +51,8 @@ export class UserManagementComponent implements OnInit {
   isSendingInvite = false;
   inviteError = '';
   inviteSuccess = '';
+  createError = '';
+  createSuccess = '';
 
   // Per-user password reset state
   resetPasswordUserId: number | null = null;
@@ -147,9 +149,12 @@ export class UserManagementComponent implements OnInit {
     } catch {}
   }
 
+  // Shown under the form, not at the top of the page, so it's seen (#209).
   async createUser() {
     this.error = '';
     this.success = '';
+    this.createError = '';
+    this.createSuccess = '';
     this.isSaving = true;
     try {
       await this.auth.createManagedUser(this.username, this.displayName, this.password, this.role, this.email || undefined);
@@ -159,10 +164,10 @@ export class UserManagementComponent implements OnInit {
       this.password = '';
       this.email = '';
       this.role = 'user';
-      this.success = uiText('user_management.user_created');
+      this.createSuccess = uiText('user_management.user_created');
       await this.loadUsers();
     } catch (error) {
-      this.error = this.getErrorMessage(error, 'Could not create user.');
+      this.createError = this.getErrorMessage(error, 'Could not create user.');
     } finally {
       this.isSaving = false;
     }
