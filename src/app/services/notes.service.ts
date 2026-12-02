@@ -481,6 +481,11 @@ export class NotesService {
     return `${protocol}//${window.location.host}${environment.apiUrl}/realtime`;
   }
 
+  // Whether a saved note has reached the server, waiting up to timeoutMs.
+  waitUntilSent(syncId: string, timeoutMs: number) {
+    return this.offlineSync.waitUntilSent(syncId, timeoutMs);
+  }
+
   async add(noteObj: NoteI) {
     if (noteObj.bgColor === undefined) noteObj = { ...noteObj, bgColor: this.auth.defaultNoteColor };
     if (this.offlineSync.writesLocally) {

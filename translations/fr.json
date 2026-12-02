@@ -296,6 +296,7 @@
     "input.place": "Lieu",
     "input.place_not_found_try_a_different_search_or_choose_on_the_map": "Lieu introuvable. Essayez une autre recherche ou choisissez sur la carte.",
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": "La recherche de lieu n'a pas pu aboutir. Réessayez ou choisissez un endroit sur la carte.",
+    "input.quick_add_saved": "Enregistrée",
     "input.redo": "Rétablir",
     "input.relock_note": "Reverrouiller la note",
     "input.reminder_couldn_t_be_saved": "Le rappel n'a pas pu être enregistré",

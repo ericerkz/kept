@@ -371,7 +371,8 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     const linkOnly = !!quickAdd.url && !quickAdd.text && this.preferences.value.richLinkPreviews;
     this.Shared.widgetCreateRequested.next({
       requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      type: 'plain', title: linkOnly ? '' : quickAdd.title, bodyHtml: quickAddBodyHtml(quickAdd)
+      type: 'plain', title: linkOnly ? '' : quickAdd.title, bodyHtml: quickAddBodyHtml(quickAdd),
+      quickAdd: { closeWhenSaved: quickAdd.close }
     });
   }
 

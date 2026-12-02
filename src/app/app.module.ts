@@ -29,6 +29,7 @@ import { LinkPreviewComponent } from './components/link-preview/link-preview.com
 import { UpdateBannerComponent } from './components/update-banner/update-banner.component';
 import { ManagedNoticeBannerComponent } from './components/managed-notice-banner/managed-notice-banner.component';
 import { MergeDialogComponent } from './components/merge-dialog/merge-dialog.component';
+import { QuickAddSavedComponent } from './components/quick-add-saved/quick-add-saved.component';
 import { AuthExpiredInterceptor } from './services/auth-expired.interceptor';
 import { AuthService } from './services/auth.service';
 import { WelcomeComponent } from './components/auth/welcome/welcome.component';
@@ -70,6 +71,7 @@ import { UiTextPipe, UiPluralPipe, UiDatePipe } from './i18n/ui-text.pipe';
         UpdateBannerComponent,
         ManagedNoticeBannerComponent,
         MergeDialogComponent,
+        QuickAddSavedComponent,
     ],
     bootstrap: [AppComponent], imports: [BrowserModule, TranslatePipe,
         FormsModule,

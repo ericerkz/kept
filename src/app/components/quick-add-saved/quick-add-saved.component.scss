@@ -1,0 +1,221 @@
+// A quick add note reached the server. In the two seconds before the
+// extension's window closes, the logo drops in with a squash, winks as the
+// check lands (cheeks glow, sparkles and a heart), wiggles, then hops away.
+// Times are on one 1.9s timeline.
+.quick-add-saved {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  pointer-events: none;
+  font-family: 'Google Sans', Roboto, "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif;
+  background: radial-gradient(circle at 50% 50%, rgb(32 33 36 / 92%) 0, rgb(32 33 36 / 72%) 55%, rgb(32 33 36 / 0%) 100%);
+  animation: quick-add-saved-scrim 1.9s ease both;
+
+  &__stage {
+    position: relative;
+    width: 110px;
+    height: 133px;
+  }
+
+  &__art {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+    animation: quick-add-saved-art 1.9s both;
+  }
+
+  &__wiggle {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+    animation: quick-add-saved-wiggle 0.5s 0.98s ease-in-out both;
+  }
+
+  &__logo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 25%));
+  }
+
+  // The closed eye, over the open one (positions are fractions of the logo).
+  &__wink {
+    position: absolute;
+    left: 59.64%;
+    top: 30.19%;
+    width: 15.65%;
+    height: 12.98%;
+    opacity: 0;
+    animation: quick-add-saved-wink 0.12s 0.58s ease-out forwards;
+  }
+
+  &__cheek {
+    position: absolute;
+    top: 40%;
+    width: 14%;
+    height: 8%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 120 140 / 85%), rgb(255 120 140 / 0%));
+    opacity: 0;
+    animation: quick-add-saved-blush 0.7s 0.58s ease-out both;
+    &--left { left: 18.3%; }
+    &--right { left: 68.6%; }
+  }
+
+  &__check {
+    position: absolute;
+    right: -16px;
+    bottom: -8px;
+    width: 52px;
+    height: 52px;
+    filter: drop-shadow(0 3px 8px rgb(0 0 0 / 25%));
+    animation: quick-add-saved-pop 0.45s 0.6s cubic-bezier(0.34, 1.7, 0.64, 1) both;
+    circle { fill: #34a853; stroke: #fff; stroke-width: 3; }
+    path {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 34;
+      stroke-dashoffset: 34;
+      animation: quick-add-saved-draw 0.3s 0.78s ease-out forwards;
+    }
+  }
+
+  &__ripple {
+    position: absolute;
+    right: -16px;
+    bottom: -8px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 3px solid #34a853;
+    opacity: 0;
+    animation: quick-add-saved-ripple 0.7s 0.7s ease-out both;
+  }
+
+  &__heart {
+    position: absolute;
+    right: -2px;
+    bottom: 26px;
+    width: 22px;
+    height: 22px;
+    fill: #f48fb1;
+    opacity: 0;
+    animation: quick-add-saved-heart 0.9s 0.75s ease-out both;
+  }
+
+  &__sparkle {
+    position: absolute;
+    left: calc(50% - var(--size) / 2);
+    top: calc(50% - var(--size) / 2);
+    width: var(--size);
+    height: var(--size);
+    fill: var(--color);
+    opacity: 0;
+    animation: quick-add-saved-sparkle 0.8s calc(0.62s + var(--delay)) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+
+  &__text {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #e8eaed;
+    animation: quick-add-saved-text 1.9s both;
+  }
+}
+
+:host-context(.light-theme) .quick-add-saved {
+  background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 95%) 0, rgb(255 255 255 / 78%) 55%, rgb(255 255 255 / 0%) 100%);
+  .quick-add-saved__text { color: #202124; }
+}
+
+@keyframes quick-add-saved-scrim {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+// Drop in and squash (0–0.6s), sit, then crouch and hop away (1.55–1.9s).
+@keyframes quick-add-saved-art {
+  0% { transform: translateY(-80px) scale(0.85); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  10% { opacity: 1; }
+  17% { transform: translateY(0) scale(1.12, 0.86); animation-timing-function: ease-out; }
+  24% { transform: translateY(-10px) scale(0.95, 1.06); animation-timing-function: ease-in; }
+  31% { transform: translateY(0) scale(1); }
+  80% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-out; }
+  86% { transform: translateY(4px) scale(1.08, 0.9); animation-timing-function: cubic-bezier(0.4, 0, 1, 1); }
+  100% { transform: translateY(-150px) scale(0.35); opacity: 0; }
+}
+
+@keyframes quick-add-saved-wiggle {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-7deg); }
+  45% { transform: rotate(6deg); }
+  70% { transform: rotate(-3deg); }
+  85% { transform: rotate(1.5deg); }
+}
+
+@keyframes quick-add-saved-wink {
+  from { opacity: 0; transform: scaleY(0.4); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes quick-add-saved-blush {
+  0% { opacity: 0; transform: scale(0.8); }
+  35% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0.45; transform: scale(1); }
+}
+
+@keyframes quick-add-saved-pop {
+  from { transform: scale(0) rotate(-30deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+@keyframes quick-add-saved-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes quick-add-saved-ripple {
+  0% { transform: scale(0.9); opacity: 0; }
+  10% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes quick-add-saved-heart {
+  0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+  25% { transform: translate(-2px, -10px) scale(1.1); opacity: 1; }
+  60% { transform: translate(5px, -26px) scale(1); opacity: 1; }
+  100% { transform: translate(-3px, -46px) scale(0.85); opacity: 0; }
+}
+
+@keyframes quick-add-saved-sparkle {
+  0% { transform: translate(0, 0) scale(0) rotate(0); opacity: 0; }
+  25% { opacity: 1; }
+  60% { transform: translate(var(--x), var(--y)) scale(1) rotate(70deg); opacity: 1; }
+  100% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) * 1.15 + 10px)) scale(0.4) rotate(110deg); opacity: 0; }
+}
+
+// Bounces in after the check (0.75s), leaves with the logo.
+@keyframes quick-add-saved-text {
+  0%, 39% { transform: translateY(12px) scale(0.7); opacity: 0; }
+  46% { transform: translateY(-4px) scale(1.08); opacity: 1; }
+  52% { transform: translateY(0) scale(1); }
+  82% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-14px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-add-saved__art, .quick-add-saved__wiggle, .quick-add-saved__text, .quick-add-saved__check,
+  .quick-add-saved__ripple, .quick-add-saved__heart, .quick-add-saved__sparkle, .quick-add-saved__cheek { animation: none; }
+  .quick-add-saved__wink { animation: none; opacity: 1; }
+  .quick-add-saved__check path { animation: none; stroke-dashoffset: 0; }
+  .quick-add-saved__ripple, .quick-add-saved__heart, .quick-add-saved__sparkle { display: none; }
+}

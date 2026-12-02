@@ -430,7 +430,7 @@ export class InputComponent implements OnInit {
       if (request.type === 'checklist') this.startMobileChecklist()
       else if (request.type === 'drawing') this.startMobileDrawing()
       else requestAnimationFrame(() => this.noteBody?.nativeElement.focus())
-      if (request.type === 'plain' && (request.title || request.bodyHtml)) this.fillQuickAdd(request)
+      if (request.type === 'plain' && request.quickAdd) this.fillQuickAdd(request)
 
       this.cd.detectChanges()
       await new Promise<void>(resolve => {
@@ -452,14 +452,44 @@ export class InputComponent implements OnInit {
     }
   }
 
-  // A note filled in from a quick add link. It's saved when the user closes
-  // it or edits it, never just because the link was opened.
-  private fillQuickAdd({ title = '', bodyHtml = '' }: WidgetCreateRequest) {
+  // A note filled in from a quick add link, saved as soon as it opens.
+  private fillQuickAdd({ title = '', bodyHtml = '', quickAdd }: WidgetCreateRequest) {
     this.noteTitle.nativeElement.textContent = title
     this.setEditorBodyHtml(bodyHtml)
     this.hydrateEditorLinkPreviews()
     this.updateInputLength({ title: this.noteTitle.nativeElement.innerHTML.length, body: this.noteBody?.nativeElement.innerHTML.length || 0 })
-    this.untouchedQuickAdd = true
+    void this.saveQuickAdd(!!quickAdd?.closeWhenSaved)
+  }
+
+  // Once the note reaches the server, say so. A window opened just for it (by
+  // the browser extension) then closes after a moment, unless the user moves
+  // the mouse in it or types: then it stays open for them to add to the note.
+  quickAddSaved = false
+
+  private async saveQuickAdd(closeWindow: boolean) {
+    const generation = this.editorGeneration
+    let stay = false
+    const keepOpen = (event: Event) => {
+      // Ignore the mouse move browsers send when the window opens under the pointer.
+      if (!(event instanceof MouseEvent && event.type === 'pointermove' && !event.movementX && !event.movementY)) stay = true
+    }
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
+    if (closeWindow) for (const type of events) window.addEventListener(type, keepOpen, { capture: true, passive: true })
+    try {
+      const saved = await this.saveNote(false)
+      const syncId = this.newNoteSyncId
+      if (saved === false || !syncId || generation !== this.editorGeneration) return
+      if (!(await this.notesService.waitUntilSent(syncId, 15000)) || this.destroyed || generation !== this.editorGeneration) return
+      this.quickAddSaved = true
+      this.cd.detectChanges()
+      await new Promise(resolve => setTimeout(resolve, 1950))
+      if (this.destroyed) return
+      this.quickAddSaved = false
+      this.cd.detectChanges()
+      if (closeWindow && !stay && generation === this.editorGeneration) window.close()
+    } finally {
+      for (const type of events) window.removeEventListener(type, keepOpen, { capture: true })
+    }
   }
 
   mobileBack() {
@@ -1492,7 +1522,6 @@ export class InputComponent implements OnInit {
   reset() {
     this.cancelCboxTextTouch()
     this.editorGeneration++
-    this.untouchedQuickAdd = false
     this.checklistModeUndo = []
     this.checklistModeRedo = []
     this.clearComposerDraft()
@@ -3021,7 +3050,7 @@ export class InputComponent implements OnInit {
   }
 
   private flushAutosave = () => {
-    if (this.destroyed || !this.noteMain || this.noteMain.nativeElement.hidden || this.untouchedQuickAdd) return
+    if (this.destroyed || !this.noteMain || this.noteMain.nativeElement.hidden) return
     if (this.currentNoteId() || this.canSaveNote) void this.saveNote(false)
   }
 
@@ -5231,10 +5260,7 @@ export class InputComponent implements OnInit {
   //? -----------------------------------------------------------
 
   saveNoteSubscription?: Subscription
-  private untouchedQuickAdd = false
-  private touchQuickAdd = () => { this.untouchedQuickAdd = false }
   ngAfterViewInit() {
-    this.noteMain.nativeElement.addEventListener('input', this.touchQuickAdd)
     this.autoSaveSubscription = this.autoSaveSubject.pipe(debounceTime(550)).subscribe(generation => {
       // A closed draft's timer must not save the next, still-blank composer.
       if (generation === this.editorGeneration) this.flushAutosave()

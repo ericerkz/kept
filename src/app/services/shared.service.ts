@@ -14,8 +14,9 @@ import { BindersService } from './binders.service';
 import { environment } from 'src/environments/environment';
 declare var Snackbar: any
 export type WidgetCreateType = 'plain' | 'checklist' | 'drawing'
-// title and bodyHtml fill in a new plain note (the quick add link).
-export type WidgetCreateRequest = { requestId: string; type: WidgetCreateType; title?: string; bodyHtml?: string }
+// A quick add link fills in a new plain note with title and bodyHtml, and may
+// ask for its window to close once the note is saved.
+export type WidgetCreateRequest = { requestId: string; type: WidgetCreateType; title?: string; bodyHtml?: string; quickAdd?: { closeWhenSaved: boolean } }
 @Injectable({
   providedIn: 'root'
 })

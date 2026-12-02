@@ -1000,6 +1000,9 @@
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": [
       "src/app/components/input/input.component.ts"
     ],
+    "input.quick_add_saved": [
+      "src/app/components/quick-add-saved/quick-add-saved.component.html"
+    ],
     "input.redo": [
       "src/app/components/input/input.component.html"
     ],

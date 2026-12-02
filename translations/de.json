@@ -266,6 +266,7 @@
     "input.place": "Ort",
     "input.place_not_found_try_a_different_search_or_choose_on_the_map": "Ort nicht gefunden. Versuche eine andere Suche oder wähle ihn auf der Karte aus.",
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": "Die Ortssuche konnte nicht abgeschlossen werden. Versuche es erneut oder wähle einen Punkt auf der Karte aus.",
+    "input.quick_add_saved": "Gespeichert",
     "input.redo": "Wiederholen",
     "input.relock_note": "Notiz erneut sperren",
     "input.reminder_couldn_t_be_saved": "Erinnerung konnte nicht gespeichert werden",

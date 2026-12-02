@@ -1,7 +1,8 @@
 // node scripts/quick-add-ui-test.mjs   (needs `npm run build` first)
 // The quick add link, /new#title=…&text=…&url=…, opens a new note filled in
-// with those details (the browser extension uses it). It survives signing in,
-// and the note isn't saved until the user closes or edits it.
+// with those details and saves it (the browser extension uses it). It survives
+// signing in. With close=1, a window opened for it closes once it's saved,
+// unless the user moves the mouse in it or types.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
@@ -37,8 +38,17 @@ try {
   const composer = page => page.locator('app-input .note-main:visible').first();
   const title = page => composer(page).locator('.note-title[contenteditable]');
   const body = page => composer(page).locator('.note-body[contenteditable]').first();
+  const savedBar = page => page.locator('.quick-add-saved', { hasText: 'Saved' });
+  const waitForNote = async (page, find) => {
+    for (let i = 0; i < 50; i++) {
+      const note = (await notes()).find(find);
+      if (note) return note;
+      await page.waitForTimeout(200);
+    }
+    assert.fail('the note is saved');
+  };
 
-  // Signed in, desktop: opens filled in, as text only, and waits for the user.
+  // Signed in, desktop: opens filled in, as text only, and is saved straight away.
   {
     const { context, page } = await open();
     await page.goto(link({ title: 'Reading <img src=x onerror="window.pwned=1"> list', text: 'First line\nSecond line', url: 'https://example.com/article?a=1&b=2' }));
@@ -51,18 +61,17 @@ try {
     // The link shows as its preview card, as it will in the saved note.
     assert.equal(await body(page).locator('.editor-link-preview-slot').getAttribute('data-url'), 'https://example.com/article?a=1&b=2');
     await body(page).locator('.editor-link-preview-slot .editor-link-preview-card').waitFor();
-    await page.waitForTimeout(1500);
-    assert.ok(!(await notes()).some(note => note.noteTitle.includes('Reading')), 'opening the link saves nothing by itself');
-    await composer(page).locator('.close-btn').click();
-    let saved;
-    for (let i = 0; i < 50 && !saved; i++) {
-      saved = (await notes()).find(note => note.noteTitle.includes('Reading'));
-      if (!saved) await page.waitForTimeout(200);
-    }
-    assert.ok(saved, 'closing saves the note');
+    await savedBar(page).waitFor();
+    const saved = await waitForNote(page, note => note.noteTitle.includes('Reading'));
     assert.match(saved.noteBody, /href="https:\/\/example\.com\/article\?a=1&amp;b=2"/);
     assert.ok(!/<img/i.test(saved.noteTitle));
-    console.log('PASS signed in: filled in, text only, saved on close');
+    // Without close=1 the page stays, and closing the note doesn't make another.
+    await page.waitForTimeout(2500);
+    assert.ok(!page.isClosed());
+    await composer(page).locator('.close-btn').click();
+    await page.waitForTimeout(1000);
+    assert.equal((await notes()).filter(note => note.noteTitle.includes('Reading')).length, 1);
+    console.log('PASS signed in: filled in, text only, saved when opened');
     await context.close();
   }
 
@@ -74,14 +83,9 @@ try {
     await body(page).locator('.editor-link-preview-card').waitFor();
     assert.equal(await title(page).innerText(), '', 'the card has the page\'s title');
     assert.equal(await body(page).locator('.editor-link-preview-slot').getAttribute('data-url'), url);
-    await composer(page).locator('.close-btn').click();
-    let saved;
-    for (let i = 0; i < 50 && !saved; i++) {
-      saved = (await notes()).find(note => note.noteBody?.includes('only-a-page'));
-      if (!saved) await page.waitForTimeout(200);
-    }
-    assert.ok(saved, 'closing saves the note');
+    const saved = await waitForNote(page, note => note.noteBody?.includes('only-a-page'));
     assert.equal(saved.noteTitle, '');
+    await composer(page).locator('.close-btn').click();
     await page.locator(`app-notes .note-main--link-only`).first().waitFor();
     console.log('PASS just a page: saved as a link note');
     await context.close();
@@ -97,15 +101,12 @@ try {
     await title(page).waitFor();
     assert.equal(await title(page).innerText(), 'After sign in');
     assert.equal(await body(page).locator('a[href], [data-url]').count(), 0, 'only web links are kept');
-    // Typing counts as saving it, like any new note.
+    await waitForNote(page, note => note.noteTitle === 'After sign in');
+    // Typing afterwards updates the same note.
     await body(page).click();
     await page.keyboard.type('typed');
-    let saved;
-    for (let i = 0; i < 50 && !saved; i++) {
-      saved = (await notes()).find(note => note.noteTitle === 'After sign in');
-      if (!saved) await page.waitForTimeout(200);
-    }
-    assert.ok(saved, 'editing saves the note');
+    await waitForNote(page, note => note.noteTitle === 'After sign in' && note.noteBody.includes('typed'));
+    assert.equal((await notes()).filter(note => note.noteTitle === 'After sign in').length, 1);
     // It opens once: reloading doesn't bring it back.
     await page.goto(fixture.origin + '/');
     await page.locator('app-notes').waitFor();
@@ -115,18 +116,49 @@ try {
     await context.close();
   }
 
-  // Phone: the full-screen composer, and closing a page that was never touched saves nothing.
+  // Phone: the full-screen composer.
   {
-    const before = (await notes()).length;
     const { context, page } = await open({ phone: true });
     await page.goto(link({ text: 'Only a selection' }));
     await body(page).waitFor();
     assert.match(await body(page).innerText(), /Only a selection/);
     assert.ok((await composer(page).boundingBox()).width >= 380, 'the phone composer fills the screen');
-    await page.close({ runBeforeUnload: true });
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    assert.equal((await notes()).length, before, 'closing the tab without touching it saves nothing');
-    console.log('PASS phone: opens full screen, untouched isn\'t saved');
+    await waitForNote(page, note => note.noteBody?.includes('Only a selection'));
+    console.log('PASS phone: opens full screen, saved');
+    await context.close();
+  }
+
+  // close=1 in a window opened for it, as the bookmarklet does: it closes once
+  // the note is saved, or stays open if the mouse moves in it.
+  {
+    const { context, page } = await open();
+    await page.goto(fixture.origin + '/');
+    const popup = async details => {
+      const [opened] = await Promise.all([context.waitForEvent('page'),
+        page.evaluate(url => { window.open(url, '_blank', 'width=520,height=720'); }, link({ ...details, close: 1 }))]);
+      opened.setDefaultTimeout(15000);
+      return opened;
+    };
+    const closing = await popup({ title: 'Closes by itself', url: 'https://example.com/closes' });
+    const closed = closing.waitForEvent('close', { timeout: 15000 });
+    await savedBar(closing).waitFor();
+    await closed;
+    await waitForNote(page, note => note.noteBody?.includes('example.com/closes'));
+
+    const staying = await popup({ title: 'Stays open', text: 'Some text', url: 'https://example.com/stays' });
+    await composer(staying).waitFor();
+    await staying.mouse.move(100, 200);
+    await staying.mouse.move(140, 260);
+    await savedBar(staying).waitFor();
+    await staying.waitForTimeout(3500);
+    assert.ok(!staying.isClosed(), 'moving the mouse keeps it open');
+    await body(staying).getByText('Some text').click();
+    await staying.keyboard.press('End');
+    await staying.keyboard.type(' my thoughts');
+    await staying.waitForTimeout(1500);
+    await staying.close({ runBeforeUnload: true });
+    await waitForNote(page, note => note.noteBody?.includes('example.com/stays') && note.noteBody.includes('my thoughts'));
+    console.log('PASS close=1: closes once saved, or stays open for more');
     await context.close();
   }
 } finally {

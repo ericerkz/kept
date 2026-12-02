@@ -1,6 +1,7 @@
 // node scripts/browser-extension-test.mjs   (needs `npm run build` first)
 // Loads browser-extension/ into Chromium: set the server address on its
-// options page, then save a page and its selected text into a new note.
+// options page, then save a page and its selected text into a new note, after
+// which its window closes by itself.
 import assert from 'node:assert/strict';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -67,7 +68,7 @@ try {
 
   // Addresses with characters that need escaping survive the trip.
   assert.equal(await worker.evaluate(() => keptExtension.quickAddUrl('https://kept.example.com/', { title: 'A & B', text: 'x=1&y=2', url: 'javascript:alert(1)' })),
-    'https://kept.example.com/new#title=A+%26+B&text=x%3D1%26y%3D2');
+    'https://kept.example.com/new#title=A+%26+B&text=x%3D1%26y%3D2&close=1');
 
   // Sign in to Kept in this browser, then save a page with text selected.
   const session = await (await context.request.get(fixture.origin + '/api/auth/browser/session')).json();
@@ -91,6 +92,10 @@ try {
   });
   const kept = await opened;
   kept.setDefaultTimeout(15000);
+  const closed = kept.waitForEvent('close', { timeout: 20000 });
+  const windowType = await worker.evaluate(async origin => (await chrome.windows.getAll({ populate: true }))
+    .find(win => win.tabs.some(tab => tab.url?.startsWith(origin)))?.type, fixture.origin);
+  assert.equal(windowType, 'popup', 'opens in its own small window');
   const composer = kept.locator('app-input .note-main:visible').first();
   await composer.locator('.note-title[contenteditable]').waitFor();
   assert.equal(await composer.locator('.note-title[contenteditable]').innerText(), 'An article & more');
@@ -98,18 +103,19 @@ try {
   assert.match(await body.innerText(), /First paragraph\.\n+Second/);
   assert.equal(await body.locator('.editor-link-preview-slot').getAttribute('data-url'), 'https://news.example.test/story?id=7&ref=home');
   await body.locator('.editor-link-preview-slot .editor-link-preview-card').waitFor();
-  const windowType = await worker.evaluate(async origin => (await chrome.windows.getAll({ populate: true }))
-    .find(win => win.tabs.some(tab => tab.url?.startsWith(origin)))?.type, fixture.origin);
-  assert.equal(windowType, 'popup', 'opens in its own small window');
-  await composer.locator('.close-btn').click();
+  // It's saved as it opens, says so, and the window closes by itself.
+  await kept.locator('.quick-add-saved', { hasText: 'Saved' }).waitFor();
+  await closed;
+  assert.equal(await worker.evaluate(async origin => (await chrome.windows.getAll({ populate: true }))
+    .some(win => win.tabs.some(tab => tab.url?.startsWith(origin))), fixture.origin), false, 'the window is gone');
   let saved;
   for (let i = 0; i < 50 && !saved; i++) {
     saved = (await notes()).find(note => note.noteTitle === 'An article &amp; more' || note.noteTitle === 'An article & more');
-    if (!saved) await kept.waitForTimeout(200);
+    if (!saved) await new Promise(resolve => setTimeout(resolve, 200));
   }
   assert.ok(saved, 'the note is saved');
   assert.match(saved.noteBody, /news\.example\.test\/story\?id=7&amp;ref=home/);
-  console.log(`PASS saving a page with selected text (extension ${extensionId})`);
+  console.log(`PASS saving a page with selected text, then the window closes (extension ${extensionId})`);
 
   // With no server address set, the button opens the options page instead.
   await worker.evaluate(() => chrome.storage.sync.clear());

@@ -151,6 +151,20 @@ export class OfflineSyncService implements OnDestroy {
     return this.auth.isLocal ? this.auth.workspace.local?.partition || '' : this.currentPartition;
   }
 
+  // True once nothing for this item is waiting to reach the server (or there's
+  // no server), false if it's still waiting after timeoutMs.
+  async waitUntilSent(syncId: string, timeoutMs: number): Promise<boolean> {
+    const until = Date.now() + timeoutMs;
+    for (;;) {
+      if (this.auth.isLocal) return true;
+      const partition = this.currentPartition;
+      if (!partition || this.destroyed) return false;
+      if (!(await this.store.listOutbox(partition)).some(entry => entry.syncId === syncId)) return true;
+      if (Date.now() >= until) return false;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+
   async workspace() {
     await this.auth.workspace.ready;
     if (this.auth.isLocal) {

@@ -3,9 +3,10 @@
 A browser extension for Chrome, Edge and Firefox that saves the page you're on,
 a link or the text you've selected as a note on your Kept server.
 
-It opens your server's quick add link, `/new#title=…&text=…&url=…`, in a small
-window, where Kept shows the new note filled in. Close it to save it, as with
-any new note. The extension never talks to your server itself: it uses the
+It opens your server's quick add link, `/new#title=…&text=…&url=…&close=1`, in
+a small window. Kept saves the new note, says so, and closes the window a
+moment later. Move the mouse in it or start typing and it stays open, so you
+can add to the note. The extension never talks to your server itself: it uses the
 account you're signed in to in that browser, needs no password or token, and
 asks for no access to the sites you visit. It only reads the tab you're on
 when you click it.
@@ -13,7 +14,7 @@ when you click it.
 The same link works without the extension, for example as a bookmarklet:
 
 ```js
-javascript:void open('https://kept.example.com/new#'+new URLSearchParams({title:document.title,url:location.href,text:String(getSelection())}),'kept','width=520,height=720')
+javascript:void open('https://kept.example.com/new#'+new URLSearchParams({title:document.title,url:location.href,text:String(getSelection()),close:1}),'kept','width=520,height=720')
 ```
 
 ## Use it

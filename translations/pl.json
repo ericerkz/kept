@@ -281,6 +281,7 @@
     "input.place": "Miejsce",
     "input.place_not_found_try_a_different_search_or_choose_on_the_map": "Nie znaleziono miejsca. Spróbuj innego wyszukiwania lub wybierz na mapie.",
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": "Nie można ukończyć wyszukiwania miejsca. Spróbuj ponownie lub wybierz miejsce na mapie.",
+    "input.quick_add_saved": "Zapisano",
     "input.redo": "Ponów",
     "input.relock_note": "Zablokuj ponownie notatkę",
     "input.reminder_couldn_t_be_saved": "Nie udało się zapisać przypomnienia",

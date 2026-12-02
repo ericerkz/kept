@@ -1,8 +1,9 @@
 // Save to Kept: opens your Kept server's quick add link, /new#title=…&text=…&url=…,
-// in a small window. Kept fills in a new note and you save it there, already
-// signed in. The extension never talks to the server itself, so it needs no
-// account details and no access to any site: it only reads the tab you're on
-// when you click it (activeTab).
+// in a small window. Kept saves it as a new note, already signed in, says so
+// and closes the window, unless you move the mouse in it or type, to add to the
+// note. The extension never talks to the server itself, so it needs no account
+// details and no access to any site: it only reads the tab you're on when you
+// click it (activeTab).
 
 const MAX_TEXT = 20000;
 
@@ -19,6 +20,7 @@ function quickAddUrl(server, { title = '', text = '', url = '' }) {
   if (title) details.set('title', title);
   if (text) details.set('text', text.slice(0, MAX_TEXT));
   if (url && /^https?:/i.test(url)) details.set('url', url);
+  details.set('close', '1');
   link.hash = details.toString();
   return link.href;
 }

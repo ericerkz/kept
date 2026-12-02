@@ -296,6 +296,7 @@
     "input.place": "מקום",
     "input.place_not_found_try_a_different_search_or_choose_on_the_map": "המקום לא נמצא. יש לנסות חיפוש אחר או לבחור במפה.",
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": "לא ניתן להשלים את חיפוש המקום. יש לנסות שוב או לבחור נקודה במפה.",
+    "input.quick_add_saved": "נשמר",
     "input.redo": "ביצוע מחדש",
     "input.relock_note": "נעילה מחדש של הפתק",
     "input.reminder_couldn_t_be_saved": "לא ניתן לשמור את התזכורת",

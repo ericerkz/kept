@@ -308,6 +308,7 @@
     "input.place": "Місце",
     "input.place_not_found_try_a_different_search_or_choose_on_the_map": "Місце не знайдено. Спробуйте інший запит або виберіть на карті.",
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": "Не вдалося виконати пошук місця. Спробуйте ще раз або виберіть точку на карті.",
+    "input.quick_add_saved": "Збережено",
     "input.redo": "Повторити",
     "input.relock_note": "Заблокувати нотатку знову",
     "input.reminder_couldn_t_be_saved": "Не вдалося зберегти нагадування",
