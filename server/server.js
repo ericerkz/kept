@@ -1,6 +1,7 @@
 const { notePositionsForOrder } = require('../shared/note-order');
 const { mergeChecklists } = require('../shared/checklist-merge');
 const { applyChecklistItemChange } = require('./checklist-items');
+const { sendCompressedJson } = require('./compressed-json');
 const { imagePreview } = require('./image-preview');
 const { secretValue } = require('./secret-files');
 const { plainText, urlsOutsideCode, imageSources, validateEmail, stripTrailingSlashes } = require('./text-utils');
@@ -5920,7 +5921,7 @@ app.get('/api/sync/bootstrap', requireAuth, asyncRoute(async (req, res) => {
     const extra = Number(req.query.protocolVersion) === 2 ? await workspaceSync.resources(req.user.id) : {};
     return { ...await syncSnapshotForUser(req.user.id), ...extra };
   });
-  res.json(snapshot);
+  await sendCompressedJson(req, res, snapshot);
 }));
 
 app.get('/api/sync/changes', requireAuth, asyncRoute(async (req, res) => {
@@ -5996,7 +5997,7 @@ app.get('/api/sync/changes', requireAuth, asyncRoute(async (req, res) => {
     serverTime: Date.now()
   };
   });
-  res.json(payload);
+  await sendCompressedJson(req, res, payload);
 }));
 
 // A save from an up-to-date app carries the checklist it started from

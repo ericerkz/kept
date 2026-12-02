@@ -31,6 +31,7 @@
     "test:attachment-open:ui": "node scripts/attachment-open-test.mjs",
     "test:shared-organization": "node --test server/shared-note-organization.test.js scripts/shared-note-organization.test.cjs",
     "test:sync": "node server/sync-smoke.test.js",
+    "test:sync-compression": "node --test server/sync-compression.test.js",
     "test:managed-hosting": "node server/managed-hosting.test.js",
     "test:backup": "node --test server/full-backup.test.js scripts/server-backup.test.cjs server/backup-retention.test.js server/backup-retention-route.test.js",
     "test:overview-image-checklist": "node --test scripts/overview-image-checklist.test.cjs",

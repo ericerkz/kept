@@ -102,9 +102,13 @@ function harness(t, platform = 'web', initiallyOnline = true) {
   let respond = (method, _url, body) => rx.of(method === 'POST'
     ? { results: body.mutations.map(() => ({ ok: true })), serverTime: clock.now }
     : { changes: [], cursor: 1, hasMore: false, serverTime: clock.now });
-  const http = Object.fromEntries(['get', 'post'].map(method => [method, (url, body) => rx.defer(() => {
+  // Requests that ask for events (the full download, #207) get the response as one.
+  const HttpEventType = { Sent: 0, DownloadProgress: 3, Response: 4 };
+  const http = Object.fromEntries(['get', 'post'].map(method => [method, (url, body, options) => rx.defer(() => {
     requests.push({ method: method.toUpperCase(), url, body, at: clock.now });
-    return respond(method.toUpperCase(), url, body);
+    const response = respond(method.toUpperCase(), url, body);
+    const events = (method === 'get' ? body : options)?.observe === 'events';
+    return events ? response.pipe(rx.map(value => ({ type: HttpEventType.Response, body: value }))) : response;
   })]));
   const errors = [];
   const sandbox = {
@@ -116,7 +120,7 @@ function harness(t, platform = 'web', initiallyOnline = true) {
     if (name.endsWith('/i18n/messages')) return require('../test-support/i18n.cjs');
   if(name.endsWith('/note-images'))return require('../test-support/note-images.cjs').loadNoteImages();
       if (name === '@angular/core') return { Injectable: () => target => target };
-      if (name === '@angular/common/http') return { HttpErrorResponse };
+      if (name === '@angular/common/http') return { HttpErrorResponse, HttpEventType };
       if (name === '@capacitor/core') return {
         Capacitor: { isNativePlatform: () => platform !== 'web', isPluginAvailable: () => platform !== 'web' },
         registerPlugin: () => app
@@ -865,4 +869,59 @@ test('note-only acknowledgements and incoming positions identify affected notes;
  events.length=0;
  h.respond(()=>rx.of({changes:[{sequence:4,resourceType:'label',resourceSyncId:'renamed',operation:'upsert',payload:{id:1,name:'Renamed'}}],cursor:4,hasMore:false}));
  await h.service.syncNow();assert.deepEqual(events,[undefined]);
+});
+
+// #207: a big library from a small server.
+test('the first full download waits while data is still arriving, and gives up only when it stalls', async t => {
+  const h = harness(t);
+  h.store.listNotes = async () => [];
+  let feed;
+  h.respond((_method, url) => url.endsWith('/bootstrap')
+    ? new rx.Observable(subscriber => { feed = subscriber; })
+    : rx.of({ changes: [], cursor: 1, hasMore: false, serverTime: h.clock.now }));
+  await h.login();
+  const HttpEventType = { DownloadProgress: 3, Response: 4 };
+  // Slow but steady: well past the 12-second limit of other requests.
+  for (let second = 0; second < 60; second += 20) {
+    await h.clock.advance(20000);
+    feed.next({ type: HttpEventType.DownloadProgress, loaded: second });
+  }
+  assert.notEqual(h.service.state$.value, 'error', 'still downloading after a minute');
+  feed.next({ type: HttpEventType.Response, body: { notes: [], reminders: [], attachments: [], cursor: 1, serverTime: h.clock.now } });
+  feed.complete();
+  await h.clock.advance(10);
+  assert.equal(h.service.state$.value, 'saved');
+
+  const stalled = harness(t);
+  stalled.store.listNotes = async () => [];
+  stalled.respond((_method, url) => url.endsWith('/bootstrap') ? rx.NEVER : rx.of({ changes: [], cursor: 1, hasMore: false, serverTime: stalled.clock.now }));
+  await stalled.login();
+  await stalled.clock.advance(29000);
+  assert.equal(stalled.service.state$.value, 'syncing');
+  await stalled.clock.advance(2000);
+  // Treated like any timed-out request: shown as offline and retried later.
+  assert.equal(stalled.service.state$.value, 'offline', 'nothing for 30 seconds: give up');
+});
+
+test('notes from the first full download show before their images are cached, which happens a few at a time', async t => {
+  const h = harness(t);
+  h.store.listNotes = async () => [];
+  const notes = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, syncId: `note-${i}`, noteTitle: `Photo ${i}`, images: [{ dataUrl: `/api/uploads/images/photo-${i}.jpg` }] }));
+  h.respond((_method, url) => rx.of(url.endsWith('/bootstrap')
+    ? { notes, reminders: [], attachments: [], cursor: 1, serverTime: h.clock.now }
+    : { changes: [], cursor: 1, hasMore: false, serverTime: h.clock.now }));
+  h.auth.canonicalImageUrl = url => url;
+  h.auth.prepareImageUrl = async url => url;
+  // One image is already on the device; the others never finish downloading.
+  h.store.getBlob = async (_partition, key) => key === 'media:/api/uploads/images/photo-0.jpg' ? new Blob(['cached']) : undefined;
+  const started = [];
+  h.store.cacheMedia = async (_partition, url) => { started.push(url); return new Promise(() => {}); };
+  let shown = 0;
+  h.service.cacheChanged$.subscribe(() => shown++);
+  await h.login();
+  await h.clock.advance(10);
+  assert.ok(shown >= 1, 'the notes were announced');
+  assert.equal(h.service.state$.value, 'saved', 'the sync finished without waiting for images');
+  assert.equal(started.length, 3, 'three images at a time');
+  assert.ok(!started.includes('/api/uploads/images/photo-0.jpg'), 'an image already kept is not downloaded again');
 });

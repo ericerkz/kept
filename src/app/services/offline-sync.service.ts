@@ -1,5 +1,5 @@
 import { prepareNoteImage } from '../utils/note-images';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType, HttpHeaders } from '@angular/common/http';
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { BehaviorSubject, firstValueFrom, Subject, Subscription } from 'rxjs';
@@ -44,6 +44,13 @@ export class OfflineSyncService implements OnDestroy {
   readonly cacheChanged$ = new Subject<NoteCacheChange | void>();
   private readonly apiUrl = environment.apiUrl;
   private readonly syncRequestTimeoutMs = 12000;
+  // The first full download is the whole library: a large one from a small
+  // server over a home connection takes far longer than 12 seconds (#207). It
+  // only gives up when no data has arrived for a while.
+  private readonly snapshotIdleTimeoutMs = 30000;
+  private readonly snapshotMaxMs = 10 * 60_000;
+  private readonly mediaCacheConcurrency = 3;
+  private mediaCaching?: Promise<void>;
   private degradedUntil = 0;
   private connectionUnavailable = !navigator.onLine;
   private retryTimer?: ReturnType<typeof setTimeout>;
@@ -337,12 +344,7 @@ export class OfflineSyncService implements OnDestroy {
 
   async bootstrap() {
     if (!this.currentPartition) return;
-    const snapshot = await this.withTimeout(
-      firstValueFrom(this.http.get<SyncSnapshot>(`${this.apiUrl}/sync/bootstrap`, {
-        headers: this.requestHeaders(), params: { protocolVersion: '2' }
-      })),
-      this.syncRequestTimeoutMs
-    );
+    const snapshot = await this.withTimeout(this.fetchSnapshot(), this.snapshotMaxMs);
     const workspace = this.activeContext?.workspace || await this.workspace();
     await this.store.reconcile(workspace, { snapshot: this.snapshotResources(snapshot), cursor: snapshot.cursor || 0, serverTime: snapshot.serverTime });
     if (snapshot.protocolVersion === 2) {
@@ -351,8 +353,37 @@ export class OfflineSyncService implements OnDestroy {
       try { localStorage.setItem(`kept_sync_protocol:${workspace.partition}`,'2'); } catch {}
     }
     await this.applyCachedPreferences(workspace);
-    await this.cacheSnapshotMedia(snapshot.notes || [],workspace.partition);
+    // Show the notes now; their images are kept for offline use afterwards,
+    // without holding up the notes or the rest of the sync (#207).
     this.cacheChanged$.next();
+    this.cacheSnapshotMediaInBackground(snapshot.notes || [], workspace.partition);
+  }
+
+  private fetchSnapshot() {
+    return new Promise<SyncSnapshot>((resolve, reject) => {
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      let subscription: Subscription | undefined;
+      const finish = () => { clearTimeout(idle); subscription?.unsubscribe(); };
+      const waitForData = () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => {
+          finish();
+          const error = new Error('Request timed out.');
+          error.name = 'KeptRequestTimeout';
+          reject(error);
+        }, this.snapshotIdleTimeoutMs);
+      };
+      subscription = this.http.get<SyncSnapshot>(`${this.apiUrl}/sync/bootstrap`, {
+        headers: this.requestHeaders(), params: { protocolVersion: '2' }, observe: 'events', reportProgress: true
+      }).subscribe({
+        next: event => {
+          waitForData();
+          if (event.type === HttpEventType.Response) { finish(); resolve(event.body as SyncSnapshot); }
+        },
+        error: error => { finish(); reject(error); }
+      });
+      waitForData();
+    });
   }
 
   private async flushOutbox() {
@@ -665,6 +696,13 @@ export class OfflineSyncService implements OnDestroy {
     this.retryTimer = undefined;
   }
 
+  private cacheSnapshotMediaInBackground(notes: NoteI[], partition: string) {
+    // One run at a time; a newer snapshot starts after the current one.
+    const previous = this.mediaCaching || Promise.resolve();
+    const run = this.mediaCaching = previous.then(() => this.cacheSnapshotMedia(notes, partition)).catch(console.error)
+      .finally(() => { if (this.mediaCaching === run) this.mediaCaching = undefined; });
+  }
+
   private async cacheSnapshotMedia(notes: NoteI[],partition = this.currentPartition) {
     if (!this.currentPartition || !navigator.onLine) return;
     const urls = new Set<string>();
@@ -676,12 +714,19 @@ export class OfflineSyncService implements OnDestroy {
         if (match[1]) urls.add(match[1]);
       }
     }
-    for (const url of [...urls]
-      .filter(url => !url.startsWith('data:') && !url.startsWith('blob:'))
-      ) {
+    const queue = [...urls].filter(url => !url.startsWith('data:') && !url.startsWith('blob:'));
+    // A few at a time, skipping images already kept on this device, so a
+    // repeated full download doesn't fetch the whole photo library again.
+    const worker = async () => {
+      for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
+        if (partition !== this.currentPartition || !navigator.onLine) return;
         try {
-          await this.store.cacheMedia(partition, this.auth.canonicalImageUrl(url), await this.auth.prepareImageUrl(url));
+          const canonical = this.auth.canonicalImageUrl(url);
+          if (await this.store.getBlob(partition, `media:${canonical}`)) continue;
+          await this.store.cacheMedia(partition, canonical, await this.auth.prepareImageUrl(url));
         } catch { /* Missing media must not prevent notes from syncing. */ }
       }
+    };
+    await Promise.all(Array.from({ length: this.mediaCacheConcurrency }, worker));
   }
 }
