@@ -76,10 +76,11 @@ function harness(t, platform = 'web', initiallyOnline = true) {
     removeOutbox: async keys => {
       for (let i = queued.length - 1; i >= 0; i--) if (keys.includes(queued[i].key)) queued.splice(i, 1);
     },
-    markUploadStorageBlocked: async (_workspace, entry) => {
+    markUploadStorageBlocked: async (workspace, entry) => store.markUploadBlocked(workspace, entry, 'storage'),
+    markUploadBlocked: async (_workspace, entry, reason) => {
       const current = queued.find(value => value.key === entry.key);
       if (!current) return false;
-      current.blockedBy = 'storage'; return true;
+      current.blockedBy = reason; return true;
     },
     getBlob: async () => new Blob([Buffer.from('89504e470d0a1a0a', 'hex')], { type: 'image/png' }),
     putBlob: async () => {},
@@ -525,7 +526,7 @@ test('a blocked image keeps its dependent note local until retry succeeds', asyn
 });
 
 test('upload authentication and local persistence errors remain real sync errors', async t => {
-  for (const status of [401, 403, 400]) {
+  for (const status of [401, 403, 500]) {
     const h = harness(t);
     await h.login();
     await h.store.enqueue(h.service.partition, 'image.upload', 'image', { url: '/__kept_local_media/photo', filename: 'photo.png' }, h.store.nextStamp());
@@ -539,9 +540,99 @@ test('upload authentication and local persistence errors remain real sync errors
   await h.login();
   await h.store.enqueue(h.service.partition, 'image.upload', 'image', { url: '/__kept_local_media/photo', filename: 'photo.png' }, h.store.nextStamp());
   h.respond(() => failure(507));
-  h.store.markUploadStorageBlocked = async () => { throw new Error('Local storage unavailable'); };
+  h.store.markUploadBlocked = async () => { throw new Error('Local storage unavailable'); };
   await h.service.syncNow();
   assert.equal(h.service.state$.value, 'error');
+});
+
+// #213: one photo the server won't take (or that can't be read on the device)
+// used to stop every other change syncing, in both directions, indefinitely.
+const mediaPayload = type => type === 'image.upload'
+  ? { url: '/__kept_local_media/photo', filename: 'photo.jpg' }
+  : { noteSyncId: 'baseline', filename: 'file.pdf', blobKey: 'file' };
+const syncsEverythingElse = (h, cursor) => (method, url, body) => url.includes('/uploads/images') || url.includes('/attachments')
+  ? rx.throwError(() => new HttpErrorResponse({ status: 400, error: { error: 'Image file is required.' } }))
+  : rx.of(method === 'POST' ? { results: body.mutations.map(() => ({ ok: true })), serverTime: h.clock.now }
+    : { changes: [], cursor, hasMore: false, serverTime: h.clock.now });
+
+for (const platform of ['web', 'ios']) {
+  for (const type of ['image.upload', 'attachment.upload']) {
+    for (const status of [400, 413, 415, 422]) {
+      test(`${platform}: a ${status} on ${type} sets that upload aside while everything else syncs`, async t => {
+        const h = harness(t, platform);
+        await h.login();
+        h.requests.length = 0;
+        await h.store.enqueue(h.service.partition, type, 'media', mediaPayload(type), h.store.nextStamp());
+        await h.store.enqueue(h.service.partition, 'note.upsert', 'text-note', { noteTitle: 'Still syncs' }, h.store.nextStamp());
+        h.respond((method, url, body) => url.includes('/uploads/images') || url.includes('/attachments')
+          ? failure(status) : syncsEverythingElse(h, 2)(method, url, body));
+        await h.service.syncNow();
+        assert.equal(h.service.state$.value, 'saved');
+        assert.equal(h.errors.length, 0);
+        assert.deepEqual(h.queued.map(entry => [entry.type, entry.blockedBy]), [[type, 'rejected']], 'only the upload stays, set aside');
+        assert.equal(h.service.uploadsRejected$.value, 1);
+        assert.equal(h.service.storageBlocked$.value, false);
+        assert.ok(h.requests.some(request => request.url.endsWith('/sync/mutations') && request.body.mutations[0].syncId === 'text-note'), 'other changes go up');
+        assert.equal(h.requests.at(-1).url, '/api/sync/changes', 'and changes still come down');
+
+        // It's retried on the next sync, and clears once the server accepts it.
+        h.respond((method, url, body) => rx.of(url.includes('/uploads/images') ? { url: '/api/uploads/images/photo.jpg' }
+          : url.includes('/attachments') ? { id: 2, syncId: 'media' }
+          : method === 'POST' ? { results: body.mutations.map(() => ({ ok: true })), serverTime: h.clock.now }
+          : { changes: [], cursor: 3, hasMore: false, serverTime: h.clock.now }));
+        await h.service.syncNow();
+        assert.equal(h.queued.length, 0);
+        assert.equal(h.service.uploadsRejected$.value, 0);
+      });
+    }
+  }
+}
+
+test('a photo or file missing or unreadable on the device is set aside instead of stopping sync', async t => {
+  for (const type of ['image.upload', 'attachment.upload']) {
+    for (const stored of [undefined, { size: 3, type: 'image/jpeg', arrayBuffer: async () => { throw new Error('Unable to read form data file'); } }]) {
+      const h = harness(t, 'ios');
+      await h.login();
+      h.requests.length = 0;
+      h.store.getBlob = async () => stored;
+      await h.store.enqueue(h.service.partition, type, 'media', mediaPayload(type), h.store.nextStamp());
+      await h.store.enqueue(h.service.partition, 'note.upsert', 'text-note', { noteTitle: 'Still syncs' }, h.store.nextStamp());
+      h.respond(syncsEverythingElse(h, 2));
+      await h.service.syncNow();
+      assert.equal(h.service.state$.value, 'saved', `${type}, ${stored ? 'unreadable' : 'missing'}`);
+      assert.equal(h.queued.length, 1);
+      assert.equal(h.queued[0].blockedBy, 'rejected');
+      assert.equal(h.service.uploadsRejected$.value, 1);
+      assert.ok(!h.requests.some(request => request.url.includes('/uploads/images') || request.url.includes('/attachments')), 'nothing is sent for it');
+      assert.ok(h.requests.some(request => request.url.endsWith('/sync/mutations')));
+    }
+  }
+});
+
+test('stored photos and files are uploaded from an in-memory copy', async t => {
+  // WebKit can't put a File read back from IndexedDB into a request body, and
+  // the iOS bridge then sent the upload empty. The upload must carry a copy.
+  for (const type of ['image.upload', 'attachment.upload']) {
+    const h = harness(t, 'ios');
+    await h.login();
+    let reads = 0;
+    const bytes = Buffer.from('ffd8ffe000104a46494600', 'hex');
+    const stored = new Blob([bytes], { type: type === 'image.upload' ? 'image/jpeg' : 'application/pdf' });
+    const read = stored.arrayBuffer.bind(stored);
+    stored.arrayBuffer = () => { reads++; return read(); };
+    h.store.getBlob = async () => stored;
+    await h.store.enqueue(h.service.partition, type, 'media', mediaPayload(type), h.store.nextStamp());
+    let sent;
+    h.respond((method, url, body) => {
+      if (url.includes('/uploads/images') || url.includes('/attachments')) { sent = body.get(type === 'image.upload' ? 'image' : 'file'); return rx.of(url.includes('/attachments') ? { id: 2, syncId: 'media' } : { url: '/api/uploads/images/photo.jpg' }); }
+      return rx.of(method === 'POST' ? { results: body.mutations.map(() => ({ ok: true })), serverTime: h.clock.now } : { changes: [], cursor: 2, hasMore: false, serverTime: h.clock.now });
+    });
+    await h.service.syncNow();
+    assert.ok(reads >= 1, `${type}: the stored file was read into memory first`);
+    assert.ok(sent && sent !== stored, `${type}: the upload carries a copy`);
+    assert.deepEqual(Buffer.from(await sent.arrayBuffer()), bytes);
+    assert.equal(h.queued.length, 0);
+  }
 });
 
 test('a late 507 after logout cannot flag a different workspace', async t => {

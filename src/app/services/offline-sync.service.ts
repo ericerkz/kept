@@ -38,6 +38,9 @@ export class OfflineSyncService implements OnDestroy {
   readonly pendingCount$ = new BehaviorSubject(0);
   readonly storageBlocked$ = new BehaviorSubject(false);
   readonly storageFullMessage = "Your server's storage is full - please upgrade or delete some files/images.";
+  // Uploads the server rejected, or whose file can't be read on this device.
+  readonly uploadsRejected$ = new BehaviorSubject(0);
+  readonly uploadRejectedMessage = "A photo or file couldn't be uploaded. It's kept on this device and tried again each time Kept syncs. Your other changes still sync.";
   readonly cacheChanged$ = new Subject<NoteCacheChange | void>();
   private readonly apiUrl = environment.apiUrl;
   private readonly syncRequestTimeoutMs = 12000;
@@ -89,6 +92,7 @@ export class OfflineSyncService implements OnDestroy {
       if (previous !== this.currentPartition) {
         this.clearRetryTimer();
         this.storageBlocked$.next(false);
+        this.uploadsRejected$.next(0);
         this.lastSyncedAt$.next(this.readLastSyncedAt());
         this.pendingRead++;
         this.pendingCount$.next(0);
@@ -282,7 +286,7 @@ export class OfflineSyncService implements OnDestroy {
       const state = await this.store.getSyncState(this.currentPartition);
       const hasCachedNotes = bootstrapIfEmpty && await this.store.hasNotes(this.currentPartition);
       const pending = await this.readPending(identity.partition, identity.epoch);
-      this.storageBlocked$.next(pending.some(entry => entry.blockedBy === 'storage'));
+      this.publishBlockedUploads(pending);
       if (!pending.length && (state.cursor === 0 || (bootstrapIfEmpty && !hasCachedNotes))) {
         await this.bootstrap();
       }
@@ -358,20 +362,26 @@ export class OfflineSyncService implements OnDestroy {
     for (let entry of entries.filter(entry => entry.type === 'image.upload')) {
       let payload = entry.payload as any;
       let blob = await this.store.getBlob(workspace.partition, `media:${payload.url}`);
-      if (!blob) throw new Error('An outgoing image is missing from device storage.');
+      // A photo missing from device storage can never upload. Set it aside
+      // rather than stopping every other change from syncing (#213).
+      if (!blob) { await this.setUploadAside(workspace, entry); continue; }
       // Normalize legacy failed uploads too. Preserve already-supported JPEG
       // bytes so retrying an accepted upload keeps its original content hash.
-      const prepared = await prepareNoteImage(blob, payload.filename || 'image', { keepJpegBytes: true });
+      let prepared: Awaited<ReturnType<typeof prepareNoteImage>>;
+      try { prepared = await prepareNoteImage(blob, payload.filename || 'image', { keepJpegBytes: true }); }
+      catch { await this.setUploadAside(workspace, entry); continue; }
       if (prepared.changed) {
         entry = await this.store.prepareQueuedImage(workspace, entry, prepared.blob, prepared.name);
         payload = entry.payload as any; blob = prepared.blob;
       }
-      const form = new FormData(); form.append('image',blob,payload.filename || 'image'); form.append('operationId',entry.operationId);
+      const body = await this.uploadCopy(blob);
+      if (!body) { await this.setUploadAside(workspace, entry); continue; }
+      const form = new FormData(); form.append('image',body,payload.filename || 'image'); form.append('operationId',entry.operationId);
       try {
         const uploaded = await this.withTimeout(firstValueFrom(this.http.post<{url:string}>(`${this.apiUrl}/uploads/images`,form,{headers:this.requestHeaders()})),this.syncRequestTimeoutMs);
         await this.store.acknowledgeImage(workspace,entry,uploaded.url);
       } catch (error) {
-        await this.keepStorageBlockedUpload(error, workspace, entry);
+        await this.keepBlockedUpload(error, workspace, entry);
       }
     }
     entries = await this.store.listOutbox(workspace.partition);
@@ -404,16 +414,39 @@ export class OfflineSyncService implements OnDestroy {
     if (remainingUploads.length) await this.flushAttachmentUploads(remainingUploads);
     const remaining = await this.store.listOutbox(workspace.partition);
     this.requestHeaders();
-    this.storageBlocked$.next(remaining.some(entry => entry.blockedBy === 'storage'));
+    this.publishBlockedUploads(remaining);
   }
 
-  private async keepStorageBlockedUpload(error: unknown, workspace: Workspace, entry: OutboxEntry) {
-    if (!(error instanceof HttpErrorResponse) || error.status !== 507) throw error;
-    // A 507 proves the server is reachable. It is neither a network outage nor
-    // a reason to discard local media or stop syncing other notes.
+  private publishBlockedUploads(entries: OutboxEntry[]) {
+    this.storageBlocked$.next(entries.some(entry => entry.blockedBy === 'storage'));
+    this.uploadsRejected$.next(entries.filter(entry => entry.blockedBy === 'rejected').length);
+  }
+
+  private async keepBlockedUpload(error: unknown, workspace: Workspace, entry: OutboxEntry) {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    // 507: the server is full. 400/413/415/422: it won't take this file.
+    // Signed-out, permission, server and network errors still stop the sync.
+    const reason = status === 507 ? 'storage' : [400, 413, 415, 422].includes(status) ? 'rejected' : undefined;
+    if (!reason) throw error;
+    // The server answered, so this is neither a network outage nor a reason to
+    // discard local media or stop syncing other notes. It's retried next sync.
     this.requestHeaders();
     this.clearConnectionDegraded();
-    if (await this.store.markUploadStorageBlocked(workspace, entry)) this.storageBlocked$.next(true);
+    if (await this.store.markUploadBlocked(workspace, entry, reason) && reason === 'storage') this.storageBlocked$.next(true);
+  }
+
+  private async setUploadAside(workspace: Workspace, entry: OutboxEntry) {
+    this.requestHeaders();
+    await this.store.markUploadBlocked(workspace, entry, 'rejected');
+  }
+
+  // WebKit can't put a File read back from IndexedDB into a request body
+  // ("Unable to read form data file"). The iOS app's request bridge then sends
+  // the upload empty, which the server rejects (#213). Upload a copy that's
+  // already in memory instead. Returns undefined if the file can't be read.
+  private async uploadCopy(blob: Blob): Promise<Blob | undefined> {
+    try { return new Blob([await blob.arrayBuffer()], { type: blob.type }); }
+    catch { return undefined; }
   }
 
   private noteCacheChange(entries: Array<{ type: string; syncId: string; payload: unknown }>, results?: MutationOutcome[]): NoteCacheChange | undefined {
@@ -496,11 +529,10 @@ export class OfflineSyncService implements OnDestroy {
       const note = await this.store.getNoteBySyncId(this.currentPartition,payload.noteSyncId);
       if (!note?.id || note.id < 0) continue;
       const blob = await this.store.getBlob(workspace.partition, payload.blobKey || `attachment:${entry.syncId}`);
-      if (!blob) {
-        throw new Error('An outgoing attachment is missing from device storage.');
-      }
+      const body = blob && await this.uploadCopy(blob);
+      if (!blob || !body) { await this.setUploadAside(workspace, entry); continue; }
       const formData = new FormData();
-      formData.append('file', blob, payload.filename || (payload as any).originalName || 'attachment');
+      formData.append('file', body, payload.filename || (payload as any).originalName || 'attachment');
       formData.append('operationId', entry.operationId);
       formData.append('syncId', entry.syncId);
       try {
@@ -516,7 +548,7 @@ export class OfflineSyncService implements OnDestroy {
         await this.store.reconcile(workspace,{sent:[entry],results:[{ok:true,operationId:entry.operationId,canonical:attachment as any}]});
         this.cacheChanged$.next();
       } catch (error) {
-        await this.keepStorageBlockedUpload(error, workspace, entry);
+        await this.keepBlockedUpload(error, workspace, entry);
       }
     }
   }

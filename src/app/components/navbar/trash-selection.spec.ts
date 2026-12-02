@@ -43,7 +43,7 @@ describe('Trash selection deletion', () => {
         { provide: AuthService, useValue: {} },
         { provide: OfflineSyncService, useValue: {
           state$: new BehaviorSubject('saved'), pendingCount$: new BehaviorSubject(0),
-          lastSyncedAt$: new BehaviorSubject(null), storageBlocked$: new BehaviorSubject(false)
+          lastSyncedAt$: new BehaviorSubject(null), storageBlocked$: new BehaviorSubject(false), uploadsRejected$: new BehaviorSubject(0)
         } }
       ]
     }).compileComponents();

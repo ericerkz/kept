@@ -53,7 +53,10 @@ export interface OutboxEntry {
   lww: LwwStamp;
   createdAt: number;
   attempts: number;
-  blockedBy?: 'storage';
+  // Uploads set aside so they don't stop other changes syncing: the server is
+  // full ('storage'), or it rejected or can't be sent the file ('rejected').
+  // Both are retried on every sync.
+  blockedBy?: 'storage' | 'rejected';
 }
 
 type StoredResource<T> = {
@@ -307,12 +310,16 @@ export class OfflineStoreService {
   }
 
   async markUploadStorageBlocked(workspace: Workspace, entry: OutboxEntry) {
+    return this.markUploadBlocked(workspace, entry, 'storage');
+  }
+
+  async markUploadBlocked(workspace: Workspace, entry: OutboxEntry, reason: NonNullable<OutboxEntry['blockedBy']>) {
     return this.atomic(['outbox', 'workspaces'], async tx => {
       const meta = await this.request<Workspace | undefined>(tx.objectStore('workspaces').get(workspace.id));
       if (!meta || meta.generation !== workspace.generation || meta.status !== 'active') throw new Error('Obsolete upload response.');
       const current = await this.request<OutboxEntry | undefined>(tx.objectStore('outbox').get(entry.key));
       if (!current) return false; // The person may have deleted it during upload.
-      tx.objectStore('outbox').put({ ...current, blockedBy: 'storage', attempts: current.attempts + 1 });
+      tx.objectStore('outbox').put({ ...current, blockedBy: reason, attempts: current.attempts + 1 });
       return true;
     });
   }

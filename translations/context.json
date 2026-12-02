@@ -2233,13 +2233,10 @@
     "offline_store.workspace_not_found": [
       "src/app/services/offline-store.service.ts"
     ],
+    "offline_sync.a_photo_or_file_couldn_t_be_uploaded_it_s_kept_on_this_device": [
+      "src/app/services/offline-sync.service.ts"
+    ],
     "offline_sync.a_queued_change_could_not_be_synchronized": [
-      "src/app/services/offline-sync.service.ts"
-    ],
-    "offline_sync.an_outgoing_attachment_is_missing_from_device_storage": [
-      "src/app/services/offline-sync.service.ts"
-    ],
-    "offline_sync.an_outgoing_image_is_missing_from_device_storage": [
       "src/app/services/offline-sync.service.ts"
     ],
     "offline_sync.change_refused": [
@@ -3602,6 +3599,9 @@
     "sync.syncing.other": [
       "src/app/utils/sync-status.ts",
       "src/app/components/navbar/navbar.component.html"
+    ],
+    "sync.upload_failed_waiting": [
+      "src/app/utils/sync-status.ts"
     ],
     "sync.waiting.one": [
       "src/app/utils/sync-status.ts"

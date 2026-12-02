@@ -71,7 +71,7 @@ for (const blocked of [false, true]) test(`encrypted replacements precede the ke
   ];
   const calls = [];
   const sync = Object.assign(Object.create(Sync.prototype), { currentPartition: 'test', activeContext: { workspace: { partition: 'test' } },
-    store: { listOutbox: async () => entries }, storageBlocked$: { next: () => {} }, requestHeaders: () => ({}),
+    store: { listOutbox: async () => entries }, storageBlocked$: { next: () => {} }, uploadsRejected$: { next: () => {} }, requestHeaders: () => ({}),
     flushAttachmentUploads: async batch => {
       calls.push(['files', batch.map(e => e.operationId)]);
       if (!blocked) entries = entries.filter(e => !batch.includes(e));
