@@ -21,6 +21,7 @@
     "test:note-swipe:ui": "node scripts/note-swipe-ui-test.mjs",
     "test:mobile-header:ui": "node scripts/mobile-header-layout-test.mjs",
     "test:device-sync-invite:ui": "node scripts/device-sync-invite-layout-test.mjs",
+    "test:release-banner:ui": "node scripts/release-banner-layout-test.mjs",
     "test:bulk-submenu:ui": "node scripts/bulk-submenu-ui-test.mjs",
     "test:sidebar:ui": "node scripts/sidebar-animation-test.mjs",
     "test:label-highlight:ui": "node scripts/label-highlight-test.mjs",

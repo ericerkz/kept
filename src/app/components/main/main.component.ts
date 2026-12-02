@@ -3,7 +3,7 @@ import { NativeWorkspaceService } from 'src/app/services/native-workspace.servic
 import { WorkspaceBackupService } from 'src/app/services/workspace-backup.service';
 import { DeviceServerMoveService } from 'src/app/services/device-server-move.service';
 import { Router } from '@angular/router';
-import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { TimepickerUI, type ConfirmEventData } from 'timepicker-ui';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { KeptAction, KeptActionPlan, KeptPlanExecution, KeptPlanValidation } from 'src/app/interfaces/ai';
@@ -124,7 +124,24 @@ const KeptModelManager = registerPlugin<KeptModelManagerPlugin>('KeptModelManage
     standalone: false
 })
 
-export class MainComponent implements OnInit, OnDestroy {
+export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
+  // The desktop side menu is fixed 94px from the top, below the header. Banners
+  // above the page (a new release, a backup reminder) push the page down, so
+  // the menu starts below them until they scroll away.
+  @ViewChild('layoutRow') private layoutRow?: ElementRef<HTMLElement>;
+  private sidenavTopFrame?: number;
+  private sidenavTopObserver?: ResizeObserver;
+  private readonly scheduleSidenavTop = () => {
+    if (this.sidenavTopFrame !== undefined || this.destroyed) return;
+    this.sidenavTopFrame = requestAnimationFrame(() => {
+      this.sidenavTopFrame = undefined;
+      const row = this.layoutRow?.nativeElement;
+      if (!row) return;
+      const top = `${Math.max(94, Math.round(row.getBoundingClientRect().top + 30))}px`;
+      if (document.documentElement.style.getPropertyValue('--kept-sidenav-top') !== top) document.documentElement.style.setProperty('--kept-sidenav-top', top);
+    });
+  };
+
 
   get nativePhoneLayout() {
     return isNativePhonePlatform();
@@ -328,8 +345,25 @@ export class MainComponent implements OnInit, OnDestroy {
     };
   }
 
+  ngAfterViewInit(): void {
+    this.ngZone.runOutsideAngular(() => {
+      window.addEventListener('scroll', this.scheduleSidenavTop, { capture: true, passive: true });
+      window.addEventListener('resize', this.scheduleSidenavTop, { passive: true });
+      if (typeof ResizeObserver === 'function') {
+        this.sidenavTopObserver = new ResizeObserver(this.scheduleSidenavTop);
+        this.sidenavTopObserver.observe(document.body);
+      }
+      this.scheduleSidenavTop();
+    });
+  }
+
   ngOnDestroy(): void {
     this.destroyed = true;
+    window.removeEventListener('scroll', this.scheduleSidenavTop, { capture: true });
+    window.removeEventListener('resize', this.scheduleSidenavTop);
+    this.sidenavTopObserver?.disconnect();
+    if (this.sidenavTopFrame !== undefined) cancelAnimationFrame(this.sidenavTopFrame);
+    document.documentElement.style.removeProperty('--kept-sidenav-top');
     window.removeEventListener('kept-smart-capture-estimate', this.smartCaptureEstimateEventHandler as EventListener);
     window.removeEventListener('kept-smart-capture-plan', this.smartCaptureEventHandler as EventListener);
     window.removeEventListener('smartCaptureCompleted', this.smartCaptureEventHandler as EventListener);

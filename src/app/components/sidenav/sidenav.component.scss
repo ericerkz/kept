@@ -46,10 +46,11 @@
     display: none;
   }
 
-  // The desktop sidebar is fixed below the 94px app header.
+  // The desktop sidebar is fixed below the 94px app header (lower while a
+  // banner sits above the page; see MainComponent).
   @media (min-width: 600px) {
-    height: calc(100vh - 94px);
-    height: calc(100dvh - 94px);
+    height: calc(100vh - var(--kept-sidenav-top, 94px));
+    height: calc(100dvh - var(--kept-sidenav-top, 94px));
   }
 
   @media (max-width: 599px) {

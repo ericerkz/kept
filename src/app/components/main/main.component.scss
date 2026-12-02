@@ -55,7 +55,8 @@
 
 .sidenav-sticky {
   position: sticky;
-  top: 94px;
+  // Set by MainComponent while a banner sits above the page.
+  top: var(--kept-sidenav-top, 94px);
   align-self: flex-start;
   z-index: 900;
 
@@ -67,7 +68,7 @@
       display: block;
       left: 0;
       position: fixed;
-      top: 94px;
+      top: var(--kept-sidenav-top, 94px);
       width: 280px;
       z-index: 900;
     }
