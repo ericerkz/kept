@@ -946,6 +946,10 @@ export class AuthService implements OnDestroy {
     const theme = this.effectiveTheme;
     document.body.classList.toggle('light-theme', theme === 'light');
     document.documentElement.style.colorScheme = theme;
+    // Installed apps colour the system bars from this: the brand yellow in
+    // light mode, the header's dark grey in dark mode (#214).
+    const barColor = theme === 'light' ? '#feefc3' : '#202124';
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute('content', barColor));
   }
 
   private getStoredSession() {
