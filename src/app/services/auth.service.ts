@@ -176,7 +176,9 @@ export class AuthService implements OnDestroy {
   authHeaders() {
     return this.usesBrowserSession
       ? new HttpHeaders(this.csrfToken ? { 'X-CSRF-Token': this.csrfToken } : {})
-      : new HttpHeaders({ Authorization: `Bearer ${this.token}` });
+      // No header at all before signing in: an empty 'Bearer ' would make a
+      // failed sign-in look like an expired session.
+      : new HttpHeaders(this.token ? { Authorization: `Bearer ${this.token}` } : {});
   }
 
   async initializeBrowserSession() {
