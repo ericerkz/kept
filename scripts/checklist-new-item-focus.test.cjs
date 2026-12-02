@@ -28,6 +28,7 @@ function load(file) {
     require(id) {
       if (id === '@angular/core') return { Component: decorator, ViewChild: () => () => {}, Input: () => () => {}, HostBinding: () => () => {}, HostListener: () => () => {} };
       if (id.endsWith('/i18n/messages')) return require('../test-support/i18n.cjs');
+      if (id.endsWith('/shared/checklist-merge')) return require('../shared/checklist-merge');
       if (/\/(checklist-sort|checkbox-indent|checklist-placement)$/.test(id)) return load(`src/app/utils/${id.split('/').at(-1)}.ts`);
       return {};
     }

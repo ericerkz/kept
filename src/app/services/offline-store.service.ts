@@ -1,10 +1,11 @@
 import { notePositionsForOrder, positionBetweenNotes } from '../../../shared/note-order';
+import { mergeChecklists } from '../../../shared/checklist-merge';
 import { uiText } from '../i18n/messages';
 import { applyBinderMembership, applyPersonalOrganization, projectSharedOrganization } from '../utils/shared-note-organization';
 import { Capacitor } from '@capacitor/core';
 import { Injectable } from '@angular/core';
 import { environment } from 'src/environments/environment';
-import { NoteAttachmentI, NoteI } from '../interfaces/notes';
+import { CheckboxI, NoteAttachmentI, NoteI } from '../interfaces/notes';
 import { ReminderI } from '../interfaces/reminder';
 import type { LocationSavedPlace } from './location-saved-places.service';
 import { createUuid } from '../utils/uuid';
@@ -57,6 +58,9 @@ export interface OutboxEntry {
   // full ('storage'), or it rejected or can't be sent the file ('rejected').
   // Both are retried on every sync.
   blockedBy?: 'storage' | 'rejected';
+  // For note saves: the server's checklist this save started from, so the
+  // server can merge item by item instead of replacing the list (#208).
+  baseCheckBoxes?: CheckboxI[];
 }
 
 type StoredResource<T> = {
@@ -275,8 +279,11 @@ export class OfflineStoreService {
       createdAt: Date.now(),
       attempts: 0
     };
-    const db = await this.open();
-    await this.transaction(db, ['outbox'], 'readwrite', stores => { stores['outbox'].put(entry); });
+    await this.atomic(['outbox', 'baseline'], async tx => {
+      const baseCheckBoxes = type === 'note.upsert' ? await this.checklistBase(tx, partition, syncId) : undefined;
+      if (baseCheckBoxes) entry.baseCheckBoxes = baseCheckBoxes;
+      tx.objectStore('outbox').put(entry);
+    });
     return entry;
   }
 
@@ -630,13 +637,13 @@ export class OfflineStoreService {
     options: MutationOptions = {}
   ): Promise<T> {
     const stamp = this.nextStamp((await this.getSyncState(workspace.partition)).serverOffsetMs);
-    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts'],
+    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts', 'baseline'],
       tx => this.applyMutation(tx, workspace, type, syncId, input, options, stamp));
   }
 
   async trashNotes(workspace: Workspace, syncIds: string[], userId?: number) {
     const offset = (await this.getSyncState(workspace.partition)).serverOffsetMs;
-    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts'], async tx => {
+    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts', 'baseline'], async tx => {
       const affected: NoteI[] = [];
       let leftSharedCount = 0;
       for (const syncId of new Set(syncIds)) {
@@ -652,6 +659,31 @@ export class OfflineStoreService {
       }
       return { affected, leftSharedCount };
     });
+  }
+
+  // The checklist a note save starts from (#208): the server's copy when the
+  // first of this note's still-queued saves was made, or the server's copy now.
+  // Undefined (no merge) for notes the server hasn't seen, or when an earlier
+  // queued save has no recorded base.
+  private async checklistBase(tx: IDBTransaction, partition: string, syncId: string): Promise<CheckboxI[] | undefined> {
+    const queued = await this.request<OutboxEntry[]>(tx.objectStore('outbox').index('partition').getAll(partition));
+    const earlier = queued.filter(entry => entry.type === 'note.upsert' && entry.syncId === syncId)
+      .sort((left, right) => left.createdAt - right.createdAt)[0];
+    if (earlier) return earlier.baseCheckBoxes;
+    const base = await this.request<any>(tx.objectStore('baseline').get(`${partition}|note|${syncId}`));
+    return Array.isArray(base?.value?.checkBoxes) ? base.value.checkBoxes : undefined;
+  }
+
+  // A queued save over the server's copy. Its checklist is merged item by item
+  // (as the server will), so items added elsewhere show while it waits (#208).
+  private projectSave(value: any, op: OutboxEntry) {
+    const next = { ...value, ...(op.payload as any), ...(value?.id > 0 ? { id: value.id } : {}) };
+    if (op.type === 'note.upsert' && value && op.baseCheckBoxes && value.lockHash !== 'e2e:v1' && next.lockHash !== 'e2e:v1'
+      && (next.isCbox || (next.checkBoxes || []).length)) {
+      const merged = mergeChecklists(value.checkBoxes || [], next.checkBoxes || [], op.baseCheckBoxes);
+      if (merged) next.checkBoxes = merged.checkBoxes;
+    }
+    return next;
   }
 
   private async applyMutation<T extends Record<string, any>>(
@@ -874,10 +906,13 @@ export class OfflineStoreService {
         const { sharedOrganization, labels, binder, ...content } = payload;
         outgoingPayload = content;
       }
-      if (meta.mode === 'server') tx.objectStore('outbox').put({
-        key: `${partition}|${stamp.operationId}`, partition, type, syncId, payload: outgoingPayload, lww: stamp,
-        operationId: stamp.operationId, createdAt: stamp.physicalMs, attempts: 0
-      } satisfies OutboxEntry);
+      if (meta.mode === 'server') {
+        const baseCheckBoxes = type === 'note.upsert' ? await this.checklistBase(tx, partition, syncId) : undefined;
+        tx.objectStore('outbox').put({
+          key: `${partition}|${stamp.operationId}`, partition, type, syncId, payload: outgoingPayload, lww: stamp,
+          operationId: stamp.operationId, createdAt: stamp.physicalMs, attempts: 0, ...(baseCheckBoxes ? { baseCheckBoxes } : {})
+        } satisfies OutboxEntry);
+      }
       meta.revision++;
       meta.updatedAt = new Date().toISOString();
       tx.objectStore('workspaces').put(meta);
@@ -1045,7 +1080,7 @@ export class OfflineStoreService {
           if (['note.reorder', 'attachment.upload', 'image.upload'].includes(op.type)) continue;
           value = op.type === 'note.binder' ? value && applyBinderMembership(value,op.payload as any) : op.type === 'note.organization'
             ? value && applyPersonalOrganization(value, op.payload as any)
-            : op.type.endsWith('.delete') ? null : { ...value, ...(op.payload as any), ...(value?.id > 0 ? { id: value.id } : {}) };
+            : op.type.endsWith('.delete') ? null : this.projectSave(value, op);
         }
         const store = tx.objectStore(RESOURCE_STORES[type]);
         if (type === 'note') {

@@ -1,4 +1,6 @@
 const { notePositionsForOrder } = require('../shared/note-order');
+const { mergeChecklists } = require('../shared/checklist-merge');
+const { applyChecklistItemChange } = require('./checklist-items');
 const { imagePreview } = require('./image-preview');
 const { secretValue } = require('./secret-files');
 const { plainText, urlsOutsideCode, imageSources, validateEmail, stripTrailingSlashes } = require('./text-utils');
@@ -3323,10 +3325,10 @@ function isAllowedMcpApiRequest(method, requestPath) {
     ['GET', /^\/api\/(?:oauth\/me|labels|users\/search|notes|notes\/search|reminders)$/],
     ['GET', /^\/api\/(?:notes\/\d+|notes\/\d+\/collaborators|attachments\/\d+|uploads\/images\/[^/]+)$/],
     ['POST', /^\/api\/(?:labels|labels\/find-or-create|notes|reminders|uploads\/images)$/],
-    ['POST', /^\/api\/(?:notes\/\d+\/attachments|notes\/\d+\/collaborators\/rejoin|mcp\/locked-notes\/\d+\/unlock)$/],
+    ['POST', /^\/api\/(?:notes\/\d+\/attachments|notes\/\d+\/checklist-items|notes\/\d+\/collaborators\/rejoin|mcp\/locked-notes\/\d+\/unlock)$/],
     ['PUT', /^\/api\/notes\/\d+(?:\/collaborators)?$/],
-    ['PATCH', /^\/api\/(?:notes\/\d+|reminders\/\d+|labels\/\d+)$/],
-    ['DELETE', /^\/api\/(?:notes\/\d+|notes\/\d+\/attachments\/\d+|reminders\/\d+|labels\/\d+)$/]
+    ['PATCH', /^\/api\/(?:notes\/\d+|notes\/\d+\/checklist-items\/\d+|reminders\/\d+|labels\/\d+)$/],
+    ['DELETE', /^\/api\/(?:notes\/\d+|notes\/\d+\/attachments\/\d+|notes\/\d+\/checklist-items\/\d+|reminders\/\d+|labels\/\d+)$/]
   ];
   return rules.some(([allowedMethod, pattern]) => method === allowedMethod && pattern.test(pathOnly));
 }
@@ -5955,6 +5957,21 @@ app.get('/api/sync/changes', requireAuth, asyncRoute(async (req, res) => {
   res.json(payload);
 }));
 
+// A save from an up-to-date app carries the checklist it started from
+// (mutation.baseCheckBoxes). Merge item by item with what is stored now, so
+// items added or ticked elsewhere in the meantime aren't lost (#208). Older
+// apps send no base and keep whole-note saves. Encrypted notes carry their
+// checklist inside the encrypted content, and removing a checklist entirely
+// stays a removal.
+function mergeSavedChecklist(existing, noteData, mutation, incomingWins) {
+  if (!existing || !Array.isArray(mutation.baseCheckBoxes)) return null;
+  if (existing.lockHash === 'e2e:v1' || noteData.lockHash === 'e2e:v1') return null;
+  if (!noteData.isCbox && !(noteData.checkBoxes || []).length) return null;
+  const base = sanitizeNoteContent({ checkBoxes: mutation.baseCheckBoxes.slice(0, 5000) }).checkBoxes;
+  const result = mergeChecklists(parseJson(existing.checkBoxes, []), noteData.checkBoxes || [], base, { incomingWins });
+  return result ? result.checkBoxes : null;
+}
+
 async function applySyncNoteMutation(userId, mutation) {
   const type = String(mutation.type || '');
   const payload = mutation.payload || {};
@@ -6034,6 +6051,15 @@ async function applySyncNoteMutation(userId, mutation) {
   }
   if (existing && !(await getAccessibleNote(existing.id, userId))) return { ok: false, status: 403, error: 'Note not accessible.', syncId };
   if (existing && compareLwwStamp(incomingStamp, rowLwwStamp(existing)) < 0) {
+    // A newer version is stored. The rest of this save loses, but checklist
+    // items it added, ticked or removed still apply to the stored list (#208).
+    const merged = type === 'note.upsert' ? mergeSavedChecklist(existing, canonicalizeNotePayload(payload), mutation, false) : null;
+    if (merged && JSON.stringify(merged) !== JSON.stringify(parseJson(existing.checkBoxes, []))) {
+      await run('UPDATE notes SET checkBoxes = ?, updatedAt = ?, lastEditorUserId = ? WHERE id = ?',
+        [JSON.stringify(merged), new Date().toISOString(), userId, existing.id]);
+      await broadcastNoteChange(existing.id, 'updated');
+      return { ok: true, resourceType: 'note', syncId, id: existing.id, merged: true, payload: dbNoteToApi(await getAccessibleNote(existing.id, userId)) };
+    }
     return { ok: true, skipped: true, resourceType: 'note', syncId, id: existing.id };
   }
   if (type === 'note.delete') {
@@ -6149,6 +6175,9 @@ async function applySyncNoteMutation(userId, mutation) {
   noteData.extraFields = isOwner
     ? { ...storedExtraFields, ...noteData.extraFields }
     : storedExtraFields;
+  // Keep checklist items added elsewhere since this save's copy was made (#208).
+  const mergedCheckBoxes = mergeSavedChecklist(existing, noteData, mutation, true);
+  if (mergedCheckBoxes) noteData.checkBoxes = mergedCheckBoxes;
   const encryptionError = await applyNoteEncryption(noteData, { existing: note, request: payload });
   if (encryptionError) return { ok: false, ...encryptionError, syncId };
   const trashedAt = nextTrashedAt(note, noteData);
@@ -7726,6 +7755,43 @@ app.patch('/api/notes/labels/:labelId', requireAuth, databaseRoute(async (req, r
   broadcastRealtime([...recipientIds], { type: 'notes-changed', action: 'labels-updated' });
   res.status(204).end();
 }));
+
+// One checklist item at a time, applied to the note as stored now (#208), so an
+// integration never writes back a stale copy of the whole list.
+//   POST   /api/notes/:id/checklist-items          { text | html, done?, indentLevel?, listId?, beforeItemId? }
+//   PATCH  /api/notes/:id/checklist-items/:itemId  { text | html?, done?, indentLevel?, listId?, beforeItemId? }
+//   DELETE /api/notes/:id/checklist-items/:itemId
+function checklistItemRoute(action) {
+  return databaseRoute(async (req, res) => {
+    const note = await getAccessibleNote(Number(req.params.id), req.user.id);
+    if (!note) return res.status(404).json({ error: 'Note not found.' });
+    if (note.lockHash === 'e2e:v1') return res.status(409).json({ error: 'This note is encrypted. Change its checklist in a Kept app.' });
+    if (req.mcpToken && note.locked && !await mcpNoteIsUnlocked(req, note.id)) {
+      return res.status(423).json({ error: 'Unlock this note before modifying it through MCP.' });
+    }
+    const body = req.body || {};
+    const isOwner = note.ownerUserId === req.user.id;
+    if (action === 'add' && !note.isCbox && !isOwner) return res.status(403).json({ error: 'Only the owner can add a checklist to this note.' });
+    const data = typeof body.html === 'string' ? sanitizeNoteHtml(body.html)
+      : typeof body.text === 'string' ? escapeHtml(body.text).replace(/\r?\n/g, '<br>') : undefined;
+    const has = key => Object.prototype.hasOwnProperty.call(body, key);
+    const change = { action, itemId: req.params.itemId === undefined ? undefined : Number(req.params.itemId), data,
+      ...(has('done') ? { done: !!body.done } : {}), ...(has('indentLevel') ? { indentLevel: body.indentLevel } : {}),
+      ...(has('listId') ? { listId: body.listId } : {}), ...(has('beforeItemId') ? { beforeItemId: body.beforeItemId } : {}) };
+    let result;
+    try { result = applyChecklistItemChange({ checkBoxes: parseJson(note.checkBoxes, []), noteBody: note.noteBody }, change); }
+    catch (error) { if (error.status) return res.status(error.status).json({ error: error.message }); throw error; }
+    const noteBody = result.noteBody === (note.noteBody || '') ? note.noteBody : sanitizeNoteHtml(result.noteBody);
+    await run('UPDATE notes SET checkBoxes = ?, noteBody = ?, isCbox = ?, updatedAt = ?, lastEditorUserId = ? WHERE id = ?',
+      [JSON.stringify(result.checkBoxes), noteBody || '', isOwner ? 1 : (note.isCbox ? 1 : 0), new Date().toISOString(), req.user.id, note.id]);
+    await broadcastNoteChange(note.id, 'updated');
+    res.status(action === 'add' ? 201 : 200).json({ item: action === 'delete' ? undefined : result.item,
+      note: dbNoteToApi(await getAccessibleNote(note.id, req.user.id)) });
+  });
+}
+app.post('/api/notes/:id/checklist-items', requireAuth, checklistItemRoute('add'));
+app.patch('/api/notes/:id/checklist-items/:itemId', requireAuth, checklistItemRoute('update'));
+app.delete('/api/notes/:id/checklist-items/:itemId', requireAuth, checklistItemRoute('delete'));
 
 app.delete('/api/notes/:id', requireAuth, databaseRoute(async (req, res) => {
   const noteId = Number(req.params.id);

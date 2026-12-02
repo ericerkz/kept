@@ -17,10 +17,11 @@ vm.runInNewContext(require('typescript').transpileModule(readFileSync('src/app/u
 let uuid = 0;
 const context = vm.createContext({
   Capacitor: { getPlatform: () => 'web' }, createUuid: () => `fixture-${++uuid}`,
-  console: { error() {} }, serializeChecklistBody: placement.serializeChecklistBody, checklistId: placement.checklistId
+  console: { error() {} }, serializeChecklistBody: placement.serializeChecklistBody, checklistId: placement.checklistId,
+  newChecklistItemId: require('../shared/checklist-merge').newChecklistItemId
 });
 vm.runInContext(stripTypeScriptTypes(`class Editor {
-  ${['saveNote', 'persistNote', 'currentNoteId', 'clearComposerDraft', 'editorBodyParts', 'editorBodyHtml', 'withoutEmptyChecklistRows', 'joinBodyHtml'].map(method).join('\n')}
+  ${['saveNote', 'persistNote', 'currentNoteId', 'clearComposerDraft', 'editorBodyParts', 'editorBodyHtml', 'withoutEmptyChecklistRows', 'joinBodyHtml', 'newChecklistItemId'].map(method).join('\n')}
   ${source.slice(source.indexOf('  get canSaveNote()'), source.indexOf('\n  }', source.indexOf('  get canSaveNote()')) + 4)}
 }
 globalThis.Editor = Editor;`), context);

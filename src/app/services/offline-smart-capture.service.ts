@@ -2,6 +2,7 @@ import { uiText } from 'src/app/i18n/messages';
 import { LabelsService } from './labels.service';
 import { AuthService } from './auth.service';
 import { sanitizeNoteHtml } from '../utils/note-html';
+import { newChecklistItemId } from '../../../shared/checklist-merge';
 import { Injectable } from '@angular/core';
 import {
   KeptAction,
@@ -153,8 +154,9 @@ export class OfflineSmartCaptureService {
             if (!note.isCbox) throw new Error('The target note is not a checklist.');
             const rows = note.checkBoxes || [];
             const listId = rows[rows.length - 1]?.listId;
-            const base = Math.max(Date.now(), ...rows.map(row => Number(row.id) + 1).filter(Number.isSafeInteger));
-            note.checkBoxes = [...rows, ...this.checklistItems(action).map((data,index)=>({id:base+index,...(listId ? {listId} : {}),data:sanitizeNoteHtml(data),done:false}))];
+            const taken = new Set(rows.map(row => Number(row.id)));
+            const nextId = () => { const id = newChecklistItemId(taken); taken.add(id); return id; };
+            note.checkBoxes = [...rows, ...this.checklistItems(action).map(data=>({id:nextId(),...(listId ? {listId} : {}),data:sanitizeNoteHtml(data),done:false}))];
           }
           if (action.type === 'add_labels') {
             await this.labels.load();
@@ -252,7 +254,7 @@ export class OfflineSmartCaptureService {
       bgColor: String(action.bgColor ?? this.auth.defaultNoteColor ?? ''),
       bgImage: '',
       checkBoxes: isChecklist
-        ? this.checklistItems(action).map((item, index) => ({ id: Date.now() + index, data: item, done: false }))
+        ? (() => { const taken = new Set<number>(); return this.checklistItems(action).map(item => { const id = newChecklistItemId(taken); taken.add(id); return { id, data: item, done: false }; }); })()
         : [],
       images: [],
       isCbox: isChecklist,

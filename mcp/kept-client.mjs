@@ -135,6 +135,13 @@ export class KeptClient {
   searchNotes(query) { return this.request(`/api/notes/search?q=${encodeURIComponent(query)}`); }
   getNote(noteId) { return this.request(`/api/notes/${noteId}`); }
   createNote(note) { return this.request('/api/notes', { method: 'POST', body: note }); }
+  // One checklist item, applied by the server to the note as stored now (#208).
+  async changeChecklistItem(noteId, action, itemId, body = {}) {
+    const path = `/api/notes/${noteId}/checklist-items${action === 'add' ? '' : `/${itemId}`}`;
+    await this.request(path, { method: action === 'add' ? 'POST' : action === 'delete' ? 'DELETE' : 'PATCH', body: action === 'delete' ? undefined : body });
+    return this.getNote(noteId);
+  }
+
   async updateNote(noteId, changes) {
     await this.request(`/api/notes/${noteId}`, { method: 'PATCH', body: changes });
     return this.getNote(noteId);

@@ -2,6 +2,7 @@ import { cleanCodeBlocks, codeBlockHtml, codeText, pastedCodeCandidate } from '.
 import { CodeHighlightService } from '../../services/code-highlight.service';
 import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/app/i18n/messages';
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
+import { newChecklistItemId } from '../../../../shared/checklist-merge';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, sanitizeNoteHtml } from '../../utils/note-html';
 import { checklistBodyParts, serializeChecklistBody, checklistId, DEFAULT_CHECKLIST_ID, type ChecklistBodyPart } from '../../utils/checklist-placement';
 import { NoteI, CheckboxI, NoteImageI, NoteAttachmentI } from '../../interfaces/notes';
@@ -472,9 +473,9 @@ export class InputComponent implements OnInit {
       ? parts.findIndex(part => part.type === 'checklist' && part.id === body.dataset['bodyAfter']) + 1 : 0
     const split = this.splitBodyAtCursor()
     const id = createUuid()
-    const firstId = Math.max(-1, ...before.checkBoxes.map(row => row.id)) + 1
-    const rows = (items?.length ? items : [{ text: '', done: false, indentLevel: 0 }]).map((item, index) => ({
-      id: firstId + index, listId: id, data: checklistItemHtml(item.text), done: item.done, indentLevel: item.indentLevel }))
+    const taken = new Set(before.checkBoxes.map(row => row.id))
+    const rows = (items?.length ? items : [{ text: '', done: false, indentLevel: 0 }]).map(item => ({
+      id: this.newChecklistItemId(taken), listId: id, data: checklistItemHtml(item.text), done: item.done, indentLevel: item.indentLevel }))
     parts.splice(bodyIndex, 1, { type: 'text', html: split.before }, { type: 'checklist', id }, { type: 'text', html: split.after })
     this.activeChecklistId = id
     this.applyChecklistModeSnapshot({ ...before, bodyHtml: serializeChecklistBody(parts),
@@ -910,7 +911,7 @@ export class InputComponent implements OnInit {
     let checkBoxesForSave: CheckboxI[] = this.currentCheckBoxesForSave(closeAfterSave)
     if (!closeAfterSave && this.isCbox.value) for (const draft of this.checklistDrafts()) {
       if (this.hasMeaningfulBody(draft.innerHTML)) checkBoxesForSave.push({
-        id: Math.max(-1, ...checkBoxesForSave.map(cb => cb.id)) + 1, listId: draft.dataset['checklistDraft'],
+        id: this.newChecklistItemId(checkBoxesForSave.map(cb => cb.id)), listId: draft.dataset['checklistDraft'],
         data: draft.innerHTML, done: false, indentLevel: 0 })
 
     }
@@ -1147,15 +1148,24 @@ export class InputComponent implements OnInit {
     }
   }
 
+  // New checklist items get a random ID rather than "highest + 1", so items
+  // added on two devices at once never share one (#208). A Set of taken IDs
+  // also records the new one, for adding several rows in a row.
+  private newChecklistItemId(taken: Iterable<number>) {
+    const id = newChecklistItemId(taken)
+    if (taken instanceof Set) taken.add(id)
+    return id
+  }
+
   private normalizeCheckBoxes(checkBoxes: CheckboxI[] = []) {
     const numericIds = checkBoxes
       .map(item => Number((item as any)?.id))
       .filter(id => Number.isSafeInteger(id) && id >= 0)
-    let nextId = numericIds.length ? Math.max(...numericIds) + 1 : 0
     const usedIds = new Set<number>()
     const nextAvailableId = () => {
-      while (usedIds.has(nextId)) nextId++
-      return nextId++
+      const id = newChecklistItemId([...usedIds, ...numericIds])
+      usedIds.add(id)
+      return id
     }
 
     return checkBoxes.map(item => ({
@@ -1629,10 +1639,10 @@ export class InputComponent implements OnInit {
     const { before, after } = this.cboxHtmlAroundSelection(target)
     const listId = current ? checklistId(current) : (target.dataset['checklistDraft'] || this.activeChecklistId)
     const baseIndent = current ? this.checkboxIndentLevel(current) : 0
-    let nextId = Math.max(-1, ...this.checkBoxes.map(cb => Number(cb.id)).filter(Number.isSafeInteger)) + 1
+    const taken = new Set(this.checkBoxes.map(cb => Number(cb.id)))
     const rows: CheckboxI[] = items.map(item => ({
       ...(listId !== DEFAULT_CHECKLIST_ID ? { listId } : {}),
-      id: nextId++, data: checklistItemHtml(item.text), done: item.done, indentLevel: baseIndent + item.indentLevel
+      id: this.newChecklistItemId(taken), data: checklistItemHtml(item.text), done: item.done, indentLevel: baseIndent + item.indentLevel
     }))
     rows[0].data = before + rows[0].data
     const last = rows[rows.length - 1]
@@ -2305,16 +2315,12 @@ export class InputComponent implements OnInit {
 
   addCheckBox(data: string, insertAfterId?: number, options: { done?: boolean } = {}) {
     this.syncCboxDomIntoModel()
-    const numericIds = this.checkBoxes
-      .map(c => Number(c.id))
-      .filter(id => Number.isSafeInteger(id) && id >= 0)
-    const maxId = numericIds.length ? Math.max(...numericIds) : -1
     const listId = insertAfterId === undefined ? this.activeChecklistId : checklistId(this.checkBoxes.find(row => row.id === insertAfterId))
     const cb: CheckboxI = {
       ...(listId !== DEFAULT_CHECKLIST_ID ? { listId } : {}),
       done: options.done ?? false,
       data: data,
-      id: maxId + 1,
+      id: this.newChecklistItemId(this.checkBoxes.map(c => Number(c.id))),
       indentLevel: 0
     }
     if (insertAfterId !== undefined) {

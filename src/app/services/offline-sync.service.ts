@@ -477,7 +477,9 @@ export class OfflineSyncService implements OnDestroy {
         type: entry.type,
         syncId: entry.syncId,
         payload: entry.payload,
-        lww: entry.lww
+        lww: entry.lww,
+        // Lets the server merge this save's checklist item by item (#208).
+        ...(entry.baseCheckBoxes ? { baseCheckBoxes: entry.baseCheckBoxes } : {})
       }))
     }, { headers: this.requestHeaders() })), this.syncRequestTimeoutMs);
     const workspace = this.activeContext?.workspace || await this.workspace();
