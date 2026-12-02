@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Save to Kept</title>
+  <style>
+    :root { color-scheme: light dark; --text: #202124; --muted: #5f6368; --border: #dadce0; --accent: #1a73e8; --bg: #fff; --error: #c5221f; }
+    @media (prefers-color-scheme: dark) { :root { --text: #e8eaed; --muted: #9aa0a6; --border: #5f6368; --accent: #8ab4f8; --bg: #202124; --error: #f28b82; } }
+    body { margin: 0; padding: 20px; min-width: 320px; max-width: 520px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+    h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+    h1 img { width: 32px; height: 32px; }
+    p { margin: 0 0 16px; color: var(--muted); }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    .row { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
+    input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+    button { padding: 8px 16px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { button { color: #202124; } }
+    #status { min-height: 1.5em; margin: 10px 0 0; }
+    #status.error { color: var(--error); }
+    #status a { color: var(--accent); }
+    .tips { margin: 16px 0 0; padding-left: 18px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon-48.png" alt="">Save to Kept</h1>
+  <p>Enter the address you use to open Kept. Notes are saved there, with the account you're signed in to in this browser.</p>
+  <form id="form">
+    <label for="server">Kept server address</label>
+    <div class="row">
+      <input id="server" type="text" inputmode="url" placeholder="https://kept.example.com" autocomplete="url" spellcheck="false" required>
+      <button type="submit">Save</button>
+    </div>
+    <p id="status" role="status"></p>
+  </form>
+  <ul class="tips">
+    <li>Click the Kept button in the toolbar, or press Alt+Shift+K, to save the page you're on. Select some text first to save that too.</li>
+    <li>Right-click a page, a link or selected text for more ways to save.</li>
+  </ul>
+  <script src="options.js"></script>
+</body>
+</html>

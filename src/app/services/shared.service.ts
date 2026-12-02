@@ -14,7 +14,8 @@ import { BindersService } from './binders.service';
 import { environment } from 'src/environments/environment';
 declare var Snackbar: any
 export type WidgetCreateType = 'plain' | 'checklist' | 'drawing'
-export type WidgetCreateRequest = { requestId: string; type: WidgetCreateType }
+// title and bodyHtml fill in a new plain note (the quick add link).
+export type WidgetCreateRequest = { requestId: string; type: WidgetCreateType; title?: string; bodyHtml?: string }
 @Injectable({
   providedIn: 'root'
 })

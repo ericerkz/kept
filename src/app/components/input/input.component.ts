@@ -430,6 +430,7 @@ export class InputComponent implements OnInit {
       if (request.type === 'checklist') this.startMobileChecklist()
       else if (request.type === 'drawing') this.startMobileDrawing()
       else requestAnimationFrame(() => this.noteBody?.nativeElement.focus())
+      if (request.type === 'plain' && (request.title || request.bodyHtml)) this.fillQuickAdd(request)
 
       this.cd.detectChanges()
       await new Promise<void>(resolve => {
@@ -449,6 +450,15 @@ export class InputComponent implements OnInit {
     } catch (error) {
       console.warn('Could not open widget quick-create composer', error)
     }
+  }
+
+  // A note filled in from a quick add link. It's saved when the user closes
+  // it or edits it, never just because the link was opened.
+  private fillQuickAdd({ title = '', bodyHtml = '' }: WidgetCreateRequest) {
+    this.noteTitle.nativeElement.textContent = title
+    this.setEditorBodyHtml(bodyHtml)
+    this.updateInputLength({ title: this.noteTitle.nativeElement.innerHTML.length, body: this.noteBody?.nativeElement.innerHTML.length || 0 })
+    this.untouchedQuickAdd = true
   }
 
   mobileBack() {
@@ -1481,6 +1491,7 @@ export class InputComponent implements OnInit {
   reset() {
     this.cancelCboxTextTouch()
     this.editorGeneration++
+    this.untouchedQuickAdd = false
     this.checklistModeUndo = []
     this.checklistModeRedo = []
     this.clearComposerDraft()
@@ -3009,7 +3020,7 @@ export class InputComponent implements OnInit {
   }
 
   private flushAutosave = () => {
-    if (this.destroyed || !this.noteMain || this.noteMain.nativeElement.hidden) return
+    if (this.destroyed || !this.noteMain || this.noteMain.nativeElement.hidden || this.untouchedQuickAdd) return
     if (this.currentNoteId() || this.canSaveNote) void this.saveNote(false)
   }
 
@@ -5219,7 +5230,10 @@ export class InputComponent implements OnInit {
   //? -----------------------------------------------------------
 
   saveNoteSubscription?: Subscription
+  private untouchedQuickAdd = false
+  private touchQuickAdd = () => { this.untouchedQuickAdd = false }
   ngAfterViewInit() {
+    this.noteMain.nativeElement.addEventListener('input', this.touchQuickAdd)
     this.autoSaveSubscription = this.autoSaveSubject.pipe(debounceTime(550)).subscribe(generation => {
       // A closed draft's timer must not save the next, still-blank composer.
       if (generation === this.editorGeneration) this.flushAutosave()

@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Save to Kept",
+  "short_name": "Kept",
+  "version": "1.0.0",
+  "description": "Save the page you're on, a link or the text you've selected as a note on your Kept server.",
+  "homepage_url": "https://github.com/ericerkz/kept",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Save to Kept",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "Save to Kept"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "keptnotes@keepitkept.xyz",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}

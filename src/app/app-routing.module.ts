@@ -9,6 +9,7 @@ import { SetupComponent } from './components/auth/setup/setup.component';
 import { UserManagementComponent } from './components/auth/user-management/user-management.component';
 import { SettingsComponent } from './components/settings/settings.component';
 import { AdminGuard, AuthGuard, LoginGuard, SetupGuard } from './services/auth.guard';
+import { QuickAddGuard } from './services/quick-add.service';
 
 import { WelcomeComponent } from './components/auth/welcome/welcome.component';
 
@@ -21,6 +22,7 @@ const routes: Routes = [
   { path: "users", component: UserManagementComponent, canActivate: [AdminGuard] },
   { path: "settings", component: SettingsComponent, canActivate: [AuthGuard] },
   { path: "", component: MainComponent, canActivate: [AuthGuard] },
+  { path: "new", component: MainComponent, canActivate: [QuickAddGuard] },
   { path: "archive", component: MainComponent, canActivate: [AuthGuard] },
   { path: "trash", component: MainComponent, canActivate: [AuthGuard] },
   { path: "reminders", component: MainComponent, canActivate: [AuthGuard] },
