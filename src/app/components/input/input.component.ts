@@ -136,6 +136,7 @@ export class InputComponent implements OnInit {
   private cboxHistoryIndex = -1
   private lastCboxStructuralChangeAt = 0
   private lastCboxTextInputAt = 0
+  private cboxTextDirty = false
   private cboxHistoryRedoMode = false
   private cboxSuggestionEligibleIds = new Set<number>()
   private cboxSuggestionDraftValues = new Map<number, string>()
@@ -1345,15 +1346,24 @@ export class InputComponent implements OnInit {
     this.cboxHistoryIndex = 0
     this.lastCboxStructuralChangeAt = 0
     this.lastCboxTextInputAt = 0
+    this.cboxTextDirty = false
     this.cboxHistoryRedoMode = false
   }
 
   private syncCboxDomIntoModel() {
+    // Text typed into rows has no Undo step of its own: history snapshots are
+    // taken after checklist changes. Record the typed text before the next
+    // change, or undoing that change (deleting, checking, indenting a row...)
+    // would also throw away everything typed since the previous change.
+    // Use edit state rather than clock precision. Intermediate changes inside
+    // a join or drag must not create their own Undo steps.
+    if (this.cboxTextDirty) this.pushCboxHistorySnapshot()
     this.checkBoxes = this.currentCheckBoxesForSave(false)
   }
 
   private pushCboxHistorySnapshot() {
     const snapshot = this.cloneCheckBoxes(this.currentCheckBoxesForSave(false))
+    this.cboxTextDirty = false
     const previous = this.cboxHistory[this.cboxHistoryIndex]
     if (previous && JSON.stringify(previous) === JSON.stringify(snapshot)) return
     this.cboxHistory = this.cboxHistory.slice(0, this.cboxHistoryIndex + 1)
@@ -1374,7 +1384,7 @@ export class InputComponent implements OnInit {
     if (!this.isCbox.value) return false
     if (!this.canStepCboxHistory(command)) return false
     if (command === 'redo') return this.cboxHistoryRedoMode
-    return this.lastCboxStructuralChangeAt >= this.lastCboxTextInputAt
+    return !this.cboxTextDirty && this.lastCboxStructuralChangeAt >= this.lastCboxTextInputAt
   }
 
   private stepCboxHistory(command: 'undo' | 'redo') {
@@ -2464,6 +2474,7 @@ export class InputComponent implements OnInit {
     if (el) this.cboxSuggestionDraftValues.set(id, el.innerHTML)
     this.dismissedCboxSuggestionIds.delete(id)
     this.lastCboxTextInputAt = Date.now()
+    this.cboxTextDirty = true
     this.cboxHistoryRedoMode = false
     this.queueAutosave()
   }
@@ -4241,6 +4252,7 @@ export class InputComponent implements OnInit {
     this.cboxDragOrderChanged = false
     if (this.cboxTouchTimer) clearTimeout(this.cboxTouchTimer)
     this.cboxTouchTimer = setTimeout(() => {
+      this.syncCboxDomIntoModel()
       this.draggedCboxId = id
       this.dragReadyCboxId = id
       this.cboxTouchDragging = true

@@ -37,7 +37,8 @@ try {
       { name: 'join', rows: [row('<b>Alpha</b>', 0), row('<i>Beta</i> tail', 1, 1), row('Child', 2, 2), row('Last', 3)] },
       { name: 'keyboard', rows: [row('First row', 0), row('', 1), row('Wrapped checklist text '.repeat(20), 2), row('Last row', 3)] },
       { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] },
-      { name: 'completed-nesting', rows: [row('Milk', 0), row('Eggs', 1, 0, true), row('Bread', 2)] }
+      { name: 'completed-nesting', rows: [row('Milk', 0), row('Eggs', 1, 0, true), row('Bread', 2)] },
+      { name: 'undo-typing', rows: [row('Milk', 0), row('Second', 1)] }
     ]) {
       const note = await api('/notes', 'POST', {
         noteTitle: `${label} ${test.name}`, noteBody: '', isCbox: true, pinned: false,
@@ -261,6 +262,26 @@ try {
     assert.equal(await bread.evaluate(el => el.classList.contains('cbox-done')), false);
     await close();
     assert.deepEqual((await api(`/notes/${nesting.id}`, 'GET', undefined, token)).checkBoxes.map(cb => cb.id), [0, 2, 1]);
+    const undoTyping = seeded.find(test => test.name === 'undo-typing');
+    await open(undoTyping.id);
+    await editor.locator('[data-cbox-id="0"]').fill('Milk x2');
+    await editor.locator('[data-cbox-row-id="1"]').hover();
+    await editor.locator('[data-cbox-row-id="1"] .cbox-cancel-icon').click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2']);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second']);
+    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2']);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    await editor.locator('[data-cbox-id="1"]').fill('Second typed');
+    await tick(0);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed']);
+    await close();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await open(undoTyping.id);
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed'], 'Undo must not autosave stale text');
+    await close();
     console.log(`PASS ${label}: Enter, Backspace joins, first-row/selection safety, arrow navigation including wrapped/empty rows, formatting, nesting, caret, undo/redo, drag, saved data`);
     await context.close();
   }
