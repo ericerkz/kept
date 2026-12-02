@@ -1574,7 +1574,7 @@ export class InputComponent implements OnInit {
       this.onNoteBodyInput(target)
       const candidate = emptyNote ? pastedCodeCandidate(text) : null
       if (candidate) void this.detectPastedCode(target, candidate)
-      else this.queueEditorLinkDecoration()
+      else this.decoratePastedLinks(target)
     } else if (isTitle) {
       this.onNoteTitleInput()
     }
@@ -3093,7 +3093,6 @@ export class InputComponent implements OnInit {
         while (neighbor?.nodeType === Node.TEXT_NODE && !neighbor.textContent) {
           neighbor = before ? neighbor.previousSibling : neighbor.nextSibling
         }
-        if (neighbor && !(neighbor instanceof HTMLElement && neighbor.contentEditable === 'false')) continue
         const parent = edge.parentElement!
         const index = Array.prototype.indexOf.call(parent.childNodes, edge) + (before ? 0 : 1)
         // splitText can leave empty text nodes between the caret and card.
@@ -3105,6 +3104,17 @@ export class InputComponent implements OnInit {
           (before ? caretOffset <= index : caretOffset >= index) &&
           Array.from(parent.childNodes).slice(Math.min(index, caretOffset), Math.max(index, caretOffset))
             .every(node => node.nodeType === Node.TEXT_NODE && !node.textContent)
+        // Pasting a link leaves the line's own <br> right after the new card,
+        // with the caret between them. Chrome won't type there: the text lands
+        // on the line above the card instead (#198). Give the caret a line here.
+        const caretBeforeBreak = !before && moveCaret && neighbor?.nodeName === 'BR'
+        if (neighbor && !caretBeforeBreak && !(neighbor instanceof HTMLElement && neighbor.contentEditable === 'false')) continue
+        if (caretBeforeBreak) {
+          let rest = neighbor!.nextSibling
+          while (rest?.nodeType === Node.TEXT_NODE && !rest.textContent) rest = rest.nextSibling
+          // The new line ends the line itself; a trailing <br> would add a blank one.
+          if (!rest) neighbor!.remove()
+        }
         const line = document.createElement(/^(P|SPAN|A|B|STRONG|I|EM|U|S|FONT|H[1-6])$/.test(parent.tagName) ? 'span' : 'div')
         line.className = 'editor-link-caret-line'
         line.append(document.createElement('br'))
@@ -3147,8 +3157,16 @@ export class InputComponent implements OnInit {
       let next = marker.nextSibling
       while (next?.nodeType === Node.TEXT_NODE && !next.textContent) next = next.nextSibling
       const restoresPlainUrl = (slot: HTMLElement) => /^https?:\/\//i.test(slot.dataset['originalHtml'] || slot.dataset['url'] || '')
-      if (next instanceof HTMLElement && next.classList.contains('editor-link-preview-slot') &&
-        restoresPlainUrl(marker) && restoresPlainUrl(next)) marker.after(document.createElement('br'))
+      if (!restoresPlainUrl(marker)) return
+      if (next instanceof HTMLElement && next.classList.contains('editor-link-preview-slot') && restoresPlainUrl(next)) {
+        marker.after(document.createElement('br'))
+        return
+      }
+      // Text typed straight after a card shows below it, but restored as plain
+      // text it would join the URL and become part of the link (#198).
+      const inline = next && next.nodeName !== 'BR' && !(next instanceof HTMLElement &&
+        /^(DIV|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TABLE|HR)$/.test(next.tagName))
+      if (inline && /^\S/.test(next!.textContent || '')) marker.after(document.createElement('br'))
     })
     markers.forEach(marker => {
       const template = document.createElement('template')
@@ -3190,6 +3208,16 @@ export class InputComponent implements OnInit {
       this.decorateCurrentBodyLinks()
       this.onNoteBodyInput(body)
     })
+  }
+
+  // Turn a pasted link into its card straight away. Waiting for the next frame
+  // let a keystroke typed in between join the URL the card was made from (#198).
+  private decoratePastedLinks(body: HTMLDivElement) {
+    if (this.editorLinkDecorationFrame) cancelAnimationFrame(this.editorLinkDecorationFrame)
+    this.editorLinkDecorationFrame = undefined
+    if (this.destroyed) return
+    this.decorateCurrentBodyLinks()
+    this.onNoteBodyInput(body)
   }
 
   private hydrateEditorLinkPreviews() {
