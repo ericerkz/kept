@@ -23,6 +23,7 @@ export type SyncMutationType =
   | 'image.upload'
   | 'note.binder'
   | 'note.organization'
+  | 'note.view-state'
   | 'note.upsert'
   | 'note.delete'
   | 'note.reorder'
@@ -290,7 +291,7 @@ export class OfflineStoreService {
   async listOutbox(partition: string) {
     const priority: Record<SyncMutationType, number> = {
       'image.upload': -10,
-      'note.upsert': 0, 'note.organization': 0, 'note.binder': 0,
+      'note.upsert': 0, 'note.organization': 0, 'note.binder': 0, 'note.view-state': 0,
       'note.delete': 1,
       'note.reorder': 2,
       'reminder.upsert': 3, 'reminder.occurrence': 4,
@@ -730,6 +731,15 @@ export class OfflineStoreService {
         // Keep a field-only outgoing operation; it must never replay stale note content.
         for (const key of Object.keys(payload)) if (!['syncId','labels','binder'].includes(key)) delete payload[key];
         tx.objectStore('notes').put({ ...previous, value: applyPersonalOrganization(previous.value, payload) });
+      } else if (type === 'note.view-state') {
+        // This user's own view of the note (#211). Not a note edit: the note's
+        // content, edit time and clock stay as they are.
+        const key = this.resourceKey(partition, syncId);
+        const previous = await this.request<StoredResource<NoteI> | undefined>(tx.objectStore('notes').get(key));
+        if (!previous) throw new Error('This note is unavailable on this device.');
+        for (const key of Object.keys(payload)) if (!['syncId','completedChecklistCollapsed'].includes(key)) delete payload[key];
+        payload['completedChecklistCollapsed'] = payload['completedChecklistCollapsed'] === true;
+        tx.objectStore('notes').put({ ...previous, value: { ...previous.value, completedChecklistCollapsed: payload['completedChecklistCollapsed'] } });
       } else if (type === 'note.reorder') {
         const order = [...new Set(input['syncIds'] as string[])];
         const notes = tx.objectStore('notes');
@@ -1041,8 +1051,14 @@ export class OfflineStoreService {
         tx.objectStore('outbox').delete(operation.key);
         const type = operation.type.split('.')[0] as ResourceType;
         if (operation.type !== 'note.reorder' && !obsolete) {
-          const value = outcome.canonical !== undefined ? outcome.canonical : operation.type.endsWith('.delete') ? null : { ...(operation.payload as any), ...(outcome.id != null ? { id: outcome.id } : {}) };
-          await putBase(type, operation.syncId, value);
+          if (operation.type === 'note.view-state' && outcome.canonical === undefined) {
+            // Only this field was sent; keep the rest of the server copy.
+            const base = await this.request<any>(baseline.get(`${partition}|note|${operation.syncId}`));
+            if (base?.value) await putBase(type, operation.syncId, { ...base.value, completedChecklistCollapsed: (operation.payload as any).completedChecklistCollapsed });
+          } else {
+            const value = outcome.canonical !== undefined ? outcome.canonical : operation.type.endsWith('.delete') ? null : { ...(operation.payload as any), ...(outcome.id != null ? { id: outcome.id } : {}) };
+            await putBase(type, operation.syncId, value);
+          }
         }
         if (operation.type === 'note.reorder' && !obsolete) for (const position of outcome.positions || []) await putPosition(position.syncId, position);
         if (outcome.skipped) tx.objectStore('conflicts').put({ key: `${partition}|${operation.operationId}`, partition, operation, canonical: outcome.canonical, reason: 'The server retained a newer version.' });
@@ -1080,6 +1096,7 @@ export class OfflineStoreService {
           if (['note.reorder', 'attachment.upload', 'image.upload'].includes(op.type)) continue;
           value = op.type === 'note.binder' ? value && applyBinderMembership(value,op.payload as any) : op.type === 'note.organization'
             ? value && applyPersonalOrganization(value, op.payload as any)
+            : op.type === 'note.view-state' ? value && { ...value, completedChecklistCollapsed: (op.payload as any).completedChecklistCollapsed }
             : op.type.endsWith('.delete') ? null : this.projectSave(value, op);
         }
         const store = tx.objectStore(RESOURCE_STORES[type]);

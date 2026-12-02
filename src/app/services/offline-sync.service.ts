@@ -498,7 +498,9 @@ export class OfflineSyncService implements OnDestroy {
     // reconcile drops only permanently refused changes (see
     // isPermanentRejection), so a failure that left the queue was refused for
     // good. Say so once rather than leaving the queue stuck on "Couldn't sync".
-    const refused = results.filter(result => !result.ok && !pendingIds.has(result.operationId));
+    // A view setting dropped because its note is gone isn't worth a message (#211).
+    const quiet = new Set(entries.filter(entry => entry.type === 'note.view-state').map(entry => entry.operationId));
+    const refused = results.filter(result => !result.ok && !pendingIds.has(result.operationId) && !quiet.has(result.operationId));
     if (refused.length) this.announceRefusedChanges(refused);
     const failed = results.find(result => !result.ok && pendingIds.has(result.operationId));
     if (failed) throw new Error(failed.error || 'A queued change could not be synchronized.');

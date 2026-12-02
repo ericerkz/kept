@@ -1310,7 +1310,12 @@ export class NotesService {
   }
 
   async updateViewState(id: number, state: { completedChecklistCollapsed?: boolean }) {
-    if (this.offlineSync.writesLocally) return this.updateKey(state, id);
+    if (this.offlineSync.writesLocally) {
+      // Per user, not a note edit: the server keeps it apart from the note (#211).
+      const note = await this.cachedOrLoadedNote(id);
+      if (note?.syncId) await this.offlineSync.commit('note.view-state', note.syncId, state);
+      return;
+    }
     if (id < 0 || !navigator.onLine) return
     await firstValueFrom(this.http.patch(
       `${this.apiUrl}/${id}/view-state`,

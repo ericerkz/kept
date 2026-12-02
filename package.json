@@ -63,6 +63,8 @@
     "test:oidc": "node --test server/oidc-only.test.js server/oidc-registration.test.js mcp/oidc-link.test.mjs scripts/login-errors.test.cjs",
     "test:reminder-navigation": "node --test scripts/reminder-navigation.test.cjs",
     "test:checklist-undo-typing": "node --test scripts/checklist-undo-typing.test.cjs",
+    "test:checklist-completed-collapse": "node --test scripts/note-view-state.test.cjs server/note-view-state.test.js",
+    "test:checklist-completed-collapse:ui": "node scripts/checklist-completed-collapse-test.mjs",
     "mcp": "node mcp/index.mjs",
     "test:mcp": "node --test mcp/*.test.mjs",
     "test:oauth-metadata": "node --test mcp/oauth-client-metadata.test.mjs server/oauth-client-metadata.test.js server/public-file-download.test.js",
