@@ -1175,6 +1175,14 @@ async function init() {
     )
   `);
   await run(`
+    CREATE TABLE IF NOT EXISTS whats_new_dismissals (
+      userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      version TEXT NOT NULL,
+      dismissedAt TEXT NOT NULL,
+      PRIMARY KEY (userId, version)
+    )
+  `);
+  await run(`
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1263,7 +1271,24 @@ async function init() {
     const firstUser = await get('SELECT id FROM users ORDER BY id LIMIT 1');
     if (firstUser) await setAppSetting('originalAdminUserId', String(firstUser.id));
   }
+  if (MANAGED_HOSTING_ENABLED) await recordManagedUpdate();
 }
+
+// On a managed server the host updates Kept, so its users never see that a
+// new version arrived. Note it at startup so the app can say so for a while.
+async function recordManagedUpdate() {
+  const last = await getAppSetting('last_run_version', '');
+  const updated = last
+    ? compareVersion(KEPT_VERSION, last) > 0
+    // No record yet: an existing server starting the first release that keeps
+    // one announces itself too. A brand-new server (no accounts) doesn't.
+    : !!await get('SELECT id FROM users LIMIT 1');
+  if (updated) await setAppSetting('updated_to', JSON.stringify({ version: KEPT_VERSION, at: new Date().toISOString() }));
+  await setAppSetting('last_run_version', KEPT_VERSION);
+}
+
+const WHATS_NEW_DAYS = 7;
+const RELEASE_VERSION = /^\d+(\.\d+){1,3}(-[0-9A-Za-z.-]+)?$/;
 
 function normalizeUsername(username) {
   return String(username || '').trim().toLowerCase();
@@ -5101,6 +5126,27 @@ app.post('/api/admin/update-status/dismiss', requireAuth, requireAdmin, asyncRou
     [req.user.id, version, new Date().toISOString(), forever ? 1 : 0]
   );
   res.status(204).end();
+}));
+
+// "Kept was updated to X" on managed servers, for every signed-in user, for
+// a week after the update, until they dismiss that version.
+app.get('/api/whats-new', requireAuth, asyncRoute(async (req, res) => {
+  if (!MANAGED_HOSTING_ENABLED) return res.json(null);
+  let updated = null;
+  try { updated = JSON.parse(await getAppSetting('updated_to', 'null')); } catch {}
+  const version = typeof updated?.version === 'string' && RELEASE_VERSION.test(updated.version) ? updated.version : '';
+  const at = Date.parse(updated?.at || '');
+  if (!version || !Number.isFinite(at) || Date.now() - at > WHATS_NEW_DAYS * 24 * 60 * 60 * 1000) return res.json(null);
+  if (await get('SELECT 1 FROM whats_new_dismissals WHERE userId = ? AND version = ?', [req.user.id, version])) return res.json(null);
+  res.json({ version, releaseUrl: `https://github.com/ericerkz/kept/releases/tag/v${version}` });
+}));
+
+app.post('/api/whats-new/dismiss', requireAuth, asyncRoute(async (req, res) => {
+  const version = String(req.body?.version || '').trim().replace(/^v/i, '');
+  if (!RELEASE_VERSION.test(version) || version.length > 40) return res.status(400).json({ error: 'A valid version is required.' });
+  await run(`INSERT INTO whats_new_dismissals (userId, version, dismissedAt) VALUES (?, ?, ?)
+     ON CONFLICT(userId, version) DO UPDATE SET dismissedAt = excluded.dismissedAt`, [req.user.id, version, new Date().toISOString()]);
+  res.json({ success: true });
 }));
 
 

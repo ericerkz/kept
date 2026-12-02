@@ -39,6 +39,11 @@ a {
 }
 a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 :host-context(.light-theme) .plan-notice { background: #fff8df; border-color: #efd278; color: #60480b; }
+// An update is news, not a warning: the release banner's blue, not amber.
+.plan-notice.whats-new { background: #1f2a3c; border-color: #4a6da7; color: #e8eaed; }
+.whats-new .plan-notice-icon { color: #8ab4f8; }
+:host-context(.light-theme) .plan-notice.whats-new { background: #e8f0fe; border-color: #aecbfa; color: #202124; }
+:host-context(.light-theme) .whats-new .plan-notice-icon { color: #1a73e8; }
 @media (max-width: 599px) {
   .plan-notice { align-items: start; display: grid; gap: 8px; grid-template-columns: 20px minmax(0, 1fr) auto; padding: 10px; }
   .plan-notice-copy { grid-column: 2; grid-row: 1; }

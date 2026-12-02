@@ -22,6 +22,12 @@ export interface ManagedHostingInfo {
   notice: ManagedHostingNotice | null;
 }
 
+// "Kept was updated to X", for a while after the host updates a managed server.
+export interface WhatsNew {
+  version: string;
+  releaseUrl: string;
+}
+
 export interface StorageUsage {
   usedBytes: number;
   quotaBytes: number | null;
@@ -97,6 +103,20 @@ export class ManagedHostingService implements OnDestroy {
     window.removeEventListener('focus', this.foreground);
     document.removeEventListener('visibilitychange', this.visibilityChanged);
     for (const handle of this.appHandles) void handle.remove();
+  }
+
+  async whatsNew(): Promise<WhatsNew | null> {
+    if (this.auth.isLocal || !this.auth.currentUser) return null;
+    try {
+      const value = await firstValueFrom(this.http.get<WhatsNew | null>(`${this.apiUrl}/whats-new`, { headers: this.auth.authHeaders() }));
+      return value && typeof value.version === 'string' && /^https:\/\//.test(value.releaseUrl) ? value : null;
+    } catch {
+      return null; // Older servers don't have it.
+    }
+  }
+
+  async dismissWhatsNew(version: string) {
+    await firstValueFrom(this.http.post(`${this.apiUrl}/whats-new/dismiss`, { version }, { headers: this.auth.authHeaders() }));
   }
 
   async storageUsage(): Promise<StorageUsage | null> {

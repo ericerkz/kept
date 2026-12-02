@@ -3,7 +3,7 @@ import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit } from 
 import { Subscription } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { AuthService } from '../../services/auth.service';
-import { ManagedHostingInfo, ManagedHostingNotice, ManagedHostingService } from '../../services/managed-hosting.service';
+import { ManagedHostingInfo, ManagedHostingNotice, ManagedHostingService, WhatsNew } from '../../services/managed-hosting.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 type Dismissal = { notice: string; until: number };
@@ -17,6 +17,9 @@ type Dismissal = { notice: string; until: number };
 export class ManagedNoticeBannerComponent implements OnInit, AfterViewInit, OnDestroy {
   info: ManagedHostingInfo | null = null;
   notice: ManagedHostingNotice | null = null;
+  // Shown only while no plan notice is: one banner at a time.
+  whatsNew: WhatsNew | null = null;
+  private whatsNewFor = '';
   private readonly dismissalKey = `kept_managed_notice_dismissed:${environment.apiUrl}`;
   private dismissal: Dismissal | null = null;
   private subscriptions = new Subscription();
@@ -37,7 +40,7 @@ export class ManagedNoticeBannerComponent implements OnInit, AfterViewInit, OnDe
   constructor(public auth: AuthService, private hosting: ManagedHostingService, private zone: NgZone, private host: ElementRef<HTMLElement>) {}
 
   private scheduleLayout = () => {
-    if (!this.viewReady || this.layoutFrame !== undefined || (!this.notice && !this.clearance)) return;
+    if (!this.viewReady || this.layoutFrame !== undefined || (!this.notice && !this.whatsNew && !this.clearance)) return;
     this.layoutFrame = requestAnimationFrame(() => {
       this.layoutFrame = undefined;
       // Both the web phone toolbar and native shells can fix the navbar.
@@ -46,7 +49,7 @@ export class ManagedNoticeBannerComponent implements OnInit, AfterViewInit, OnDe
       const fixed = this.navbarElements.some(element => getComputedStyle(element).position === 'fixed');
       const bottom = fixed ? Math.max(...this.navbarElements.map(element => element.getBoundingClientRect().bottom)) : 0;
       const documentTop = this.host.nativeElement.getBoundingClientRect().top + window.scrollY;
-      const clearance = this.notice && fixed ? Math.max(0, Math.ceil(bottom - documentTop)) : 0;
+      const clearance = (this.notice || this.whatsNew) && fixed ? Math.max(0, Math.ceil(bottom - documentTop)) : 0;
       if (clearance !== this.clearance) {
         this.clearance = clearance;
         this.host.nativeElement.style.setProperty('--plan-notice-clearance', `${clearance}px`);
@@ -63,8 +66,8 @@ export class ManagedNoticeBannerComponent implements OnInit, AfterViewInit, OnDe
   }
 
   ngOnInit() {
-    this.subscriptions.add(this.hosting.info$.subscribe(info => { this.info = info; this.refreshNotice(); }));
-    this.subscriptions.add(this.auth.accessChanges$.subscribe(() => this.refreshNotice()));
+    this.subscriptions.add(this.hosting.info$.subscribe(info => { this.info = info; this.refreshNotice(); void this.refreshWhatsNew(); }));
+    this.subscriptions.add(this.auth.accessChanges$.subscribe(() => { this.refreshNotice(); void this.refreshWhatsNew(); }));
     window.addEventListener('storage', this.storageChanged);
     void this.hosting.info();
   }
@@ -104,6 +107,28 @@ export class ManagedNoticeBannerComponent implements OnInit, AfterViewInit, OnDe
       this.notice = null;
       this.expiryTimer = setTimeout(() => this.zone.run(() => this.refreshNotice()), Math.min(DAY_MS, dismissal.until - Date.now()));
     }
+  }
+
+  // Asked once per signed-in account on a managed server.
+  private async refreshWhatsNew() {
+    const user = this.info?.managed && !this.auth.isLocal ? this.auth.currentUser?.id : undefined;
+    const key = user ? `${user}` : '';
+    if (key === this.whatsNewFor) return;
+    this.whatsNewFor = key;
+    this.whatsNew = null;
+    if (!key) return;
+    const value = await this.hosting.whatsNew();
+    if (this.whatsNewFor !== key) return;
+    this.zone.run(() => { this.whatsNew = value; this.scheduleLayout(); });
+  }
+
+  dismissWhatsNew() {
+    const shown = this.whatsNew;
+    if (!shown) return;
+    this.whatsNew = null;
+    this.scheduleLayout();
+    // Stored on the server, so it's dismissed on the user's other devices too.
+    this.hosting.dismissWhatsNew(shown.version).catch(() => undefined);
   }
 
   dismiss() {

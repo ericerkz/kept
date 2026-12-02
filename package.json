@@ -35,6 +35,8 @@
     "test:sync": "node server/sync-smoke.test.js",
     "test:sync-compression": "node --test server/sync-compression.test.js",
     "test:managed-hosting": "node server/managed-hosting.test.js",
+    "test:whats-new": "node --test server/whats-new.test.js",
+    "test:whats-new:ui": "node scripts/whats-new-ui-test.mjs",
     "test:backup": "node --test server/full-backup.test.js scripts/server-backup.test.cjs server/backup-retention.test.js server/backup-retention-route.test.js",
     "test:overview-image-checklist": "node --test scripts/overview-image-checklist.test.cjs",
     "test:invite": "node server/invite.test.js",
