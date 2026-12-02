@@ -242,6 +242,8 @@ The short setup guide is on the [Kept website](https://www.keepitkept.xyz/#pwa-m
 
 Use HTTPS if you want public access, PWA installs, OAuth redirects, or push notifications. Point your proxy at `127.0.0.1:6767`.
 
+Serve Kept at the root of a dedicated domain or subdomain, such as `https://kept.example.com/`. Hosting under a subpath such as `https://example.com/kept/` is not currently supported reliably across the web and native apps. Setting `BASE_URL` to a subpath does not enable subpath support. Use the root address when connecting the mobile apps too.
+
 Realtime presence and collaborative editing use WebSockets at `/api/realtime`, so proxy that path with WebSocket upgrade support.
 
 Apache example:
@@ -510,7 +512,9 @@ Useful scripts:
 
 ## Translations
 
-Help translate Kept’s web/in-app UI and native Android/iOS screens together in this repository. See the [translation contribution guide](translations/README.md). English is currently the only shipped language.
+Kept currently supports **English, French (Français), German (Deutsch), Hebrew (עברית), Polish (Polski), and Ukrainian (Українська)**. Translation coverage varies by language and platform; messages that haven’t been translated yet use English.
+
+Help translate Kept’s web/in-app UI and native Android/iOS screens together in this repository. New languages and improvements to existing translations are welcome. See the [translation contribution guide](translations/README.md).
 
 ## Build It Yourself
 
