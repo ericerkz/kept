@@ -925,3 +925,23 @@ test('notes from the first full download show before their images are cached, wh
   assert.equal(started.length, 3, 'three images at a time');
   assert.ok(!started.includes('/api/uploads/images/photo-0.jpg'), 'an image already kept is not downloaded again');
 });
+
+test('images in notes that arrive after the first full sync are kept for offline use too', async t => {
+  const h = harness(t);
+  h.auth.canonicalImageUrl = url => url;
+  h.auth.prepareImageUrl = async url => url;
+  const stored = new Set(['media:/api/uploads/images/old.png']);
+  h.store.getBlob = async (_partition, key) => stored.has(key) ? new Blob(['cached']) : undefined;
+  const cached = [];
+  h.store.cacheMedia = async (_partition, url) => { cached.push(url); stored.add(`media:${url}`); };
+  h.respond((_method, url) => rx.of(url.endsWith('/bootstrap')
+    ? { notes: [], reminders: [], attachments: [], cursor: 1, serverTime: h.clock.now }
+    : { protocolVersion: 2, cursor: 2, hasMore: false, serverTime: h.clock.now, changes: [
+      { sequence: 2, resourceType: 'note', resourceSyncId: 'new-photo', operation: 'upsert',
+        payload: { id: 9, syncId: 'new-photo', noteTitle: 'Photo', noteBody: '<img src="/api/uploads/images/inline.png">', images: [{ dataUrl: '/api/uploads/images/new.png' }, { dataUrl: '/api/uploads/images/old.png' }] } },
+      { sequence: 3, resourceType: 'note', resourceSyncId: 'gone', operation: 'delete', payload: null }] }));
+  await h.login();
+  await h.service.syncNow();
+  await h.clock.advance(10);
+  assert.deepEqual(cached.sort(), ['/api/uploads/images/inline.png', '/api/uploads/images/new.png'], 'new images kept; one already kept is skipped');
+});

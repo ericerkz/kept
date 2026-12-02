@@ -356,7 +356,7 @@ export class OfflineSyncService implements OnDestroy {
     // Show the notes now; their images are kept for offline use afterwards,
     // without holding up the notes or the rest of the sync (#207).
     this.cacheChanged$.next();
-    this.cacheSnapshotMediaInBackground(snapshot.notes || [], workspace.partition);
+    this.cacheNoteMediaInBackground(snapshot.notes || [], workspace.partition);
   }
 
   private fetchSnapshot() {
@@ -624,6 +624,11 @@ export class OfflineSyncService implements OnDestroy {
         else fullRefresh = true;
       }
       changed = await this.store.reconcile(workspace, { changes: response.changes || [], cursor: response.cursor ?? state.cursor, serverTime: response.serverTime }) || changed;
+      // Notes that arrive after the first full sync need their images kept for
+      // offline use too, not just the ones in that first download.
+      const arrived = (response.changes || []).filter(change => change.resourceType === 'note' && change.operation !== 'delete' && change.payload)
+        .map(change => change.payload as unknown as NoteI);
+      if (arrived.length) this.cacheNoteMediaInBackground(arrived, workspace.partition);
       if (response.protocolVersion === 2 && this.protocolVersion !== 2) {
         await this.bootstrap();
       }
@@ -696,7 +701,7 @@ export class OfflineSyncService implements OnDestroy {
     this.retryTimer = undefined;
   }
 
-  private cacheSnapshotMediaInBackground(notes: NoteI[], partition: string) {
+  private cacheNoteMediaInBackground(notes: NoteI[], partition: string) {
     // One run at a time; a newer snapshot starts after the current one.
     const previous = this.mediaCaching || Promise.resolve();
     const run = this.mediaCaching = previous.then(() => this.cacheSnapshotMedia(notes, partition)).catch(console.error)
