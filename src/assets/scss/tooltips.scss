@@ -3,6 +3,9 @@
 [data-tooltip="true"] {
     display: none;
     background-color: #202124;
+    // Set the text colour too: a menu inside a note (the checklist menu) would
+    // otherwise take the note's text colour, dark on light-coloured notes (#206).
+    color: #e8eaed;
     box-shadow: 0 1px 2px 0 rgb(0 0 0 / 60%), 0 2px 6px 2px rgb(0 0 0 / 30%);
     border-radius: 4px;
     z-index: 999;
