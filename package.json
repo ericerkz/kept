@@ -46,6 +46,7 @@
     "test:checklist-remove": "node --test scripts/checklist-remove.test.cjs",
     "test:checklist-new-item-focus": "node --test scripts/checklist-new-item-focus.test.cjs",
     "test:checklist-touch-targets:ui": "node scripts/checklist-touch-targets-ui-test.mjs",
+    "test:checklist-link-tap:ui": "node scripts/checklist-link-tap-test.mjs",
     "test:checklist-menu-colors:ui": "node scripts/checklist-menu-colors-test.mjs",
     "test:theme-color:ui": "node scripts/theme-color-test.mjs",
     "test:editor-toolbar-sticky:ui": "node scripts/editor-toolbar-sticky-test.mjs",

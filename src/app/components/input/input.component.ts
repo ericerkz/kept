@@ -2487,6 +2487,15 @@ export class InputComponent implements OnInit {
       this.pendingCboxFocusPoint = undefined
       return
     }
+    // A tap on a link in a row that isn't being edited opens it, as links do
+    // elsewhere. While editing the row, a tap still places the caret.
+    const link = !start.wasFocused && this.cboxLinkAt(event.target, el)
+    if (link) {
+      event.preventDefault()
+      this.pendingCboxFocusPoint = undefined
+      this.openCboxLink(link)
+      return
+    }
 
     this.pendingCboxFocusPoint = { id, x: touch.clientX, y: touch.clientY }
     if (document.activeElement !== el) el.focus({ preventScroll: true })
@@ -2497,6 +2506,30 @@ export class InputComponent implements OnInit {
         this.placeCboxCaretAtPoint(el, pending.x, pending.y)
       }
     })
+  }
+
+  // With a mouse, a row is edited by clicking into it, so Ctrl/Cmd+click opens
+  // a link instead, like other editors.
+  cboxLinkClick(event: MouseEvent, el: HTMLDivElement) {
+    if (!(event.ctrlKey || event.metaKey)) return
+    const link = this.cboxLinkAt(event.target, el)
+    if (!link) return
+    event.preventDefault()
+    this.openCboxLink(link)
+  }
+
+  private cboxLinkAt(target: EventTarget | null, el: HTMLDivElement) {
+    const node = target as (Node & Partial<Element>) | null
+    const element = typeof node?.closest === 'function' ? node as Element : node?.parentElement
+    const anchor = element?.closest<HTMLAnchorElement>('a[href]')
+    if (!anchor || !el.contains(anchor) || anchor.closest('pre, code')) return ''
+    const href = anchor.href || anchor.getAttribute('href') || ''
+    return /^(https?:|mailto:|tel:)/i.test(href) ? href : ''
+  }
+
+  private openCboxLink(href: string) {
+    // The native apps hand this to the system browser or the matching app.
+    window.open(href, '_blank', 'noopener,noreferrer')
   }
 
   private cboxCaretRangeAtPoint(el: HTMLDivElement, x: number, y: number) {
