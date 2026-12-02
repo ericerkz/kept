@@ -44,6 +44,17 @@ test('large sync responses are gzipped when accepted; small ones and other clien
   const unpacked = JSON.parse(zlib.gunzipSync(gzipped.body).toString());
   assert.deepEqual(unpacked.notes.map(note => note.syncId), expected.notes.map(note => note.syncId));
 
+  // Encoding negotiation: an explicit refusal or a preference for identity wins.
+  for (const header of ['gzip;q=0', 'gzip;q=0, identity', '*;q=0, identity', 'identity', 'br', 'gzip;q=0.5, identity']) {
+    const refused = await rawGet(fixture.origin, '/api/sync/bootstrap?protocolVersion=2', { ...auth, 'Accept-Encoding': header });
+    assert.equal(refused.headers['content-encoding'], undefined, `"${header}" gets plain JSON`);
+    assert.equal(JSON.parse(refused.body.toString()).notes.length, 60);
+  }
+  for (const header of ['GZIP', '*', 'deflate, gzip;q=0.5', 'gzip;q=1, identity;q=0.5']) {
+    const accepted = await rawGet(fixture.origin, '/api/sync/bootstrap?protocolVersion=2', { ...auth, 'Accept-Encoding': header });
+    assert.equal(accepted.headers['content-encoding'], 'gzip', `"${header}" gets gzip`);
+  }
+
   const changes = await rawGet(fixture.origin, '/api/sync/changes?cursor=0&protocolVersion=2&limit=500', { ...auth, 'Accept-Encoding': 'gzip' });
   assert.equal(changes.headers['content-encoding'], 'gzip', 'the change feed is compressed too');
   assert.ok(JSON.parse(zlib.gunzipSync(changes.body).toString()).changes.length >= 60);

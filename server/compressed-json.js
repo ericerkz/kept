@@ -14,7 +14,9 @@ async function sendCompressedJson(req, res, payload) {
   const body = Buffer.from(JSON.stringify(payload));
   res.vary('Accept-Encoding');
   res.type('application/json');
-  if (body.length < MIN_BYTES || !/\bgzip\b/i.test(String(req.get('accept-encoding') || ''))) return res.send(body);
+  // Proper negotiation: "gzip;q=0" or "*;q=0" refuse gzip, and a client that
+  // prefers identity gets plain JSON.
+  if (body.length < MIN_BYTES || req.acceptsEncodings('gzip', 'identity') !== 'gzip') return res.send(body);
   res.set('Content-Encoding', 'gzip');
   return res.send(await gzip(body, { level: 6 }));
 }
