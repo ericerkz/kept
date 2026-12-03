@@ -22,7 +22,7 @@
     .status.error { color: var(--error); }
     .status a { color: var(--accent); }
     .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
-    .tips { margin: 20px 0 0; padding-left: 18px; color: var(--muted); }
+    .tips { margin: 0 0 20px; padding-left: 18px; color: var(--muted); }
 
     /* Kept's note colours, one column per family, and its patterns. */
     .swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
@@ -51,7 +51,14 @@
     <p id="status" class="status" role="status"></p>
   </form>
 
-  <h2>New notes from this browser</h2>
+  <h2>How to use</h2>
+  <ul class="tips">
+    <li>Click the Kept button in the toolbar, or press Alt+Shift+K, to save the page you're on. Select some text first to save that too.</li>
+    <li>Kept shows the note once it's saved, then closes. Move the mouse over it or start typing to add to the note.</li>
+    <li>Right-click a page, a link, or selected text for more ways to save.</li>
+  </ul>
+
+  <h2>Configuration</h2>
   <p>Optional. Whatever you choose here is applied to every note you save with this extension.</p>
   <label for="labels">Label(s)</label>
   <input id="labels" type="text" placeholder="Reading list, Web" spellcheck="false" autocomplete="off">
@@ -61,12 +68,6 @@
   <span class="field-label" id="pattern-label">Pattern</span>
   <div id="patterns" class="patterns" role="group" aria-labelledby="pattern-label"></div>
   <p id="defaults-status" class="status" role="status"></p>
-
-  <ul class="tips">
-    <li>Click the Kept button in the toolbar, or press Alt+Shift+K, to save the page you're on. Select some text first to save that too.</li>
-    <li>Kept shows the note once it's saved, then closes. Move the mouse over it or start typing to add to the note.</li>
-    <li>Right-click a page, a link, or selected text for more ways to save.</li>
-  </ul>
   <script src="options.js"></script>
 </body>
 </html>
