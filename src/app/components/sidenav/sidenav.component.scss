@@ -1532,3 +1532,12 @@
   white-space: nowrap;
 }
 :host-context(.light-theme) .label-modal-main .label-list .label-edit-row .label-note-count { color: #80868b; }
+
+// Only the docked sidebar animates its rows between the rail and full width.
+// In the phone drawer they change at once: Kept can first lay the menu out as
+// the rail while it starts, then switch to the drawer, and on iOS that row
+// animation can stall part way, leaving clipped rows until the next change.
+@media (max-width: 599px) {
+  .main-sidebar .item { transition: background-color 0.08s; }
+}
+.main-sidebar.native-phone-drawer .item { transition: background-color 0.08s; }

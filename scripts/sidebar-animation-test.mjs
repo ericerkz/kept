@@ -91,6 +91,17 @@ try {
       assert.equal(desktopClosed.width, 80);
       assert.equal(desktopClosed.inert, false);
       assert.equal(desktopClosed.visibility, 'visible');
+
+      // Going from the rail to the drawer (as a phone can while Kept starts),
+      // the rows change at once rather than animating, so none is left clipped.
+      await page.setViewportSize({ width: 400, height: 800 });
+      const row = await page.evaluate(() => {
+        const items = [...document.querySelectorAll('[sideBar] .item')];
+        return { animating: items.filter(item => item.getAnimations().length).length,
+          width: items[0].getBoundingClientRect().width, drawer: document.querySelector('[sideBar]').getBoundingClientRect().width };
+      });
+      assert.equal(row.animating, 0, 'drawer rows do not animate from the rail');
+      assert.equal(row.width, row.drawer, 'drawer rows are full width straight away');
       await context.close();
       console.log(`${browserType.name()}: drawer opening/closing, backdrop, reversal, reduced motion, and desktop passed.`);
     } finally {
