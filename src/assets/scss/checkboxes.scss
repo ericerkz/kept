@@ -389,3 +389,12 @@ body:not(.light-theme) .cbox-cancel-icon {
     mask-size: 18px 18px;
   }
 }
+
+// Larger note text sizes also apply to checklist items in the editor.
+// Overview cards already use --preview-cbox-size on .overview-cbox-note.
+app-input.preview-text-large .cbox-note,
+app-input.preview-text-extra-large .cbox-note,
+app-input.preview-text-huge .cbox-note {
+  font-size: var(--editor-cbox-size, 1rem);
+  line-height: var(--editor-cbox-line-height, 1.5rem);
+}

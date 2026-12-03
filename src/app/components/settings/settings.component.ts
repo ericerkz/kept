@@ -22,7 +22,7 @@ import { NotesService, TakeoutImportResult } from 'src/app/services/notes.servic
 import { AuthService, McpAccessSettings, OAuthAccessSettings, OidcLinkStatus } from 'src/app/services/auth.service';
 import { ManagedHostingService, ManagedHostingInfo, StorageUsage } from 'src/app/services/managed-hosting.service';
 import { PushNotificationService } from 'src/app/services/push-notification.service';
-import { UserPreferencesService } from 'src/app/services/user-preferences.service';
+import { UserPreferencesService, NotePreviewTextSize } from 'src/app/services/user-preferences.service';
 import {
   androidSmartCaptureEnabled,
   androidMajorVersion,
@@ -145,11 +145,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
   richLinkPreviews = true;
   showPastReminders = false;
   savingSharedOrganization = false;
-  notePreviewTextSize: 'compact' | 'default' | 'large' = 'default';
-  readonly notePreviewTextSizeOptions: Array<{ value: 'compact' | 'default' | 'large'; label: string }> = [
+  notePreviewTextSize: NotePreviewTextSize = 'default';
+  readonly notePreviewTextSizeOptions: Array<{ value: NotePreviewTextSize; label: string }> = [
     { value: 'compact', label: 'Compact' },
     { value: 'default', label: 'Default' },
-    { value: 'large', label: 'Large' }
+    { value: 'large', label: 'Large' },
+    { value: 'extra-large', label: 'Extra large' },
+    { value: 'huge', label: 'Huge' }
   ];
   permissionsStatus: PermissionsStatus | null = null;
   isLoadingPermissions = false;
@@ -381,7 +383,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     finally { this.savingDefaultNoteColor = false; }
   }
 
-  setNotePreviewTextSize(size: 'compact' | 'default' | 'large') {
+  setNotePreviewTextSize(size: NotePreviewTextSize) {
     this.notePreviewTextSize = size;
     this.preferences.update({ notePreviewTextSize: size });
   }
