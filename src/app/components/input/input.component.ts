@@ -2991,13 +2991,13 @@ export class InputComponent implements OnInit {
 
   // ── Indentation and bullets in the note body ────────────────────────────
   // Tab/Shift+Tab indents the line via margin-left (allowed by the sanitiser),
-  // Enter keeps the indentation and continues "- " on the next line,
+  // Enter keeps the indentation and continues "- " or "1. " / "1) " (counting up) on the next line,
   // Backspace at the start of a line removes one indentation level.
   private static readonly BODY_INDENT_PX = 24
   private static readonly BODY_MAX_INDENT = 8
   private static readonly INDENTABLE_BLOCKS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
   private static readonly OTHER_BLOCKS = new Set(['UL', 'OL', 'PRE', 'TABLE', 'HR'])
-  private static readonly BULLET_PATTERN = /^[\s ]*([-*•])[\s ]/
+  private static readonly BULLET_PATTERN = /^[\s\u00a0]*(?:([-*•])|(\d{1,9})([.)]))[\s\u00a0]/
 
   private isLineBlock(node: Node): node is HTMLElement {
     return node.nodeType === 1 && InputComponent.INDENTABLE_BLOCKS.has((node as Element).nodeName)
@@ -3105,7 +3105,7 @@ export class InputComponent implements OnInit {
       return true
     }
 
-    // Enter: continue the bullet (an empty bullet line ends the list).
+    // Enter: continue the bullet or number (an empty marker line ends the list).
     const lineNodes = this.isLineBlock(top) ? [top] : this.inlineRun(body, top)
     if (lineNodes.some(node => node.nodeType === 1 && (node as Element).querySelector?.('img, pre, .editor-link-preview-slot'))) return false
     const text = lineNodes.map(node => node.textContent || '').join('')
@@ -3116,8 +3116,8 @@ export class InputComponent implements OnInit {
     before.setEnd(range.startContainer, range.startOffset)
     if (before.toString().length < marker[0].length) return false
     event.preventDefault()
-    if (/^[\s ]*[-*•][\s ]*$/.test(text)) {
-      // Empty bullet line: remove the bullet, keep the line empty.
+    if (!text.slice(marker[0].length).trim()) {
+      // Empty marker line: remove the marker, keep the line empty.
       const line = this.isLineBlock(top) ? top : (this.wrapBareLines(body, selection), this.topLevelChild(body, range.startContainer) as HTMLElement)
       if (line) {
         line.replaceChildren(document.createElement('br'))
@@ -3127,7 +3127,7 @@ export class InputComponent implements OnInit {
       return true
     }
     document.execCommand('insertParagraph')
-    document.execCommand('insertText', false, `${marker[1]} `)
+    document.execCommand('insertText', false, `${marker[1] ?? `${Number(marker[2]) + 1}${marker[3]}`} `)
     return true
   }
 
