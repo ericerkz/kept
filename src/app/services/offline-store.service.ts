@@ -86,6 +86,9 @@ export class OfflineStoreService {
   private database?: Promise<IDBDatabase>;
   private lastStampPhysicalMs = 0;
   private lastStampLogical = 0;
+  // Operation IDs of changes made in this tab. deviceId() is shared by every
+  // tab in the browser, so these are what tell this tab's saves apart.
+  private readonly operationsMadeHere = new Set<string>();
 
   partition(userId: number) {
     const api = environment.apiUrl || '/api';
@@ -114,12 +117,19 @@ export class OfflineStoreService {
     } else {
       this.lastStampLogical += 1;
     }
+    const operationId = createUuid();
+    this.operationsMadeHere.add(operationId);
+    if (this.operationsMadeHere.size > 1000) this.operationsMadeHere.delete(this.operationsMadeHere.values().next().value!);
     return {
       physicalMs: this.lastStampPhysicalMs,
       logical: this.lastStampLogical,
       deviceId: this.deviceId(),
-      operationId: createUuid()
+      operationId
     };
+  }
+
+  madeHere(operationId: string) {
+    return this.operationsMadeHere.has(operationId);
   }
 
   ensureNoteIdentity(note: NoteI) {

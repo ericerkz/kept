@@ -343,6 +343,16 @@ export class NotesService {
   // collaborators.
   private joinedNotes = new Set<number>();
 
+  // Whether this copy of a note is one this tab saved. An open editor skips its
+  // own saves as they come back, so they can't replace text typed since, but
+  // applies anyone else's, including the same account on another device or tab.
+  isOwnSave(note: NoteI) {
+    if (note.lastEditorUserId !== this.auth.currentUser?.id) return false;
+    // Direct writes to older servers carry no operation to compare.
+    if (!this.offlineSync.writesLocally || !note.lwwOperationId) return true;
+    return this.offlineStore.madeHere(note.lwwOperationId);
+  }
+
   joinNote(noteId: number) {
     this.joinedNotes.add(noteId);
     if (this.realtimeSocket?.readyState === WebSocket.OPEN) {
@@ -489,7 +499,8 @@ export class NotesService {
   async add(noteObj: NoteI) {
     if (noteObj.bgColor === undefined) noteObj = { ...noteObj, bgColor: this.auth.defaultNoteColor };
     if (this.offlineSync.writesLocally) {
-      const value = this.canonicalizeNoteMedia({ ...noteObj, id: undefined, isCardPreview: false, syncId: noteObj.syncId || `note-${createUuid()}` });
+      const value = this.canonicalizeNoteMedia({ ...noteObj, id: undefined, isCardPreview: false, syncId: noteObj.syncId || `note-${createUuid()}`,
+        lastEditorUserId: this.auth.currentUser?.id });
       const saved = await this.offlineSync.commit('note.upsert', value.syncId, value);
       this.prependNotesIntoList([saved]);
       return saved.id!;
@@ -570,7 +581,10 @@ export class NotesService {
     if (this.offlineSync.writesLocally) {
       const existing = await this.offlineStore.getNote(this.offlineSync.partition, id);
       if (!existing?.syncId) throw new Error('This note is unavailable on this device.');
-      const local = this.canonicalizeNoteMedia({ ...existing, ...object, sharedOrganization: existing.sharedOrganization, id, isCardPreview: false });
+      // This device's copy shows this account as the last editor straight away,
+      // as the server will, so the open editor knows the save is its own.
+      const local = this.canonicalizeNoteMedia({ ...existing, ...object, sharedOrganization: existing.sharedOrganization, id, isCardPreview: false,
+        lastEditorUserId: this.auth.currentUser?.id });
       const saved = await this.offlineSync.commit('note.upsert', existing.syncId, local);
       this.mergeNoteIntoList(saved);
       // The note and outgoing mutation are durable now. Closing the editor

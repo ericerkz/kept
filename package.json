@@ -59,6 +59,7 @@
     "test:checklist-menu-colors:ui": "node scripts/checklist-menu-colors-test.mjs",
     "test:theme-color:ui": "node scripts/theme-color-test.mjs",
     "test:editor-toolbar-sticky:ui": "node scripts/editor-toolbar-sticky-test.mjs",
+    "test:same-account-live-edit:ui": "node scripts/same-account-live-edit-test.mjs",
     "test:uuid:http": "node scripts/uuid-http-test.mjs",
     "test:native": "node server/native-client.test.js",
     "test:android-back": "node --test scripts/android-back-navigation.test.cjs",

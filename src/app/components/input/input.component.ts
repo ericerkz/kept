@@ -5343,7 +5343,7 @@ export class InputComponent implements OnInit {
       this.notesListSubscription = this.notesService.notesList$.subscribe(notes => {
         if (!notes) return;
         const updatedNote = notes.find(n => n.id === this.noteToEdit.id);
-        if (updatedNote && updatedNote.lastEditorUserId !== this.auth.currentUser?.id) {
+        if (updatedNote && !this.notesService.isOwnSave(updatedNote)) {
           // Never apply an encrypted note's empty stored body over the
           // decrypted text being edited; decrypt the update first.
           if (this.noteLock.isEncrypted(updatedNote) || this.noteLock.isEncrypted(this.noteToEdit)) void this.applyEncryptedExternalUpdate(updatedNote);
