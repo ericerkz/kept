@@ -5232,6 +5232,20 @@ export class InputComponent implements OnInit {
     return noteAppearance(this.noteMain?.nativeElement.style.backgroundColor, document.body.classList.contains('light-theme'), this.hasBackgroundImage).highlight
   }
 
+  // The phone editor's top bar stays put while the note scrolls under it.
+  // Shift the pattern it inherits so it lines up with the pattern scrolling
+  // beneath, and the note reads as one surface.
+  private topBarPatternObserver?: ResizeObserver
+  private alignTopBarPattern = () => {
+    const bar = this.noteMain?.nativeElement.querySelector<HTMLElement>(':scope > .note-container > .mobile-top-bar')
+    const container = bar?.parentElement
+    if (!bar || !container || !bar.offsetHeight) return
+    const barBox = bar.getBoundingClientRect()
+    const box = container.getBoundingClientRect()
+    bar.style.setProperty('--top-bar-pattern-x', `${box.left - barBox.left}px`)
+    bar.style.setProperty('--top-bar-pattern-y', `${box.top - barBox.top}px`)
+  }
+
   editorBackgroundImage() {
     return notePatternImage(this.pattern, this.noteMain?.nativeElement.style.backgroundColor, document.body.classList.contains('light-theme')) || this.illustrationBackground
   }
@@ -5304,6 +5318,11 @@ export class InputComponent implements OnInit {
     document.addEventListener('selectionchange', this.textSelectionChangeHandler)
     window.addEventListener('resize', this.textSelectionRepositionHandler)
     document.addEventListener('scroll', this.textSelectionRepositionHandler, true)
+    this.zone.runOutsideAngular(() => {
+      this.noteMain.nativeElement.addEventListener('scroll', this.alignTopBarPattern, { passive: true })
+      this.topBarPatternObserver = new ResizeObserver(this.alignTopBarPattern)
+      this.topBarPatternObserver.observe(this.noteMain.nativeElement)
+    })
     this.mobileComposerSubscription = this.Shared.openMobileComposer.subscribe(open => {
       if (open) this.openMobileComposer()
     })
@@ -5498,6 +5517,8 @@ export class InputComponent implements OnInit {
     document.removeEventListener('selectionchange', this.textSelectionChangeHandler);
     window.removeEventListener('resize', this.textSelectionRepositionHandler);
     document.removeEventListener('scroll', this.textSelectionRepositionHandler, true);
+    this.noteMain?.nativeElement.removeEventListener('scroll', this.alignTopBarPattern);
+    this.topBarPatternObserver?.disconnect();
     if (this.textSelectionFrame) cancelAnimationFrame(this.textSelectionFrame);
     this.unbindKeyboardOffset();
     this.unbindAndroidBackgroundLocationResume();

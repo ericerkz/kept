@@ -294,7 +294,11 @@
     position: sticky;
     top: 0;
     z-index: 10;
+    // The note scrolls under this bar, so it has the note's colour and
+    // pattern, with the pattern lined up with the one beneath it
+    // (InputComponent.alignTopBarPattern sets the offsets).
     background: inherit;
+    background-position: var(--top-bar-pattern-x, 0) var(--top-bar-pattern-y, 0);
 
     .mobile-icon {
       background: transparent;
@@ -1252,6 +1256,12 @@
       max-width: 100%;
       min-width: 0;
       width: 100%;
+    }
+
+    // For the top bar to inherit, so the note doesn't show through it. A
+    // picture background stays on .note-main, behind the bar.
+    .note-main:not(.detail-bg) > .note-container {
+      background-color: inherit;
     }
 
     // Full-screen mobile has its pin in the top bar, outside the title.
