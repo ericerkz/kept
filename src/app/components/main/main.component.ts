@@ -372,7 +372,7 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     this.Shared.widgetCreateRequested.next({
       requestId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       type: 'plain', title: linkOnly ? '' : quickAdd.title, bodyHtml: quickAddBodyHtml(quickAdd),
-      quickAdd: { closeWhenSaved: quickAdd.close }
+      quickAdd: { closeWhenSaved: quickAdd.close, labels: quickAdd.labels, color: quickAdd.color, pattern: quickAdd.pattern }
     });
   }
 

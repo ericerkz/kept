@@ -1,0 +1,514 @@
+{
+  "families": [
+    {
+      "name": "Neutral",
+      "colours": [
+        {
+          "key": "mist",
+          "name": "Mist",
+          "hex": "#e2e8ed",
+          "ink": "#9ea2a6"
+        },
+        {
+          "key": "sand",
+          "name": "Sand",
+          "hex": "#efe5d0",
+          "ink": "#a7a092"
+        },
+        {
+          "key": "stone",
+          "name": "Stone",
+          "hex": "#e5e3dd",
+          "ink": "#a09f9b"
+        },
+        {
+          "key": "gray",
+          "name": "Gray",
+          "hex": "#334155",
+          "ink": "#858d99"
+        },
+        {
+          "key": "darkblue",
+          "name": "Darkblue",
+          "hex": "#0f172a",
+          "ink": "#6f747f"
+        }
+      ]
+    },
+    {
+      "name": "Yellow",
+      "colours": [
+        {
+          "key": "lemon",
+          "name": "Lemon",
+          "hex": "#fef7cc",
+          "ink": "#b2ad8f"
+        },
+        {
+          "key": "cream",
+          "name": "Cream",
+          "hex": "#fff8b8",
+          "ink": "#b3ae81"
+        },
+        {
+          "key": "butter",
+          "name": "Butter",
+          "hex": "#f4ebc4",
+          "ink": "#aba589"
+        },
+        {
+          "key": "citron",
+          "name": "Citron",
+          "hex": "#e4f571",
+          "ink": "#a0ac4f"
+        },
+        {
+          "key": "sunflower",
+          "name": "Sunflower",
+          "hex": "#ffdf4d",
+          "ink": "#b39c36"
+        },
+        {
+          "key": "yellow",
+          "name": "Yellow",
+          "hex": "#4a4a1a",
+          "ink": "#929276"
+        }
+      ]
+    },
+    {
+      "name": "Green",
+      "colours": [
+        {
+          "key": "sage",
+          "name": "Sage",
+          "hex": "#e6f4d7",
+          "ink": "#a1ab97"
+        },
+        {
+          "key": "pistachio",
+          "name": "Pistachio",
+          "hex": "#e0f4ad",
+          "ink": "#9dab79"
+        },
+        {
+          "key": "mint",
+          "name": "Mint",
+          "hex": "#ccff90",
+          "ink": "#8fb365"
+        },
+        {
+          "key": "eucalyptus",
+          "name": "Eucalyptus",
+          "hex": "#d6e1c5",
+          "ink": "#969e8a"
+        },
+        {
+          "key": "olive",
+          "name": "Olive",
+          "hex": "#cfd8ae",
+          "ink": "#91977a"
+        },
+        {
+          "key": "green",
+          "name": "Green",
+          "hex": "#1a4a1a",
+          "ink": "#769276"
+        }
+      ]
+    },
+    {
+      "name": "Teal",
+      "colours": [
+        {
+          "key": "seafoam",
+          "name": "Seafoam",
+          "hex": "#bcefdc",
+          "ink": "#84a79a"
+        },
+        {
+          "key": "ice",
+          "name": "Ice",
+          "hex": "#b4e6eb",
+          "ink": "#7ea1a5"
+        },
+        {
+          "key": "seaglass",
+          "name": "Seaglass",
+          "hex": "#c8e0dd",
+          "ink": "#8c9d9b"
+        },
+        {
+          "key": "jade",
+          "name": "Jade",
+          "hex": "#6ce6b5",
+          "ink": "#4ca17f"
+        },
+        {
+          "key": "turquoise",
+          "name": "Turquoise",
+          "hex": "#60dfd0",
+          "ink": "#439c92"
+        },
+        {
+          "key": "teal",
+          "name": "Teal",
+          "hex": "#1a4a4a",
+          "ink": "#769292"
+        }
+      ]
+    },
+    {
+      "name": "Blue",
+      "colours": [
+        {
+          "key": "aqua",
+          "name": "Aqua",
+          "hex": "#cbf0f8",
+          "ink": "#8ea8ae"
+        },
+        {
+          "key": "sky",
+          "name": "Sky",
+          "hex": "#d2e3fc",
+          "ink": "#939fb0"
+        },
+        {
+          "key": "fog",
+          "name": "Fog",
+          "hex": "#c1d1e1",
+          "ink": "#87929e"
+        },
+        {
+          "key": "cornflower",
+          "name": "Cornflower",
+          "hex": "#abc4ff",
+          "ink": "#7889b3"
+        },
+        {
+          "key": "azure",
+          "name": "Azure",
+          "hex": "#80d3f9",
+          "ink": "#5a94ae"
+        },
+        {
+          "key": "blue",
+          "name": "Blue",
+          "hex": "#1a2e4a",
+          "ink": "#768292"
+        }
+      ]
+    },
+    {
+      "name": "Purple",
+      "colours": [
+        {
+          "key": "lilac",
+          "name": "Lilac",
+          "hex": "#e8d7ff",
+          "ink": "#a297b3"
+        },
+        {
+          "key": "heather",
+          "name": "Heather",
+          "hex": "#d8d1e4",
+          "ink": "#9792a0"
+        },
+        {
+          "key": "periwinkle",
+          "name": "Periwinkle",
+          "hex": "#c9c5f5",
+          "ink": "#8d8aac"
+        },
+        {
+          "key": "lavender",
+          "name": "Lavender",
+          "hex": "#d7aefb",
+          "ink": "#977ab0"
+        },
+        {
+          "key": "violet",
+          "name": "Violet",
+          "hex": "#b6a0ff",
+          "ink": "#7f70b3"
+        },
+        {
+          "key": "purple",
+          "name": "Purple",
+          "hex": "#2e1a4a",
+          "ink": "#827692"
+        }
+      ]
+    },
+    {
+      "name": "Pink",
+      "colours": [
+        {
+          "key": "petal",
+          "name": "Petal",
+          "hex": "#f3d7df",
+          "ink": "#aa979c"
+        },
+        {
+          "key": "blush",
+          "name": "Blush",
+          "hex": "#fdcfe8",
+          "ink": "#b191a2"
+        },
+        {
+          "key": "orchid",
+          "name": "Orchid",
+          "hex": "#edc9e4",
+          "ink": "#a68da0"
+        },
+        {
+          "key": "magenta",
+          "name": "Magenta",
+          "hex": "#e9a2ef",
+          "ink": "#a371a7"
+        },
+        {
+          "key": "bubblegum",
+          "name": "Bubblegum",
+          "hex": "#ff9bd1",
+          "ink": "#b36d92"
+        },
+        {
+          "key": "pink",
+          "name": "Pink",
+          "hex": "#4a1a2e",
+          "ink": "#927682"
+        }
+      ]
+    },
+    {
+      "name": "Red",
+      "colours": [
+        {
+          "key": "flamingo",
+          "name": "Flamingo",
+          "hex": "#ffc2d1",
+          "ink": "#b38892"
+        },
+        {
+          "key": "rose",
+          "name": "Rose",
+          "hex": "#f8c7c0",
+          "ink": "#ae8b86"
+        },
+        {
+          "key": "coral",
+          "name": "Coral",
+          "hex": "#ffc2b0",
+          "ink": "#b3887b"
+        },
+        {
+          "key": "salmon",
+          "name": "Salmon",
+          "hex": "#ff9f8e",
+          "ink": "#b36f63"
+        },
+        {
+          "key": "watermelon",
+          "name": "Watermelon",
+          "hex": "#ff8787",
+          "ink": "#b35f5f"
+        },
+        {
+          "key": "red",
+          "name": "Red",
+          "hex": "#5b2121",
+          "ink": "#9d7a7a"
+        }
+      ]
+    },
+    {
+      "name": "Orange",
+      "colours": [
+        {
+          "key": "honey",
+          "name": "Honey",
+          "hex": "#ffe1a0",
+          "ink": "#b39e70"
+        },
+        {
+          "key": "apricot",
+          "name": "Apricot",
+          "hex": "#fddcbb",
+          "ink": "#b19a83"
+        },
+        {
+          "key": "clay",
+          "name": "Clay",
+          "hex": "#ecc8b0",
+          "ink": "#a58c7b"
+        },
+        {
+          "key": "creamsicle",
+          "name": "Creamsicle",
+          "hex": "#ffb74d",
+          "ink": "#b38036"
+        },
+        {
+          "key": "orange",
+          "name": "Orange",
+          "hex": "#5b3a21",
+          "ink": "#9d897a"
+        },
+        {
+          "key": "brown",
+          "name": "Brown",
+          "hex": "#3a211a",
+          "ink": "#897a76"
+        }
+      ]
+    }
+  ],
+  "none": {
+    "light": {
+      "hex": "#ffffff",
+      "ink": "#b3b3b3"
+    },
+    "dark": {
+      "hex": "#202124",
+      "ink": "#797a7c"
+    }
+  },
+  "patterns": [
+    {
+      "id": "todos",
+      "name": "Todos",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\"></rect><path d=\"M8.5 12.3l2.4 2.4 4.6-4.9\"></path></svg>"
+    },
+    {
+      "id": "travel",
+      "name": "Travel",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.5 3.5L3.5 10.2l6.3 2.6 2.6 6.3z\"></path><path d=\"M20.5 3.5l-10.7 9.3\"></path><path d=\"M7.5 16.5l-2 2M10 19.5l-1 1\" stroke-dasharray=\"0 0\"></path></svg>"
+    },
+    {
+      "id": "cafes",
+      "name": "Cafés",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z\"></path><path d=\"M16 10.5h1.5a2.3 2.3 0 0 1 0 4.6H16\"></path><path d=\"M8.5 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3\"></path></svg>"
+    },
+    {
+      "id": "restaurants",
+      "name": "Restaurants",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3v6a2.5 2.5 0 0 0 5 0V3M8.5 3v18\"></path><path d=\"M17.5 21V3c-2.2 1-3.5 4-3.5 8h3.5\"></path></svg>"
+    },
+    {
+      "id": "groceries",
+      "name": "Groceries",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10h16l-1.6 8.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8z\"></path><path d=\"M8 10l3-6M16 10l-3-6M9.5 13.5v3M14.5 13.5v3\"></path></svg>"
+    },
+    {
+      "id": "recipes",
+      "name": "Recipes",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 14a4 4 0 0 1-.6-7.9 5.6 5.6 0 0 1 11.2 0A4 4 0 0 1 17 14\"></path><path d=\"M7 14v5.5h10V14M7 16.8h10\"></path></svg>"
+    },
+    {
+      "id": "gym",
+      "name": "Gym",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11\"></path></svg>"
+    },
+    {
+      "id": "ideas",
+      "name": "Ideas",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 18h6M10 21h4\"></path><path d=\"M12 3a6 6 0 0 0-3.5 10.9c.5.4.5 1 .5 1.6V16h6v-.5c0-.6 0-1.2.5-1.6A6 6 0 0 0 12 3z\"></path></svg>"
+    },
+    {
+      "id": "study",
+      "name": "Study",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16.5 3.5l4 4L8 20H4v-4z\"></path><path d=\"M14 6l4 4\"></path></svg>"
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"7\" cy=\"17.5\" r=\"2.5\"></circle><circle cx=\"17\" cy=\"15.5\" r=\"2.5\"></circle><path d=\"M9.5 17.5V6l10-2v11.5M9.5 9.5l10-2\"></path></svg>"
+    },
+    {
+      "id": "movies",
+      "name": "Movies",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z\"></path><path d=\"M14.5 7v2M14.5 11v2M14.5 15v2\"></path></svg>"
+    },
+    {
+      "id": "garden",
+      "name": "Garden",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 21v-9\"></path><path d=\"M12 12c0-4 2.5-7 7-7 0 4.5-3 7-7 7z\"></path><path d=\"M12 14.5c0-3-2-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5z\"></path></svg>"
+    },
+    {
+      "id": "pets",
+      "name": "Pets",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"16\" rx=\"4\" ry=\"3.5\"></ellipse><circle cx=\"5.8\" cy=\"10.8\" r=\"1.8\"></circle><circle cx=\"9.5\" cy=\"6.5\" r=\"1.8\"></circle><circle cx=\"14.5\" cy=\"6.5\" r=\"1.8\"></circle><circle cx=\"18.2\" cy=\"10.8\" r=\"1.8\"></circle></svg>"
+    },
+    {
+      "id": "reading",
+      "name": "Reading",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1V19c-3-1-6-1-9 1-3-2-6-2-9-1z\"></path><path d=\"M12 6.5V20\"></path></svg>"
+    },
+    {
+      "id": "party",
+      "name": "Party",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3a5 5 0 0 0-5 5.2C7 11.8 9.8 15 12 15s5-3.2 5-6.8A5 5 0 0 0 12 3z\"></path><path d=\"M11 16.6h2L12 15zM12 16.6c0 1.6-1.6 2.2-.6 4.4\"></path></svg>"
+    },
+    {
+      "id": "budget",
+      "name": "Budget",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"></circle><path d=\"M14.6 9.4c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.4M12 6.5V8M12 16v1.5\"></path></svg>"
+    },
+    {
+      "id": "night",
+      "name": "Night",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 14.5A7 7 0 1 1 9.5 6a5.5 5.5 0 0 0 8.5 8.5z\"></path><path d=\"M18.5 3v3.5M16.75 4.75h3.5\"></path></svg>"
+    },
+    {
+      "id": "home",
+      "name": "Home",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 11l8-7 8 7\"></path><path d=\"M6 9.4V20h12V9.4\"></path><path d=\"M10 20v-5h4v5\"></path></svg>"
+    },
+    {
+      "id": "lemons",
+      "name": "Lemons",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.5 7.2 4 6l-.7 2.6c-1 3.7 1.7 8.2 5.6 10.2 3 1.5 6 .9 7.9-1.2l2 .1.5-2.4c.8-3.7-1.8-8-5.5-10-3.2-1.6-6.3-1-8.3 1.9Z\"></path><path d=\"M7 10c-.3 2.2 1.5 4.8 3.7 5.7\"></path></svg>"
+    },
+    {
+      "id": "oranges",
+      "name": "Orange slices",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 7.5h17a8.5 8.5 0 0 1-17 0Z\"></path><path d=\"M6 7.5a6 6 0 0 0 12 0M12 7.5v6M12 7.5l-4.3 4.3M12 7.5l4.3 4.3\"></path></svg>"
+    },
+    {
+      "id": "cherries",
+      "name": "Cherries",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6.5\" cy=\"16.5\" r=\"3.8\"></circle><circle cx=\"17.2\" cy=\"15.3\" r=\"3.8\"></circle><path d=\"M6.5 12.7c1-3.8 4.8-5.1 5.5-9.7.5 4 4.6 4.7 5.2 8.5M12 3c3.8-.8 6.4 1 6.4 3.2C15.3 6.7 13.2 5 12 3Z\"></path></svg>"
+    },
+    {
+      "id": "hearts",
+      "name": "Hearts",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20S3 14.7 3 8.5C3 3.4 9 2 12 6c3-4 9-2.6 9 2.5C21 14.7 12 20 12 20Z\"></path></svg>"
+    },
+    {
+      "id": "candy",
+      "name": "Candy",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-18 12 12)\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"3\"></rect><path d=\"m7 9-4-3v12l4-3M17 9l4-3v12l-4-3M10 7l4 10\"></path></g></svg>"
+    },
+    {
+      "id": "pizza",
+      "name": "Pizza slices",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6 12 21 21 6C16 2.5 8 2.5 3 6Z\"></path><path d=\"M4.8 9c4.3-2.6 10.1-2.6 14.4 0\"></path><circle cx=\"9.2\" cy=\"11.7\" r=\"1\"></circle><circle cx=\"14.4\" cy=\"12.3\" r=\"1\"></circle><path d=\"M12 16.1v.2\"></path></svg>"
+    },
+    {
+      "id": "flowers",
+      "name": "Flowers",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6C10 1 5 3 6 7 1 7 2 13 6 13 4 18 10 20 12 16c3 4 8 0 5-3 5-1 4-7 0-6 1-5-4-6-5-1Z\"></path><circle cx=\"11.5\" cy=\"10.7\" r=\"2.1\"></circle><path d=\"M12 17v5m0-1c2-2.3 4-2.5 5-2.5\"></path></svg>"
+    },
+    {
+      "id": "leaves",
+      "name": "Leaves",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 3c-8-.8-15 3.1-15 9.3 0 4.1 2.2 6.7 5.7 6.7C17 19 21 12 20 3Z\"></path><path d=\"M4 21 15 10M8 17v-5M11 14h5\"></path></svg>"
+    },
+    {
+      "id": "roses",
+      "name": "Roses",
+      "motif": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 5c2-1 4-.5 6 1 2-2 4-3 6-2l-.7 5c-.4 2.6-2.5 4-5.3 4s-4.9-1.4-5.3-4L6 5Z\"></path><path d=\"M8 4c0-2 6-2.5 7 0M6.3 6.5c4 0 7 2 9.3 5M17.7 6c-2.5.2-5 1.8-6.7 3.4M12 13v9M12 20c0-3.3 2.6-5 6-5-.2 3.2-2.5 5-6 5ZM12 18c-3.1 0-5.2-1.5-5.5-4 2.9 0 5.5 1.3 5.5 4Z\"></path></svg>"
+    }
+  ]
+}

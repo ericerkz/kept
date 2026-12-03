@@ -39,7 +39,7 @@
     "test:whats-new:ui": "node scripts/whats-new-ui-test.mjs",
     "test:quick-add:ui": "node scripts/quick-add-ui-test.mjs",
     "test:extension": "node scripts/browser-extension-test.mjs",
-    "extension:zip": "mkdir -p dist && rm -f dist/kept-browser-extension.zip && cd browser-extension && zip -qrX ../dist/kept-browser-extension.zip manifest.json background.js options.html options.js icons",
+    "extension:zip": "node scripts/build-extension-appearance.mjs && mkdir -p dist && rm -f dist/kept-browser-extension.zip && cd browser-extension && zip -qrX ../dist/kept-browser-extension.zip manifest.json background.js options.html options.js appearance.json icons",
     "test:backup": "node --test server/full-backup.test.js scripts/server-backup.test.cjs server/backup-retention.test.js server/backup-retention-route.test.js",
     "test:overview-image-checklist": "node --test scripts/overview-image-checklist.test.cjs",
     "test:invite": "node server/invite.test.js",

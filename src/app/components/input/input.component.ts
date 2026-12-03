@@ -20,6 +20,7 @@ import { LabelI } from 'src/app/interfaces/labels';
 import { AuthService } from 'src/app/services/auth.service';
 import { ShareUserI } from 'src/app/interfaces/users';
 import { LinkPreviewData, NotesService } from 'src/app/services/notes.service';
+import { LabelsService } from 'src/app/services/labels.service';
 import { PushNotificationService } from 'src/app/services/push-notification.service';
 import { ReminderService } from 'src/app/services/reminder.service';
 import { ReminderRepeatRule, ReminderRepeatType } from 'src/app/interfaces/reminder';
@@ -70,7 +71,7 @@ export class InputComponent implements OnInit {
     return isNativePhonePlatform();
   }
 
-  constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService) { }
+  constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService, private labelsService: LabelsService) { }
 
   @ViewChild("main") main!: ElementRef<HTMLDivElement>
   //? Placeholder  ----------------------------------------------------
@@ -458,7 +459,18 @@ export class InputComponent implements OnInit {
     this.setEditorBodyHtml(bodyHtml)
     this.hydrateEditorLinkPreviews()
     this.updateInputLength({ title: this.noteTitle.nativeElement.innerHTML.length, body: this.noteBody?.nativeElement.innerHTML.length || 0 })
-    void this.saveQuickAdd(!!quickAdd?.closeWhenSaved)
+    const colour = quickAdd?.color ? (bgColors as Record<string, string>)[quickAdd.color] : ''
+    if (colour) {
+      this.noteMain.nativeElement.style.backgroundColor = colour
+      this.noteMain.nativeElement.style.borderColor = colour
+      this.updateTextColor(colour)
+    }
+    const pattern = validNotePattern(quickAdd?.pattern)
+    if (pattern) {
+      this.pattern = pattern
+      this.applyBackgroundImage('')
+    }
+    void this.saveQuickAdd(!!quickAdd?.closeWhenSaved, quickAdd?.labels || [])
   }
 
   // Say it's saved as soon as it's saved in this browser. A window opened just
@@ -468,7 +480,7 @@ export class InputComponent implements OnInit {
   // to add to the note.
   quickAddSaved = false
 
-  private async saveQuickAdd(closeWindow: boolean) {
+  private async saveQuickAdd(closeWindow: boolean, labels: string[]) {
     const generation = this.editorGeneration
     let stay = false
     const keepOpen = (event: Event) => {
@@ -478,6 +490,10 @@ export class InputComponent implements OnInit {
     const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
     if (closeWindow) for (const type of events) window.addEventListener(type, keepOpen, { capture: true, passive: true })
     try {
+      if (labels.length && !this.inheritsSharedOrganization('labels')) {
+        for (const name of labels) await this.addQuickAddLabel(name)
+        if (this.destroyed || generation !== this.editorGeneration) return
+      }
       const saved = await this.saveNote(false)
       const syncId = this.newNoteSyncId
       if (saved === false || !syncId || this.destroyed || generation !== this.editorGeneration) return
@@ -4895,32 +4911,47 @@ export class InputComponent implements OnInit {
     if (this.inheritsSharedOrganization('labels')) return
     const name = input.value.trim()
     if (!name) return
+    const error = await this.addLabelByName(name)
+    if (!error) input.value = ''
+    this.labelMenuError = error
+  }
 
+  // A label named in a quick add link: matched to the user's labels by the
+  // server, as this browser may not have loaded them yet. A label that can't
+  // be added is left off; the note is saved anyway.
+  private async addQuickAddLabel(name: string) {
+    try {
+      const label = await this.labelsService.findOrCreate(name)
+      const key = label.name.toLowerCase()
+      this.labels = [{ ...label, added: true }, ...this.labels.filter(item => item.id !== label.id && item.name.toLowerCase() !== key)]
+      this.labelsDirty = true
+    } catch (error) {
+      console.warn('Could not add a label to the quick add note', error)
+    }
+  }
+
+  // Adds a label to this note by name, creating it if there's none. Returns an
+  // error message, or '' once it's added.
+  private async addLabelByName(name: string): Promise<string> {
     const existing = this.labels.find(label => label.name.toLowerCase() === name.toLowerCase())
     if (existing) {
       existing.added = true
       this.labelsDirty = true
-      input.value = ''
-      this.labelMenuError = ''
-      return
+      return ''
     }
-
     try {
       const id = await this.Shared.label.db.add({ name })
       this.labels = [{ id, name, added: true }, ...this.labels]
       this.labelsDirty = true
-      input.value = ''
-      this.labelMenuError = ''
+      return ''
     } catch (error: any) {
       const matchingLabel = this.Shared.label.list.find(label => label.name.toLowerCase() === name.toLowerCase())
       if (matchingLabel) {
         this.labels = [{ ...matchingLabel, added: true }, ...this.labels]
         this.labelsDirty = true
-        input.value = ''
-        this.labelMenuError = ''
-        return
+        return ''
       }
-      this.labelMenuError = error?.status === 409 ? (uiText('labels.label_already_exists')) : (uiText('labels.could_not_create_label'))
+      return error?.status === 409 ? (uiText('labels.label_already_exists')) : (uiText('labels.could_not_create_label'))
     }
   }
 

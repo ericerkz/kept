@@ -91,6 +91,28 @@ try {
     await context.close();
   }
 
+  // Labels, colour and pattern from the link. An existing label is matched
+  // whatever its case, a missing one is created, and unknown values are ignored.
+  {
+    assert.ok((await fetch(fixture.origin + '/api/labels', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: 'Web' }) })).ok);
+    const { context, page } = await open();
+    await page.goto(`${fixture.origin}/new#title=Styled&url=${encodeURIComponent('https://example.com/styled')}&label=Reading+list&label=web&label=READING+LIST&color=aqua&pattern=lemons`);
+    const saved = await waitForNote(page, note => note.noteBody?.includes('example.com/styled'));
+    assert.deepEqual((saved.labels || []).map(label => label.name).sort(), ['Reading list', 'Web']);
+    assert.match(saved.bgColor, /^(#cbf0f8|rgb\(203, 240, 248\))$/i);
+    assert.equal(saved.pattern, 'lemons');
+    const labels = await (await fetch(fixture.origin + '/api/labels', { headers: { Authorization: `Bearer ${token}` } })).json();
+    assert.equal((Array.isArray(labels) ? labels : labels.labels).filter(label => label.name.toLowerCase() === 'web').length, 1, 'no second Web label');
+
+    await page.goto(`${fixture.origin}/new#title=Plain&url=${encodeURIComponent('https://example.com/plain')}&color=nope&pattern=nope&color=__proto__`);
+    const plain = await waitForNote(page, note => note.noteBody?.includes('example.com/plain'));
+    assert.ok(!plain.pattern, 'an unknown pattern is ignored');
+    assert.ok(!/cbf0f8|203, 240, 248/i.test(plain.bgColor || ''), 'an unknown colour is ignored');
+    console.log('PASS labels, colour and pattern from the link');
+    await context.close();
+  }
+
   // Signed out: the details wait through the sign-in page.
   {
     const { context, page } = await open({ signedIn: false });

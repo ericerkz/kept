@@ -12,14 +12,27 @@ async function serverAddress() {
   return typeof server === 'string' ? server : '';
 }
 
+// The labels, colour, and pattern chosen for new notes on the options page.
+async function noteDefaults() {
+  const { labels, color, pattern } = await chrome.storage.sync.get(['labels', 'color', 'pattern']);
+  return {
+    labels: Array.isArray(labels) ? labels.filter(label => typeof label === 'string') : [],
+    color: typeof color === 'string' ? color : '',
+    pattern: typeof pattern === 'string' ? pattern : ''
+  };
+}
+
 // The address the extension opens for these details.
-function quickAddUrl(server, { title = '', text = '', url = '' }) {
+function quickAddUrl(server, { title = '', text = '', url = '' }, { labels = [], color = '', pattern = '' } = {}) {
   const base = new URL(server.endsWith('/') ? server : server + '/');
   const link = new URL('new', base);
   const details = new URLSearchParams();
   if (title) details.set('title', title);
   if (text) details.set('text', text.slice(0, MAX_TEXT));
   if (url && /^https?:/i.test(url)) details.set('url', url);
+  for (const label of labels) details.append('label', label);
+  if (color) details.set('color', color);
+  if (pattern) details.set('pattern', pattern);
   details.set('close', '1');
   link.hash = details.toString();
   return link.href;
@@ -45,7 +58,7 @@ async function saveToKept(tab, details) {
     await chrome.runtime.openOptionsPage();
     return;
   }
-  const url = quickAddUrl(server, details);
+  const url = quickAddUrl(server, details, await noteDefaults());
   // Firefox for Android has no windows: open a tab there.
   if (chrome.windows?.create) await chrome.windows.create({ url, type: 'popup', width: 520, height: 720 });
   else await chrome.tabs.create({ url, index: tab ? tab.index + 1 : undefined });

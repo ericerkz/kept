@@ -5,22 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Save to Kept</title>
   <style>
-    :root { color-scheme: light dark; --text: #202124; --muted: #5f6368; --border: #dadce0; --accent: #1a73e8; --bg: #fff; --error: #c5221f; }
-    @media (prefers-color-scheme: dark) { :root { --text: #e8eaed; --muted: #9aa0a6; --border: #5f6368; --accent: #8ab4f8; --bg: #202124; --error: #f28b82; } }
+    :root { color-scheme: light dark; --text: #202124; --muted: #5f6368; --border: #dadce0; --accent: #1a73e8; --bg: #fff; --error: #c5221f; --ring: #202124; }
+    @media (prefers-color-scheme: dark) { :root { --text: #e8eaed; --muted: #9aa0a6; --border: #5f6368; --accent: #8ab4f8; --bg: #202124; --error: #f28b82; --ring: #e8eaed; } }
     body { margin: 0; padding: 20px; min-width: 320px; max-width: 520px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
     h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 18px; font-weight: 600; }
     h1 img { width: 32px; height: 32px; }
+    h2 { margin: 8px 0 4px; font-size: 15px; font-weight: 600; }
     p { margin: 0 0 16px; color: var(--muted); }
-    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    label, .field-label { display: block; margin: 14px 0 6px; font-weight: 600; }
     .row { display: flex; gap: 8px; }
-    input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
-    input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-    button { padding: 8px 16px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
-    @media (prefers-color-scheme: dark) { button { color: #202124; } }
-    #status { min-height: 1.5em; margin: 10px 0 0; }
-    #status.error { color: var(--error); }
-    #status a { color: var(--accent); }
-    .tips { margin: 16px 0 0; padding-left: 18px; color: var(--muted); }
+    input[type="text"] { flex: 1; width: 100%; box-sizing: border-box; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
+    input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+    button.primary { padding: 8px 16px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { button.primary { color: #202124; } }
+    .status { min-height: 1.5em; margin: 10px 0 0; }
+    .status.error { color: var(--error); }
+    .status a { color: var(--accent); }
+    .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+    .tips { margin: 20px 0 0; padding-left: 18px; color: var(--muted); }
+
+    /* Kept's note colours, one column per family, and its patterns. */
+    .swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+    .family { display: flex; flex-direction: column; gap: 6px; }
+    .swatch, .pattern { position: relative; padding: 0; border: 1px solid var(--border); cursor: pointer; }
+    .swatch { width: 26px; height: 26px; border-radius: 50%; }
+    .swatch.none { display: grid; place-items: center; overflow: hidden; }
+    .swatch.none::after { content: ""; width: 2px; height: 24px; background: var(--muted); transform: rotate(45deg); }
+    .patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+    .pattern { height: 44px; border-radius: 8px; background-repeat: no-repeat; background-position: center; background-size: 26px; }
+    .pattern.none { display: grid; place-items: center; overflow: hidden; }
+    .pattern.none::after { content: ""; width: 2px; height: 34px; background: var(--muted); transform: rotate(45deg); }
+    .swatch[aria-pressed="true"], .pattern[aria-pressed="true"] { outline: 2px solid var(--ring); outline-offset: 2px; }
+    .swatch:focus-visible, .pattern:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -30,14 +46,26 @@
     <label for="server">Kept server address</label>
     <div class="row">
       <input id="server" type="text" inputmode="url" placeholder="https://kept.example.com" autocomplete="url" spellcheck="false" required>
-      <button type="submit">Save</button>
+      <button class="primary" type="submit">Save</button>
     </div>
-    <p id="status" role="status"></p>
+    <p id="status" class="status" role="status"></p>
   </form>
+
+  <h2>New notes from this browser</h2>
+  <p>Optional. Whatever you choose here is applied to every note you save with this extension.</p>
+  <label for="labels">Label(s)</label>
+  <input id="labels" type="text" placeholder="Reading list, Web" spellcheck="false" autocomplete="off">
+  <p class="hint">Separate labels with commas. Kept creates any you don't have yet. Leave empty for no labels.</p>
+  <span class="field-label" id="colour-label">Colour</span>
+  <div id="colours" class="swatches" role="group" aria-labelledby="colour-label"></div>
+  <span class="field-label" id="pattern-label">Pattern</span>
+  <div id="patterns" class="patterns" role="group" aria-labelledby="pattern-label"></div>
+  <p id="defaults-status" class="status" role="status"></p>
+
   <ul class="tips">
     <li>Click the Kept button in the toolbar, or press Alt+Shift+K, to save the page you're on. Select some text first to save that too.</li>
     <li>Kept shows the note once it's saved, then closes. Move the mouse over it or start typing to add to the note.</li>
-    <li>Right-click a page, a link or selected text for more ways to save.</li>
+    <li>Right-click a page, a link, or selected text for more ways to save.</li>
   </ul>
   <script src="options.js"></script>
 </body>

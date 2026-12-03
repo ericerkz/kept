@@ -3,7 +3,7 @@
   "name": "Save to Kept",
   "short_name": "Kept",
   "version": "1.0.0",
-  "description": "Save the page you're on, a link or the text you've selected as a note on your Kept server.",
+  "description": "Save the page you're on, a link, or the text you've selected as a note on your Kept server.",
   "homepage_url": "https://github.com/ericerkz/kept",
   "icons": {
     "16": "icons/icon-16.png",

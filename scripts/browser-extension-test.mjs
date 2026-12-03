@@ -3,6 +3,7 @@
 // options page, then save a page and its selected text into a new note, after
 // which its window closes by itself.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +12,9 @@ import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// Its colours and patterns must match Kept's palette.
+const check = spawnSync(process.execPath, [path.join(root, 'scripts/build-extension-appearance.mjs'), '--check'], { encoding: 'utf8' });
+assert.equal(check.status, 0, check.stderr);
 const fixture = await startFixture();
 const temp = await mkdtemp(path.join(tmpdir(), 'kept-extension-'));
 let context;
@@ -66,9 +70,29 @@ try {
   assert.deepEqual(await worker.evaluate(() => chrome.storage.sync.get('server')), { server: fixture.origin });
   console.log('PASS options page saves the server address');
 
+  // Defaults for new notes: labels, and Kept's colours and patterns, drawn as
+  // previews. They're saved as they change.
+  await options.locator('#colours [data-color="aqua"]').waitFor();
+  assert.ok(await options.locator('#colours .swatch').count() > 50, 'shows Kept\'s colours');
+  assert.ok(await options.locator('#patterns .pattern[data-pattern]').count() > 20, 'shows Kept\'s patterns');
+  assert.match(await options.locator('#patterns [data-pattern="lemons"]').evaluate(el => el.style.backgroundImage), /^url\("data:image\/svg\+xml,/);
+  await options.locator('#labels').fill('Reading list, Web, reading list');
+  await options.locator('#labels').press('Tab');
+  await options.locator('#colours [data-color="aqua"]').click();
+  await options.locator('#patterns [data-pattern="lemons"]').click();
+  assert.equal(await options.locator('#colours [data-color="aqua"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await options.locator('#labels').inputValue(), 'Reading list, Web');
+  // The pattern previews show on the chosen colour.
+  assert.equal(await options.locator('#patterns [data-pattern="lemons"]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(203, 240, 248)');
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.sync.get(['labels', 'color', 'pattern'])),
+    { labels: ['Reading list', 'Web'], color: 'aqua', pattern: 'lemons' });
+  console.log('PASS options page saves labels, colour and pattern for new notes');
+
   // Addresses with characters that need escaping survive the trip.
   assert.equal(await worker.evaluate(() => keptExtension.quickAddUrl('https://kept.example.com/', { title: 'A & B', text: 'x=1&y=2', url: 'javascript:alert(1)' })),
     'https://kept.example.com/new#title=A+%26+B&text=x%3D1%26y%3D2&close=1');
+  assert.equal(await worker.evaluate(() => keptExtension.quickAddUrl('https://kept.example.com', { title: 'T' }, { labels: ['Reading list', 'Web'], color: 'aqua', pattern: 'lemons' })),
+    'https://kept.example.com/new#title=T&label=Reading+list&label=Web&color=aqua&pattern=lemons&close=1');
 
   // Sign in to Kept in this browser, then save a page with text selected.
   const session = await (await context.request.get(fixture.origin + '/api/auth/browser/session')).json();
@@ -115,7 +139,10 @@ try {
   }
   assert.ok(saved, 'the note is saved');
   assert.match(saved.noteBody, /news\.example\.test\/story\?id=7&amp;ref=home/);
-  console.log(`PASS saving a page with selected text, then the window closes (extension ${extensionId})`);
+  assert.deepEqual((saved.labels || []).map(label => label.name).sort(), ['Reading list', 'Web']);
+  assert.match(saved.bgColor, /^(#cbf0f8|rgb\(203, 240, 248\))$/i);
+  assert.equal(saved.pattern, 'lemons');
+  console.log(`PASS saving a page with selected text and the defaults, then the window closes (extension ${extensionId})`);
 
   // With no server address set, the button opens the options page instead.
   await worker.evaluate(() => chrome.storage.sync.clear());
