@@ -2861,6 +2861,9 @@
     "settings.external_access": [
       "src/app/components/settings/settings.component.html"
     ],
+    "settings.extra_large": [
+      "src/app/components/settings/settings.component.ts"
+    ],
     "settings.failed_to_export_csv": [
       "src/app/components/settings/settings.component.ts"
     ],
@@ -2932,6 +2935,9 @@
     ],
     "settings.how_to_get_your_google_takeout_export": [
       "src/app/components/settings/settings.component.html"
+    ],
+    "settings.huge": [
+      "src/app/components/settings/settings.component.ts"
     ],
     "settings.ics_feed": [
       "src/app/components/settings/settings.component.html"

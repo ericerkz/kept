@@ -70,6 +70,18 @@ export class InputComponent implements OnInit {
   @HostBinding('class.native-phone-layout') get nativePhoneLayout() {
     return isNativePhonePlatform();
   }
+  @HostBinding('class.preview-text-compact') get previewTextCompact() {
+    return this.preferences.value.notePreviewTextSize === 'compact';
+  }
+  @HostBinding('class.preview-text-large') get previewTextLarge() {
+    return this.preferences.value.notePreviewTextSize === 'large';
+  }
+  @HostBinding('class.preview-text-extra-large') get previewTextExtraLarge() {
+    return this.preferences.value.notePreviewTextSize === 'extra-large';
+  }
+  @HostBinding('class.preview-text-huge') get previewTextHuge() {
+    return this.preferences.value.notePreviewTextSize === 'huge';
+  }
 
   constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService, private labelsService: LabelsService) { }
 

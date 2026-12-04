@@ -54,6 +54,32 @@
     --preview-more-size: 0.96rem;
   }
 
+  &.preview-text-extra-large {
+    --preview-title-min-height: var(--preview-title-line-height);
+    --preview-title-size: 1.25rem;
+    --preview-title-line-height: 1.75rem;
+    --preview-body-size: 1.45rem;
+    --preview-body-line-height: 1.95rem;
+    --preview-body-min-size: 1.15rem;
+    --preview-body-min-line-height: 1.55rem;
+    --preview-cbox-size: var(--preview-body-min-size);
+    --preview-cbox-line-height: var(--preview-body-min-line-height);
+    --preview-more-size: 1.12rem;
+  }
+
+  &.preview-text-huge {
+    --preview-title-min-height: var(--preview-title-line-height);
+    --preview-title-size: 1.5rem;
+    --preview-title-line-height: 2rem;
+    --preview-body-size: 1.75rem;
+    --preview-body-line-height: 2.3rem;
+    --preview-body-min-size: 1.4rem;
+    --preview-body-min-line-height: 1.85rem;
+    --preview-cbox-size: var(--preview-body-min-size);
+    --preview-cbox-line-height: var(--preview-body-min-line-height);
+    --preview-more-size: 1.3rem;
+  }
+
   .pb-80 {
     padding-bottom: 80px;
   }
@@ -1102,6 +1128,32 @@
       --preview-cbox-size: var(--preview-body-min-size);
       --preview-cbox-line-height: var(--preview-body-min-line-height);
       --preview-more-size: 0.86rem;
+    }
+
+    &.preview-text-extra-large {
+      --preview-title-min-height: var(--preview-title-line-height);
+      --preview-title-size: 1.15rem;
+      --preview-title-line-height: 1.6rem;
+      --preview-body-size: 1.1rem;
+      --preview-body-line-height: 1.5rem;
+      --preview-body-min-size: 1rem;
+      --preview-body-min-line-height: 1.4rem;
+      --preview-cbox-size: var(--preview-body-min-size);
+      --preview-cbox-line-height: var(--preview-body-min-line-height);
+      --preview-more-size: 1rem;
+    }
+
+    &.preview-text-huge {
+      --preview-title-min-height: var(--preview-title-line-height);
+      --preview-title-size: 1.4rem;
+      --preview-title-line-height: 1.85rem;
+      --preview-body-size: 1.35rem;
+      --preview-body-line-height: 1.8rem;
+      --preview-body-min-size: 1.2rem;
+      --preview-body-min-line-height: 1.6rem;
+      --preview-cbox-size: var(--preview-body-min-size);
+      --preview-cbox-line-height: var(--preview-body-min-line-height);
+      --preview-more-size: 1.18rem;
     }
   }
 
