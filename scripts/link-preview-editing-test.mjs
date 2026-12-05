@@ -30,6 +30,8 @@ try {
     untouched.push({ ...item, original: (await api(`/notes/${item.id}`)).noteBody });
   }
   const pasted = await create('Before ');
+  const afterCard = [];
+  for (let i = 0; i < 3; i++) afterCard.push(await create('asdfasdf'));
   const adjacentUrls = Array.from({ length: 5 }, (_, index) => `https://example.com/adjacent-${index + 1}`);
   const adjacent = await create(adjacentUrls[0]);
   const joinedBody = adjacentUrls.slice(1, 4).join('');
@@ -152,6 +154,50 @@ try {
   await close();
   assert.equal((await api(`/notes/${adjacent.id}`)).noteBody, saved, 'reopening must not accumulate separators');
   console.log('PASS: adjacent preview cards retain separate URLs through autosave and close/reopen');
+
+  // #198: a link pasted on its own line, then a word typed with no space.
+  // The word must follow the card (not jump above it), never become part of
+  // the link when saved, and a keystroke right after pasting must not change
+  // which URL the card is for.
+  const typeAfterCard = [
+    { label: 'typed at once after pasting', before: async () => {} },
+    { label: 'typed at normal speed', before: () => page.waitForTimeout(300), delay: 60 },
+    { label: 'cursor right after the card', before: () => body.evaluate(el => {
+      const range = document.createRange();
+      range.setStartAfter(el.querySelector('.editor-link-preview-slot'));
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    }) }
+  ];
+  for (const [index, sample] of typeAfterCard.entries()) {
+    const item = afterCard[index];
+    await open(item.id);
+    await caret(body, true);
+    await page.keyboard.press('Enter');
+    await paste(url);
+    await sample.before();
+    await page.keyboard.type('tail', { delay: sample.delay || 0 });
+    assert.equal(await body.locator('.editor-link-preview-slot').getAttribute('data-url'), url, `${sample.label}: the card keeps the pasted URL`);
+    const order = await body.evaluate(el => {
+      const slot = el.querySelector('.editor-link-preview-slot');
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) if (node.textContent.includes('tail') && !slot.contains(node)) {
+        return slot.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before';
+      }
+      return 'missing';
+    });
+    assert.equal(order, 'after', `${sample.label}: the word follows the card`);
+    await close();
+    saved = (await api(`/notes/${item.id}`)).noteBody;
+    assert.match(saved, /https:\/\/example\.com\/test<br\s*\/?>tail/, `${sample.label}: saved as the link, then the word on its own line`);
+    assert.doesNotMatch(saved, /testtail|tail.*https:/, sample.label);
+    await open(item.id);
+    assert.equal(await body.locator('.editor-link-preview-slot').getAttribute('data-url'), url, `${sample.label}: reopening keeps the link separate`);
+    await close();
+    assert.equal((await api(`/notes/${item.id}`)).noteBody, saved, `${sample.label}: reopening doesn't change the note`);
+  }
+  console.log('PASS: #198 a word typed straight after a pasted link stays out of the link, after its card');
 
   // Already-joined strings have no trustworthy boundary metadata. Display
   // their complete text instead of concealing later URLs inside one preview.

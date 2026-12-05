@@ -92,10 +92,14 @@ export class EncryptedFilesService {
   }
 
   async download(note: NoteI, view: NoteAttachmentI) {
+    await this.notes.saveBlob(await this.decrypted(note, view), view.originalName || 'attachment', view.mimeType);
+  }
+
+  // The file's decrypted bytes, for opening it in a tab (#184).
+  async decrypted(note: NoteI, view: NoteAttachmentI) {
     const key = this.requireKey(note);
     const sealed = await this.notes.fetchAttachmentBlob(this.row(note, view.syncId!));
-    const plain = await openFile(key, sealed, view.mimeType);
-    await this.notes.saveBlob(plain, view.originalName || 'attachment', view.mimeType);
+    return openFile(key, sealed, view.mimeType);
   }
 
   // Locks a note with encryption, including its images and attachments.

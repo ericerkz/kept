@@ -273,9 +273,10 @@
             @for (attachment of cardAttachments(note); track attachment.syncId || attachment.id) {
               <div class="attachment-card min" role="button" tabindex="0"
                 (mousedown)="$event.stopPropagation()"
-                (click)="downloadAttachment(attachment, $event, note)"
-                (keydown.enter)="downloadAttachment(attachment, $event, note)"
-                (keydown.space)="downloadAttachment(attachment, $event, note)">
+                [attr.title]="canOpenAttachment(attachment) ? ('input.open_attachment' | translate) : null"
+                (click)="openAttachment(attachment, $event, note)"
+                (keydown.enter)="openAttachment(attachment, $event, note)"
+                (keydown.space)="openAttachment(attachment, $event, note)">
                 <span class="material-symbols-outlined attachment-type">{{attachmentIcon(attachment)}}</span>
                 <span class="attachment-name">{{attachment.originalName}}</span>
                 <span class="attachment-size">{{formatFileSize(attachment.fileSize)}}</span>

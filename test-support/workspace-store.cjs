@@ -17,6 +17,7 @@ function createStore(database = new IDBFactory()) {
     const compiled=ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true,esModuleInterop:true}}).outputText;
     vm.runInNewContext(compiled,{...globals,exports,require(name){
     if (name.endsWith('/shared/note-order')) return require('../shared/note-order');
+    if (name.endsWith('/shared/checklist-merge')) return require('../shared/checklist-merge');
     if (name.endsWith('/i18n/messages')) return require('./i18n.cjs');
       if (name === '@angular/core') return {Injectable:()=>target=>target};
       if (name === '@capacitor/core') return {Capacitor:{isNativePlatform:()=>false}};

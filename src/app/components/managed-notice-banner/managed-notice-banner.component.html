@@ -19,4 +19,17 @@
       <span class="material-symbols-outlined" aria-hidden="true">close</span>
     </button>
   </aside>
+} @else if (whatsNew) {
+  <aside class="plan-notice whats-new" role="status">
+    <span class="material-symbols-outlined plan-notice-icon" aria-hidden="true">new_releases</span>
+    <div class="plan-notice-copy">
+      <p>{{ 'whats_new.kept_was_updated_to_value0' | translate: { value0: whatsNew.version } }}</p>
+    </div>
+    <div class="plan-notice-actions">
+      <a [href]="whatsNew.releaseUrl" target="_blank" rel="noopener">{{ 'whats_new.see_what_s_new' | translate }}</a>
+    </div>
+    <button type="button" class="plan-notice-dismiss" [attr.aria-label]="'whats_new.dismiss_update_notice' | translate" (click)="dismissWhatsNew()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </aside>
 }

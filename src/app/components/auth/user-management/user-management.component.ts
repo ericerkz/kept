@@ -51,6 +51,13 @@ export class UserManagementComponent implements OnInit {
   isSendingInvite = false;
   inviteError = '';
   inviteSuccess = '';
+  createError = '';
+  createSuccess = '';
+
+  // Per-user role change state
+  confirmRoleUserId: number | null = null;
+  roleFeedback: { userId: number; error: boolean; text: string } | null = null;
+  isChangingRole = false;
 
   // Per-user password reset state
   resetPasswordUserId: number | null = null;
@@ -147,9 +154,12 @@ export class UserManagementComponent implements OnInit {
     } catch {}
   }
 
+  // Shown under the form, not at the top of the page, so it's seen (#209).
   async createUser() {
     this.error = '';
     this.success = '';
+    this.createError = '';
+    this.createSuccess = '';
     this.isSaving = true;
     try {
       await this.auth.createManagedUser(this.username, this.displayName, this.password, this.role, this.email || undefined);
@@ -159,10 +169,10 @@ export class UserManagementComponent implements OnInit {
       this.password = '';
       this.email = '';
       this.role = 'user';
-      this.success = uiText('user_management.user_created');
+      this.createSuccess = uiText('user_management.user_created');
       await this.loadUsers();
     } catch (error) {
-      this.error = this.getErrorMessage(error, 'Could not create user.');
+      this.createError = this.getErrorMessage(error, 'Could not create user.');
     } finally {
       this.isSaving = false;
     }
@@ -199,6 +209,30 @@ export class UserManagementComponent implements OnInit {
       await this.loadUsers();
     } catch (error) {
       this.error = this.getErrorMessage(error, 'Could not update user status.');
+    }
+  }
+
+  // Promote to admin or make a regular user, after a confirmation on the row (#210).
+  openRoleChange(user: UserI) {
+    this.confirmRoleUserId = this.confirmRoleUserId === user.id ? null : user.id ?? null;
+    this.roleFeedback = null;
+  }
+
+  async changeRole(user: UserI) {
+    const role: UserRole = user.role === 'admin' ? 'user' : 'admin';
+    const name = user.displayName || user.username;
+    this.isChangingRole = true;
+    try {
+      await this.auth.adminSetUserRole(user.id!, role);
+      this.roleFeedback = { userId: user.id!, error: false, text: role === 'admin'
+        ? uiText('user_management.value0_is_now_an_administrator', { value0: name })
+        : uiText('user_management.value0_is_now_a_regular_user', { value0: name }) };
+      await this.loadUsers();
+    } catch (error) {
+      this.roleFeedback = { userId: user.id!, error: true, text: this.getErrorMessage(error, 'Could not change the role.') };
+    } finally {
+      this.confirmRoleUserId = null;
+      this.isChangingRole = false;
     }
   }
 

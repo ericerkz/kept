@@ -176,7 +176,9 @@ export class AuthService implements OnDestroy {
   authHeaders() {
     return this.usesBrowserSession
       ? new HttpHeaders(this.csrfToken ? { 'X-CSRF-Token': this.csrfToken } : {})
-      : new HttpHeaders({ Authorization: `Bearer ${this.token}` });
+      // No header at all before signing in: an empty 'Bearer ' would make a
+      // failed sign-in look like an expired session.
+      : new HttpHeaders(this.token ? { Authorization: `Bearer ${this.token}` } : {});
   }
 
   async initializeBrowserSession() {
@@ -798,6 +800,14 @@ export class AuthService implements OnDestroy {
     ));
   }
 
+  async adminSetUserRole(userId: number, role: 'admin' | 'user') {
+    return await firstValueFrom(this.http.patch<UserI>(
+      `${this.apiUrl}/users/${userId}/role`,
+      { role },
+      { headers: this.authHeaders() }
+    ));
+  }
+
   async getRegistrationSettings() {
     return await firstValueFrom(this.http.get<{ selfRegistrationEnabled: boolean, requireApproval: boolean, passwordLoginEnabled?: boolean }>(
       `${this.apiUrl}/settings/registration`
@@ -938,6 +948,10 @@ export class AuthService implements OnDestroy {
     const theme = this.effectiveTheme;
     document.body.classList.toggle('light-theme', theme === 'light');
     document.documentElement.style.colorScheme = theme;
+    // Installed apps colour the system bars from this: the brand yellow in
+    // light mode, the header's dark grey in dark mode (#214).
+    const barColor = theme === 'light' ? '#feefc3' : '#202124';
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute('content', barColor));
   }
 
   private getStoredSession() {

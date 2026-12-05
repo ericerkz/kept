@@ -445,9 +445,11 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private toggleChecklistItemWithChildren(checkBoxes: CheckboxI[] = [], id: number) {
     const index = checkBoxes.findIndex(item => item.id === id)
     if (index < 0) return
+    // Stored subtrees keep the same parent when rows change completion section.
+    const children = descendantIndexes(checkBoxes, index)
     const done = !checkBoxes[index].done
     checkBoxes[index].done = done
-    for (const childIndex of descendantIndexes(checkBoxes, index)) {
+    for (const childIndex of children) {
       checkBoxes[childIndex].done = done
     }
   }
@@ -2075,10 +2077,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     note.images = [...(note.images || []), ...imageData]
     this.masonrySignatureToken++
     this.Shared.note.id = note.id!
-    await this.Shared.note.db.updateKey({
-      images: note.images,
-      isCbox: false
-    })
+    // Only the images change: a checklist note stays a checklist.
+    await this.Shared.note.db.updateKey({ images: note.images })
     this.cd.detectChanges()
     this.scheduleBuildMasonry(true)
   }
@@ -2251,10 +2251,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     note.images = [...(note.images || []), ...imageData]
     this.masonrySignatureToken++
     this.Shared.note.id = note.id!
-    await this.Shared.note.db.updateKey({
-      images: note.images,
-      isCbox: false
-    })
+    // Only the images change: a checklist note stays a checklist.
+    await this.Shared.note.db.updateKey({ images: note.images })
     this.cd.detectChanges()
     this.scheduleBuildMasonry(true)
   }
@@ -3592,6 +3590,32 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       await this.notesService.downloadAttachment(attachment)
     } catch (error: any) {
       this.showMessage(error?.error?.error || 'Could not download attachment.')
+    }
+  }
+
+  canOpenAttachment(attachment: NoteAttachmentI) {
+    return !!this.notesService.attachmentViewType(attachment)
+  }
+
+  // Clicking an attachment opens files a browser can show in a new tab; the
+  // download button and other file types still download (#184).
+  async openAttachment(attachment: NoteAttachmentI, event: Event, note?: NoteI) {
+    const type = this.notesService.attachmentViewType(attachment)
+    if (!type) return this.downloadAttachment(attachment, event, note)
+    event.preventDefault()
+    event.stopPropagation()
+    const tab = this.notesService.openAttachmentTab()
+    if (!tab) return this.downloadAttachment(attachment, event, note)
+    try {
+      let blob: Blob
+      if (attachment.encrypted && note && this.noteLock.isEncrypted(note)) {
+        this.noteLock.rememberRows(note)
+        blob = await this.encryptedFiles.decrypted(note, attachment)
+      } else blob = await this.notesService.fetchAttachmentBlob(attachment)
+      this.notesService.showBlobInTab(tab, blob, type)
+    } catch (error: any) {
+      tab.close()
+      this.showMessage(error?.error?.error || 'Could not open attachment.')
     }
   }
 

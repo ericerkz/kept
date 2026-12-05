@@ -137,8 +137,11 @@ try {
     const lastRow = mobile ? rows.last() : rows.nth(1);
     await caret(lastRow, 'end');
     const previousCount = await rows.count();
+    const previousIds = await rows.evaluateAll(els => els.map(el => el.dataset.cboxId));
     await enter(lastRow);
-    const empty = editor.locator('[data-cbox-id="3"]');
+    // New items get random IDs (#208), so find the row that wasn't there before.
+    const newId = (await rows.evaluateAll(els => els.map(el => el.dataset.cboxId))).find(id => !previousIds.includes(id));
+    const empty = editor.locator(`[data-cbox-id="${newId}"]`);
     assert.equal(await empty.textContent(), '');
     assert.equal(await rows.count(), previousCount + 1);
     if (mobile) {
@@ -317,13 +320,14 @@ try {
     if (mobile) await page.keyboard.insertText('N'); // input event, as with a soft keyboard
     else await page.keyboard.type('N');
     await page.keyboard.type('ew item');
-    const added = editor.locator('[data-cbox-id="3"]');
+    const added = editor.locator('[data-cbox-id]').filter({ hasText: /^New item$/ });
+    assert.equal(await added.count(), 1);
     assert.equal(await added.textContent(), 'New item');
     assert.equal(await added.evaluate(el => document.activeElement === el), true);
     assert.equal(await editor.locator('[data-cbox-id="1"]').textContent(), 'Done one');
     assert.equal(await editor.locator('[data-cbox-id="2"]').textContent(), 'Done two');
     await close();
-    await saved(checkedBelow.id, note => note.checkBoxes.some(row => row.id === 3 && row.data === 'New item'));
+    await saved(checkedBelow.id, note => note.checkBoxes.some(row => ![1, 2].includes(row.id) && row.data === 'New item'));
     console.log(`${label}: new checklist row retains typing focus with completed rows below`);
 
     await context.close();

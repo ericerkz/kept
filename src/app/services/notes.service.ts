@@ -2,7 +2,7 @@ import { uiText } from '../i18n/messages';
 import { parseDateSearch } from '../../../shared/note-search-date';
 import { MAX_FILE_BYTES, prepareNoteImage } from '../utils/note-images';
 import { applyBinderMembership, applyPersonalOrganization, projectSharedOrganization } from '../utils/shared-note-organization';
-import { attachmentMimeType } from '../utils/attachments';
+import { attachmentMimeType, viewableAttachmentType } from '../utils/attachments';
 import { NoteLockService } from './note-lock.service';
 import { Injectable } from '@angular/core';
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -343,6 +343,16 @@ export class NotesService {
   // collaborators.
   private joinedNotes = new Set<number>();
 
+  // Whether this copy of a note is one this tab saved. An open editor skips its
+  // own saves as they come back, so they can't replace text typed since, but
+  // applies anyone else's, including the same account on another device or tab.
+  isOwnSave(note: NoteI) {
+    if (note.lastEditorUserId !== this.auth.currentUser?.id) return false;
+    // Direct writes to older servers carry no operation to compare.
+    if (!this.offlineSync.writesLocally || !note.lwwOperationId) return true;
+    return this.offlineStore.madeHere(note.lwwOperationId);
+  }
+
   joinNote(noteId: number) {
     this.joinedNotes.add(noteId);
     if (this.realtimeSocket?.readyState === WebSocket.OPEN) {
@@ -481,10 +491,16 @@ export class NotesService {
     return `${protocol}//${window.location.host}${environment.apiUrl}/realtime`;
   }
 
+  // Whether a saved note has reached the server, waiting up to timeoutMs.
+  waitUntilSent(syncId: string, timeoutMs: number) {
+    return this.offlineSync.waitUntilSent(syncId, timeoutMs);
+  }
+
   async add(noteObj: NoteI) {
     if (noteObj.bgColor === undefined) noteObj = { ...noteObj, bgColor: this.auth.defaultNoteColor };
     if (this.offlineSync.writesLocally) {
-      const value = this.canonicalizeNoteMedia({ ...noteObj, id: undefined, isCardPreview: false, syncId: noteObj.syncId || `note-${createUuid()}` });
+      const value = this.canonicalizeNoteMedia({ ...noteObj, id: undefined, isCardPreview: false, syncId: noteObj.syncId || `note-${createUuid()}`,
+        lastEditorUserId: this.auth.currentUser?.id });
       const saved = await this.offlineSync.commit('note.upsert', value.syncId, value);
       this.prependNotesIntoList([saved]);
       return saved.id!;
@@ -565,7 +581,10 @@ export class NotesService {
     if (this.offlineSync.writesLocally) {
       const existing = await this.offlineStore.getNote(this.offlineSync.partition, id);
       if (!existing?.syncId) throw new Error('This note is unavailable on this device.');
-      const local = this.canonicalizeNoteMedia({ ...existing, ...object, sharedOrganization: existing.sharedOrganization, id, isCardPreview: false });
+      // This device's copy shows this account as the last editor straight away,
+      // as the server will, so the open editor knows the save is its own.
+      const local = this.canonicalizeNoteMedia({ ...existing, ...object, sharedOrganization: existing.sharedOrganization, id, isCardPreview: false,
+        lastEditorUserId: this.auth.currentUser?.id });
       const saved = await this.offlineSync.commit('note.upsert', existing.syncId, local);
       this.mergeNoteIntoList(saved);
       // The note and outgoing mutation are durable now. Closing the editor
@@ -1036,7 +1055,12 @@ export class NotesService {
     const blob = await firstValueFrom(this.http.get(`${environment.apiUrl}/attachments/${attachment.id}`, {
       headers: this.auth.authHeaders(), responseType: 'blob'
     }));
-    if (this.offlineSync.partition && attachment.syncId) await this.offlineStore.putBlob(this.offlineSync.partition, `attachment:${attachment.syncId}`, blob);
+    // Keeping a copy for offline use is best effort: browsers that can't store
+    // files (Safari private windows) still open and download it.
+    if (this.offlineSync.partition && attachment.syncId) {
+      try { await this.offlineStore.putBlob(this.offlineSync.partition, `attachment:${attachment.syncId}`, blob); }
+      catch (error) { console.warn('Could not keep an offline copy of this attachment', error); }
+    }
     return blob;
   }
 
@@ -1056,6 +1080,32 @@ export class NotesService {
 
   canUseNativeDownloads() {
     return Capacitor.getPlatform() === 'android';
+  }
+
+  // Opening an attachment in a browser tab (#184). The native apps keep
+  // downloading for now. Returns the type to show it as, or '' to download.
+  attachmentViewType(attachment: Pick<NoteAttachmentI, 'originalName'>) {
+    if (Capacitor.isNativePlatform()) return '';
+    const type = viewableAttachmentType(attachment.originalName);
+    // Browsers without a PDF viewer (Chrome on Android) would only show a blank
+    // tab and download it under a random name.
+    if (type === 'application/pdf' && (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== true) return '';
+    return type;
+  }
+
+  // Must run in the click itself: browsers block tabs opened after waiting on
+  // the network. The file is shown in it once it has been fetched.
+  openAttachmentTab() {
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    return tab;
+  }
+
+  showBlobInTab(tab: Window, blob: Blob, type: string) {
+    const url = URL.createObjectURL(new Blob([blob], { type }));
+    tab.location.href = url;
+    // Long enough for the viewer to load and save it.
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
   }
 
   async downloadImage(src: string, filename?: string) {
@@ -1310,7 +1360,12 @@ export class NotesService {
   }
 
   async updateViewState(id: number, state: { completedChecklistCollapsed?: boolean }) {
-    if (this.offlineSync.writesLocally) return this.updateKey(state, id);
+    if (this.offlineSync.writesLocally) {
+      // Per user, not a note edit: the server keeps it apart from the note (#211).
+      const note = await this.cachedOrLoadedNote(id);
+      if (note?.syncId) await this.offlineSync.commit('note.view-state', note.syncId, state);
+      return;
+    }
     if (id < 0 || !navigator.onLine) return
     await firstValueFrom(this.http.patch(
       `${this.apiUrl}/${id}/view-state`,

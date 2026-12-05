@@ -72,7 +72,8 @@ export interface ResourceChange {
 // Never discard queued edits merely because an older or temporarily
 // incompatible server returns 400/403/404.
 export function isPermanentRejection(outcome: Pick<MutationOutcome, 'ok' | 'status'>, operationType: string): boolean {
-  return operationType === 'note.delete' && !outcome.ok && [400, 403, 404].includes(Number(outcome.status));
+  // A view setting for a note that is gone or no longer shared has nowhere to go (#211).
+  return ['note.delete', 'note.view-state'].includes(operationType) && !outcome.ok && [400, 403, 404].includes(Number(outcome.status));
 }
 
 export interface MutationOutcome {

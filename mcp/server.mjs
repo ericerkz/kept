@@ -293,45 +293,20 @@ export function createKeptMcpServer(client, { oauth = false, scopes = null } = {
   }, safely(async ({ noteId, action, itemId, text, format, done, indentLevel, beforeItemId, listId }) => {
     const note = await client.getNote(noteId);
     if (note.locked && note.lockedContentAvailable === false) throw new Error('Unlock this note before changing its checklist.');
-    const items = Array.isArray(note.checkBoxes) ? note.checkBoxes.map(item => ({ ...item })) : [];
-    const anchors = checklistAnchors(note.noteBody);
-    const lists = new Set([...anchors, ...items.map(rowListId)]);
     if (listId !== undefined && !['add', 'move'].includes(action)) throw new Error('Use action move to change a row\'s listId.');
-    let destination;
-    if (action === 'add') {
-      if (!text?.trim()) throw new Error('text is required when adding an item.');
-      if (listId === undefined && lists.size > 1) throw new Error('Specify listId when adding to a note with multiple checklists.');
-      if (items.length >= 500) throw new Error('A note supports at most 500 checklist rows through MCP.');
-      destination = listId ?? [...lists][0] ?? 'default';
-      const id = Math.max(Date.now(), ...items.map(item => Number(item.id) + 1));
-      if (!Number.isSafeInteger(id)) throw new Error('Cannot allocate a checklist row ID.');
-      items.push({ id, ...(destination === 'default' ? {} : { listId: destination }), data: noteHtml(text, format), done: !!done, indentLevel: indentLevel || 0 });
-    } else {
-      if (itemId === undefined) throw new Error('itemId is required when updating, deleting, or moving a checklist item.');
-      const index = items.findIndex(item => Number(item.id) === Number(itemId));
-      if (index < 0) throw new Error('Checklist item not found.');
-      if (action === 'delete') items.splice(index, 1);
-      if (action === 'update') items[index] = { ...items[index], ...(text === undefined ? {} : { data: noteHtml(text, format) }), ...(done === undefined ? {} : { done }), ...(indentLevel === undefined ? {} : { indentLevel }) };
-      if (action === 'move') {
-        if (beforeItemId === itemId) throw new Error('An item cannot be moved before itself.');
-        const before = beforeItemId == null ? null : items.find(item => Number(item.id) === Number(beforeItemId));
-        if (beforeItemId != null && !before) throw new Error('Target checklist item not found.');
-        destination = listId ?? (before ? rowListId(before) : rowListId(items[index]));
-        if (before && rowListId(before) !== destination) throw new Error('beforeItemId must belong to the destination listId.');
-        const [item] = items.splice(index, 1);
-        if (destination !== rowListId(item)) item.listId = destination;
-        if (indentLevel !== undefined) item.indentLevel = indentLevel;
-        const target = before ? items.findIndex(candidate => Number(candidate.id) === Number(before.id)) : items.findLastIndex(candidate => rowListId(candidate) === destination) + 1;
-        items.splice(target, 0, item);
-      }
-    }
-    const changes = { checkBoxes: items, isCbox: true };
-    if (destination && !lists.has(destination)) {
-      // Anchor legacy lists before the new list so their existing text/list order
-      // does not change when the first explicit block is appended.
-      changes.noteBody = (note.noteBody || '') + [...lists, destination].filter(id => !anchors.has(id)).map(checklistAnchor).join('');
-    }
-    return toolResult(await client.updateNote(noteId, changes));
+    if (action === 'add' && !text?.trim()) throw new Error('text is required when adding an item.');
+    if (action !== 'add' && itemId === undefined) throw new Error('itemId is required when updating, deleting, or moving a checklist item.');
+    if (action === 'move' && beforeItemId === itemId) throw new Error('An item cannot be moved before itself.');
+    // The server applies one change to the note as stored now, so edits made
+    // elsewhere since this read are never undone (#208).
+    const body = {
+      ...(text === undefined ? {} : { html: noteHtml(text, format) }),
+      ...(done === undefined ? {} : { done }),
+      ...(indentLevel === undefined ? {} : { indentLevel }),
+      ...(listId === undefined ? {} : { listId }),
+      ...(action === 'move' || (action === 'add' && beforeItemId != null) ? { beforeItemId: beforeItemId ?? null } : {})
+    };
+    return toolResult(await client.changeChecklistItem(noteId, action === 'move' ? 'update' : action, itemId, body));
   }));
 
   server.registerTool('kept_add_image', {

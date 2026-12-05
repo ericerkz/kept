@@ -105,6 +105,24 @@ try {
     await picker.locator('[data-pattern="garden"]').click();
     assert.equal(await picker.locator('[data-pattern="garden"]').getAttribute('aria-pressed'), 'false', 'selected pattern toggles off');
     await picker.locator('[data-pattern="lemons"]').click();
+    if (mobile) {
+      // The note scrolls under the top bar: the bar has the note's colour, and
+      // its pattern lines up with the pattern scrolling beneath it.
+      await editor.evaluate(el => { const spacer = document.createElement('div'); spacer.className = 'test-spacer'; spacer.style.cssText = 'flex: none; height: 2000px'; el.append(spacer); el.scrollTop = 150; });
+      const bar = () => editor.locator('.mobile-top-bar').evaluate(el => {
+        const box = el.parentElement.getBoundingClientRect(), barBox = el.getBoundingClientRect();
+        return { colour: getComputedStyle(el).backgroundColor, note: getComputedStyle(el.closest('.note-main')).backgroundColor,
+          image: getComputedStyle(el).backgroundImage, position: getComputedStyle(el).backgroundPosition,
+          expected: `${box.left - barBox.left}px ${box.top - barBox.top}px` };
+      });
+      let top; for (let i = 0; i < 20; i++) { top = await bar(); if (top.position === top.expected) break; await page.waitForTimeout(50); }
+      assert.equal(top.expected, '0px -150px', 'the note scrolled under the bar');
+      assert.equal(top.position, top.expected, 'the bar\'s pattern lines up with the note\'s');
+      assert.match(top.image, /data:image\/svg\+xml/);
+      assert.equal(top.colour, top.note, 'the bar has the note\'s colour');
+      assert.doesNotMatch(top.colour, /rgba\(.*, 0\)|transparent/, 'the note doesn\'t show through the bar');
+      await editor.evaluate(el => { el.querySelector(':scope > .test-spacer').remove(); el.scrollTop = 0; });
+    }
     if (mobile) await editor.locator('.mobile-top-bar .back').click(); else await editor.getByRole('button', { name: 'Close', exact: true }).click();
     await editor.waitFor({ state: 'hidden' });
     let stored; for (let i = 0; i < 80; i++) { stored = await api(`/notes/${note.id}`, 'GET', undefined, token); if (stored.pattern === 'lemons' && stored.noteBody.includes('<mark') && stored.checkBoxes[0].data.includes('<mark')) break; await page.waitForTimeout(100); }

@@ -43,9 +43,10 @@ function harness(platform = 'android', available = true) {
   });
   const { AuthExpiredInterceptor } = load('src/app/services/auth-expired.interceptor.ts');
   const interceptor = new AuthExpiredInterceptor(auth);
-  async function send(body = { code: 'CLOUD_SUSPENDED', accountUrl: 'https://account.test/billing' }, { status = 402, url = 'https://server.test/api/notes' } = {}) {
+  async function send(body = { code: 'CLOUD_SUSPENDED', accountUrl: 'https://account.test/billing' }, { status = 402, url = 'https://server.test/api/notes', method = 'GET', authorization = null } = {}) {
     const error = new HttpErrorResponse({ status, error: body });
-    const request = { url, method: 'GET', headers: { has: () => false }, clone() { return this; } };
+    const headers = { has: name => name === 'Authorization' && authorization !== null, get: name => name === 'Authorization' ? authorization : null };
+    const request = { url, method, headers, clone() { return this; } };
     await assert.rejects(rx.firstValueFrom(interceptor.intercept(request, { handle: () => rx.throwError(() => error) })), actual => actual === error);
     await settle();
   }
@@ -110,5 +111,29 @@ test('browser notices reject executable or credential-bearing account URLs', asy
   for (const accountUrl of [undefined, 'javascript:alert(1)', 'data:text/html,unsafe', 'https://user:password@account.test/']) {
     const h = harness('web'); await h.send({ code: 'CLOUD_SUSPENDED', accountUrl });
     assert.equal(h.auth.cloudSuspensionNotice$.value.accountUrl, null);
+  }
+});
+
+// The apps sign in with tokens; the web with a cookie session.
+test('"Session expired" only for requests that were signed in, never for signing in itself', async () => {
+  for (const platform of ['ios', 'android', 'web']) {
+    const h = harness(platform);
+    const notices = [];
+    h.auth.notifySessionExpired = () => { notices.push(true); return true; };
+    if (platform === 'web') h.auth.ensureBrowserCsrf = async () => 'csrf';
+    const unauthorized = (url, options = {}) => h.send({ error: 'Authentication required.' }, { status: 401, url: `https://server.test/api${url}`, ...options });
+    // Not signed in: a wrong password, a 2FA prompt, or an empty token from an older app.
+    await unauthorized('/auth/login', { method: 'POST' });
+    await unauthorized('/auth/login', { method: 'POST', authorization: 'Bearer ' });
+    await unauthorized('/auth/browser/login', { method: 'POST' });
+    await unauthorized('/notes', { authorization: 'Bearer ' });
+    assert.equal(notices.length, 0, `${platform}: nothing to expire before signing in`);
+    // Signed in (an older session may still be stored while signing in again).
+    h.auth.currentUser$.next({ id: 1, token: 'stored-token' });
+    await unauthorized('/auth/login', { method: 'POST' });
+    await unauthorized('/auth/oidc/exchange', { method: 'POST' });
+    assert.equal(notices.length, 0, `${platform}: a failed sign-in is not an expired session`);
+    await unauthorized('/notes', platform === 'web' ? {} : { authorization: 'Bearer stored-token' });
+    assert.equal(notices.length, 1, `${platform}: a signed-in request that is refused is an expired session`);
   }
 });

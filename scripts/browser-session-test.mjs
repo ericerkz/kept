@@ -156,9 +156,14 @@ try {
       assert.ok(savedMedia.noteBody.includes(image.url));
       if (platform === 'android') {
         // Without a native bridge, exercise the existing browser fallback.
+        // Card images open the note (since 1.9.6); a long press saves it there.
+        await page.getByText(mediaTitle + ' edited', { exact: true }).first().click();
+        const editorImage = page.locator('.note-main:visible .note-image img').first();
+        await editorImage.waitFor();
         const imageDownload = page.waitForEvent('download');
-        await page.locator(`[data-note-id="${mediaNote.id}"] .note-images img`).first().dispatchEvent('contextmenu');
+        await editorImage.dispatchEvent('contextmenu');
         assert.equal((await imageDownload).suggestedFilename(), 'pixel.png');
+        await closeComposer();
       }
       // Proxied SVG must remain visible without carrying its active document
       // behavior into a blob URL with the app's origin.
@@ -181,9 +186,17 @@ try {
       }
       const backup = await (await api('/admin/backup/now', { method: 'POST', data: {} })).json();
       await page.goto(pageOrigin + '/users');
-      const downloadPromise = page.waitForEvent('download');
-      await page.locator('.backup-row').filter({ hasText: backup.filename }).getByRole('button', { name: 'Download', exact: true }).click();
-      assert.equal((await downloadPromise).suggestedFilename(), backup.filename);
+      const backupDownload = page.locator('.backup-row').filter({ hasText: backup.filename }).getByRole('button', { name: 'Download', exact: true });
+      if (platform === 'web') {
+        const downloadPromise = page.waitForEvent('download');
+        await backupDownload.click();
+        assert.equal((await downloadPromise).suggestedFilename(), backup.filename);
+      } else {
+        // The apps save backups through their native file plugin, which this
+        // emulation doesn't have: they must say so rather than fail silently.
+        await backupDownload.click();
+        await page.getByText('Update the native Kept app to save a server backup.', { exact: true }).waitFor();
+      }
       await page.goto(pageOrigin + '/');
       await page.getByText(title, { exact: true }).first().waitFor();
 

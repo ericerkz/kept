@@ -294,7 +294,11 @@
     position: sticky;
     top: 0;
     z-index: 10;
+    // The note scrolls under this bar, so it has the note's colour and
+    // pattern, with the pattern lined up with the one beneath it
+    // (InputComponent.alignTopBarPattern sets the offsets).
     background: inherit;
+    background-position: var(--top-bar-pattern-x, 0) var(--top-bar-pattern-y, 0);
 
     .mobile-icon {
       background: transparent;
@@ -903,6 +907,20 @@
   }
 }
 
+// Keep the toolbar reachable in a long note (#201): it sticks to the bottom of
+// the window while the note scrolls, as it already does on phones. Short notes
+// are unchanged. Notes with a background image already scroll inside the
+// editor with the toolbar below (.detail-bg); drawings have their own layout.
+@media (min-width: 661px) and (min-height: 501px) {
+  .note-main:not(.detail-bg):not(.drawing-note) > .icons-container {
+    background-color: inherit;
+    border-radius: 0 0 7px 7px;
+    bottom: 0;
+    position: sticky;
+    z-index: 3;
+  }
+}
+
 .note-main:hover .delete-image-btn {
   opacity: 1;
 }
@@ -1238,6 +1256,12 @@
       max-width: 100%;
       min-width: 0;
       width: 100%;
+    }
+
+    // For the top bar to inherit, so the note doesn't show through it. A
+    // picture background stays on .note-main, behind the bar.
+    .note-main:not(.detail-bg) > .note-container {
+      background-color: inherit;
     }
 
     // Full-screen mobile has its pin in the top bar, outside the title.

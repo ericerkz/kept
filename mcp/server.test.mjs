@@ -18,7 +18,26 @@ async function withMcpClient(keptClient, run, options) {
   try { await run(client); } finally { await Promise.all([client.close(), server.close()]); }
 }
 
+// The server applies checklist item changes to the stored note (#208). The stub
+// does the same with the server's own function, against getNote/updateNote.
+const { applyChecklistItemChange } = require('../server/checklist-items.js');
+function serverSideChecklistItem(client) {
+  return async (noteId, action, itemId, body = {}) => {
+    const note = await client.getNote(noteId);
+    const pick = key => (Object.prototype.hasOwnProperty.call(body, key) ? { [key]: body[key] } : {});
+    const result = applyChecklistItemChange({ checkBoxes: note.checkBoxes, noteBody: note.noteBody },
+      { action, itemId, data: body.html, ...pick('done'), ...pick('indentLevel'), ...pick('listId'), ...pick('beforeItemId') });
+    return client.updateNote(noteId, { checkBoxes: result.checkBoxes, noteBody: result.noteBody, isCbox: true });
+  };
+}
+
 function stubKeptClient(overrides = {}) {
+  const client = stubKeptClientBase(overrides);
+  client.changeChecklistItem ??= serverSideChecklistItem(client);
+  return client;
+}
+
+function stubKeptClientBase(overrides = {}) {
   return {
     searchNotes: async () => [], getNote: async noteId => ({ id: noteId, ownerUserId: 1, noteTitle: 'Note', checkBoxes: [], images: [] }),
     requestLockedNoteAccess: async noteId => ({ unlocked: false, unlockUrl: `https://kept.test/unlock/${noteId}` }),

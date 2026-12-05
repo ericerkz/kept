@@ -36,7 +36,10 @@ try {
     for (const test of [...cases,
       { name: 'join', rows: [row('<b>Alpha</b>', 0), row('<i>Beta</i> tail', 1, 1), row('Child', 2, 2), row('Last', 3)] },
       { name: 'keyboard', rows: [row('First row', 0), row('', 1), row('Wrapped checklist text '.repeat(20), 2), row('Last row', 3)] },
-      { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] }
+      { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] },
+      { name: 'completed-nesting', rows: [row('Milk', 0), row('Eggs', 1, 0, true), row('Bread', 2)] },
+      { name: 'undo-typing', rows: [row('Milk', 0), row('Second', 1)] },
+      { name: 'touch-selection', rows: [row('Long press this checklist text', 0)] }
     ]) {
       const note = await api('/notes', 'POST', {
         noteTitle: `${label} ${test.name}`, noteBody: '', isCbox: true, pinned: false,
@@ -233,6 +236,89 @@ try {
     assert.deepEqual(await fields.allTextContents(), ['Parent', 'Movable', 'Last'], 'horizontal dragging must preserve row order');
     await close();
     assert.deepEqual((await api(`/notes/${drag.id}`, 'GET', undefined, token)).checkBoxes.map(cb => cb.indentLevel), [0, 0, 0]);
+    const nesting = seeded.find(test => test.name === 'completed-nesting');
+    await open(nesting.id);
+    const bread = editor.locator('[data-cbox-id="2"]');
+    await setCaret(bread, 0);
+    await page.keyboard.press('Tab');
+    assert.equal(await editor.locator('[data-cbox-row-id="2"] .cbox-move-icon').evaluate(el => parseFloat(el.style.marginInlineStart)), 32);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await editor.locator('[data-cbox-row-id="2"] .cbox-move-icon').evaluate(el => parseFloat(el.style.marginInlineStart)), 0);
+    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+    const tick = async id => {
+      const target = editor.locator(`[data-cbox-row-id="${id}"] .cbox-icon`);
+      if (mobile) await target.tap(); else await target.click();
+    };
+    await tick(0); // Milk and Bread enter Completed together.
+    await tick(1); // Eggs leaves Completed without adopting Bread.
+    assert.equal(await bread.evaluate(el => el.classList.contains('cbox-done')), true);
+    await close();
+    const nestedSaved = await api(`/notes/${nesting.id}`, 'GET', undefined, token);
+    assert.deepEqual(nestedSaved.checkBoxes.map(cb => cb.id), [0, 2, 1]);
+    assert.deepEqual(nestedSaved.checkBoxes.map(cb => cb.indentLevel), [0, 1, 0]);
+    assert.deepEqual(nestedSaved.checkBoxes.map(cb => cb.done), [true, true, false]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await open(nesting.id);
+    await tick(0);
+    assert.equal(await bread.evaluate(el => el.classList.contains('cbox-done')), false);
+    await close();
+    assert.deepEqual((await api(`/notes/${nesting.id}`, 'GET', undefined, token)).checkBoxes.map(cb => cb.id), [0, 2, 1]);
+    const undoTyping = seeded.find(test => test.name === 'undo-typing');
+    await open(undoTyping.id);
+    await editor.locator('[data-cbox-id="0"]').fill('Milk x2');
+    await editor.locator('[data-cbox-row-id="1"]').hover();
+    await editor.locator('[data-cbox-row-id="1"] .cbox-cancel-icon').click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2']);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second']);
+    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2']);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    await editor.locator('[data-cbox-id="1"]').fill('Second typed');
+    await tick(0);
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed']);
+    await close();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await open(undoTyping.id);
+    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed'], 'Undo must not autosave stale text');
+    await close();
+    if (mobile) {
+      const touchNote = seeded.find(test => test.name === 'touch-selection');
+      await open(touchNote.id);
+      const text = editor.locator('[data-cbox-id="0"]');
+      const dispatchTouch = async (type, y = 100) => text.evaluate((el, { type, y }) => {
+        const touch = new Touch({ identifier: 1, target: el, clientX: 100, clientY: y });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+          touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }));
+      }, { type, y });
+      await text.evaluate(el => { el.blur(); window.getSelection().removeAllRanges(); });
+      await dispatchTouch('touchstart');
+      await page.waitForFunction(() => document.querySelector('app-input .note-main:not([hidden]) [data-cbox-id="0"]')?.contentEditable === 'true');
+      await text.evaluate(el => {
+        el.focus();
+        const range = document.createRange(); range.setStart(el.firstChild, 0); range.setEnd(el.firstChild, 4);
+        const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        return new Promise(resolve => setTimeout(resolve, 0)); // The delayed focus handler must preserve selection.
+      });
+      await dispatchTouch('touchmove', 160);
+      await dispatchTouch('touchend', 160);
+      assert.equal(await page.evaluate(() => window.getSelection().toString()), 'Long');
+      assert.equal(await text.evaluate(el => el.contentEditable), 'true');
+
+      await text.evaluate(el => { el.blur(); window.getSelection().removeAllRanges(); });
+      await dispatchTouch('touchstart');
+      await page.waitForFunction(() => document.querySelector('app-input .note-main:not([hidden]) [data-cbox-id="0"]')?.contentEditable === 'true');
+      await dispatchTouch('touchmove', 160);
+      assert.equal(await text.evaluate(el => el.contentEditable), 'false', 'a slow-start scroll must disable editing again');
+      await dispatchTouch('touchend', 160);
+      assert.equal(await text.evaluate(el => document.activeElement === el), false);
+      assert.equal(await text.evaluate(el => el.contentEditable), 'true');
+      await text.tap();
+      assert.equal(await text.evaluate(el => document.activeElement === el), true, 'a subsequent ordinary tap still works');
+      await close();
+    }
     console.log(`PASS ${label}: Enter, Backspace joins, first-row/selection safety, arrow navigation including wrapped/empty rows, formatting, nesting, caret, undo/redo, drag, saved data`);
     await context.close();
   }

@@ -1,4 +1,7 @@
 const { notePositionsForOrder } = require('../shared/note-order');
+const { mergeChecklists } = require('../shared/checklist-merge');
+const { applyChecklistItemChange } = require('./checklist-items');
+const { sendCompressedJson } = require('./compressed-json');
 const { imagePreview } = require('./image-preview');
 const { secretValue } = require('./secret-files');
 const { plainText, urlsOutsideCode, imageSources, validateEmail, stripTrailingSlashes } = require('./text-utils');
@@ -36,7 +39,7 @@ const { initNativeClientSchema, occurrenceId } = require('./native-client');
 const { mountImageProxyRoutes } = require('./image-proxy');
 const { nextRepeatDueAt, isRepeatOccurrence } = require('./reminder-recurrence');
 const { initOAuthTables, mountOAuthAndMcpRoutes, oauthTokenCanCallApi, resolveOAuthAccessToken,
-  passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration } = require('./oauth-mcp');
+  oidcSettings, passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration } = require('./oauth-mcp');
 const mailer = require('./mailer');
 const { createIntegrationRequests } = require('./integration-requests');
 const integrationRequests = createIntegrationRequests();
@@ -44,6 +47,7 @@ const fullBackup = require('./full-backup');
 const backupRetention = require('./backup-retention');
 const { readTakeoutZip, findKeepJsonEntries } = require('./takeout-zip');
 const { createRequestDeadlines } = require('./request-deadlines');
+const { parseListenTarget, removeStaleSocket } = require('./listen-target');
 
 // Upload clients send flat metadata fields. Never interpret nested objects or
 // attacker-chosen array indexes while parsing multipart field names.
@@ -61,7 +65,9 @@ const requestDeadlines = createRequestDeadlines();
 app.use(requestDeadlines.requestBodyDeadline);
 const { allowLargeUpload } = requestDeadlines;
 const server = http.createServer({ requestTimeout: 0, headersTimeout: 60_000 }, app);
-const port = Number(process.env.PORT || 3000);
+// A port number, a Windows named pipe (iisnode) or a Unix socket path (#199).
+const listenTarget = parseListenTarget(process.env.PORT, 3000);
+const port = listenTarget.listen;
 const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const uploadDir = process.env.UPLOAD_DIR || path.join(dataDir, 'uploads');
 const attachmentDir = process.env.ATTACHMENT_DIR || path.join(dataDir, 'attachments');
@@ -1169,6 +1175,14 @@ async function init() {
     )
   `);
   await run(`
+    CREATE TABLE IF NOT EXISTS whats_new_dismissals (
+      userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      version TEXT NOT NULL,
+      dismissedAt TEXT NOT NULL,
+      PRIMARY KEY (userId, version)
+    )
+  `);
+  await run(`
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1257,7 +1271,24 @@ async function init() {
     const firstUser = await get('SELECT id FROM users ORDER BY id LIMIT 1');
     if (firstUser) await setAppSetting('originalAdminUserId', String(firstUser.id));
   }
+  if (MANAGED_HOSTING_ENABLED) await recordManagedUpdate();
 }
+
+// On a managed server the host updates Kept, so its users never see that a
+// new version arrived. Note it at startup so the app can say so for a while.
+async function recordManagedUpdate() {
+  const last = await getAppSetting('last_run_version', '');
+  const updated = last
+    ? compareVersion(KEPT_VERSION, last) > 0
+    // No record yet: an existing server starting the first release that keeps
+    // one announces itself too. A brand-new server (no accounts) doesn't.
+    : !!await get('SELECT id FROM users LIMIT 1');
+  if (updated) await setAppSetting('updated_to', JSON.stringify({ version: KEPT_VERSION, at: new Date().toISOString() }));
+  await setAppSetting('last_run_version', KEPT_VERSION);
+}
+
+const WHATS_NEW_DAYS = 7;
+const RELEASE_VERSION = /^\d+(\.\d+){1,3}(-[0-9A-Za-z.-]+)?$/;
 
 function normalizeUsername(username) {
   return String(username || '').trim().toLowerCase();
@@ -1425,6 +1456,12 @@ async function deleteUserAndOwnedData(userId) {
   await run('DELETE FROM users WHERE id = ?', [userId]);
 }
 
+// Emails aren't unique in the database (older servers may already have
+// duplicates), so new accounts are checked here, ignoring case (#209).
+async function emailInUse(email) {
+  return !!await get('SELECT id FROM users WHERE email IS NOT NULL AND LOWER(TRIM(email)) = ?', [String(email).trim().toLowerCase()]);
+}
+
 async function createUser({ username, displayName, password, role, email, enabled, totpSecret, totpBackupCodes }) {
   const cleanUsername = normalizeUsername(username);
   const cleanDisplayName = String(displayName || '').trim() || cleanUsername;
@@ -1446,6 +1483,12 @@ async function createUser({ username, displayName, password, role, email, enable
     const error = new Error('Please enter a valid email address.');
     error.status = 400;
     throw error;
+  }
+  if (await get('SELECT id FROM users WHERE username = ? COLLATE NOCASE', [cleanUsername])) {
+    throw Object.assign(new Error('That username is already taken.'), { status: 409 });
+  }
+  if (cleanEmail && await emailInUse(cleanEmail)) {
+    throw Object.assign(new Error('An account with that email address already exists.'), { status: 409 });
   }
 
   const passwordSalt = randomHex(16);
@@ -3320,10 +3363,10 @@ function isAllowedMcpApiRequest(method, requestPath) {
     ['GET', /^\/api\/(?:oauth\/me|labels|users\/search|notes|notes\/search|reminders)$/],
     ['GET', /^\/api\/(?:notes\/\d+|notes\/\d+\/collaborators|attachments\/\d+|uploads\/images\/[^/]+)$/],
     ['POST', /^\/api\/(?:labels|labels\/find-or-create|notes|reminders|uploads\/images)$/],
-    ['POST', /^\/api\/(?:notes\/\d+\/attachments|notes\/\d+\/collaborators\/rejoin|mcp\/locked-notes\/\d+\/unlock)$/],
+    ['POST', /^\/api\/(?:notes\/\d+\/attachments|notes\/\d+\/checklist-items|notes\/\d+\/collaborators\/rejoin|mcp\/locked-notes\/\d+\/unlock)$/],
     ['PUT', /^\/api\/notes\/\d+(?:\/collaborators)?$/],
-    ['PATCH', /^\/api\/(?:notes\/\d+|reminders\/\d+|labels\/\d+)$/],
-    ['DELETE', /^\/api\/(?:notes\/\d+|notes\/\d+\/attachments\/\d+|reminders\/\d+|labels\/\d+)$/]
+    ['PATCH', /^\/api\/(?:notes\/\d+|notes\/\d+\/checklist-items\/\d+|reminders\/\d+|labels\/\d+)$/],
+    ['DELETE', /^\/api\/(?:notes\/\d+|notes\/\d+\/attachments\/\d+|notes\/\d+\/checklist-items\/\d+|reminders\/\d+|labels\/\d+)$/]
   ];
   return rules.some(([allowedMethod, pattern]) => method === allowedMethod && pattern.test(pathOnly));
 }
@@ -4167,7 +4210,9 @@ app.post('/api/auth/browser/adopt', browserSessions.protect, requireAuth, asyncR
 mountOAuthAndMcpRoutes(app, {
   get, all, run, asyncRoute, requireAuth, createSession, browserSessions,
   createUser, getAppSetting, withDatabaseTransaction, registerLimiter,
-  oauthRegistrationLimiter, oauthAuthorizationLimiter, oauthTokenLimiter, internalBaseUrl: `http://127.0.0.1:${port}`
+  oauthRegistrationLimiter, oauthAuthorizationLimiter, oauthTokenLimiter,
+  // Remote MCP calls Kept's own API over a local port; there is none on a pipe or socket.
+  internalBaseUrl: listenTarget.path ? null : `http://127.0.0.1:${port}`
 });
 
 app.get('/api/setup/status', asyncRoute(async (_req, res) => {
@@ -4739,6 +4784,35 @@ app.patch('/api/users/:id/toggle-enabled', requireAuth, requireAdmin, asyncRoute
   res.json(publicUser(updated));
 }));
 
+// Promote a user to admin or make an admin a regular user (#210), without
+// letting the server lose its last way in.
+app.patch('/api/users/:id/role', requireAuth, requireAdmin, databaseRoute(async (req, res) => {
+  const userId = Number(req.params.id);
+  const role = req.body?.role;
+  if (role !== 'admin' && role !== 'user') return res.status(400).json({ error: 'Role must be user or admin.' });
+  const user = await get('SELECT * FROM users WHERE id = ?', [userId]);
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+  if (req.user.id === userId) return res.status(400).json({ error: 'You cannot change your own role.' });
+  if (role === 'user' && user.role === 'admin') {
+    if (await isOriginalAdminUser(userId)) {
+      return res.status(403).json({ error: 'The original administrator account must stay an administrator.' });
+    }
+    const others = await get(`SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND enabled = 1 AND id != ?`, [userId]);
+    if (others.count < 1) return res.status(400).json({ error: 'At least one administrator account is required.' });
+    // With password sign-in off, the server won't start without an admin linked to SSO.
+    const { issuer } = oidcSettings();
+    if (passwordLoginDisabled() && user.enabled && await get('SELECT 1 FROM oidc_identities WHERE userId = ? AND issuer = ?', [userId, issuer])) {
+      const linked = await get(`SELECT COUNT(*) AS count FROM users JOIN oidc_identities ON oidc_identities.userId = users.id
+        WHERE users.role = 'admin' AND users.enabled = 1 AND users.id != ? AND oidc_identities.issuer = ?`, [userId, issuer]);
+      if (linked.count < 1) {
+        return res.status(400).json({ error: 'Password sign-in is off, so at least one administrator must be linked to single sign-on.' });
+      }
+    }
+  }
+  if (user.role !== role) await run('UPDATE users SET role = ? WHERE id = ?', [role, userId]);
+  res.json(publicUser(await get('SELECT * FROM users WHERE id = ?', [userId])));
+}));
+
 // Public, generic managed-hosting metadata: whether this instance is
 // managed, by whom, where to manage the account, and the storage
 // allocation. Safe to expose pre-login (mirrors /api/settings/registration)
@@ -4849,6 +4923,7 @@ app.post('/api/users/invite', requireAuth, requireAdmin, inviteLimiter, requireP
   if (!validateEmail(email) || !email) {
     return res.status(400).json({ error: 'A valid email address is required.' });
   }
+  if (await emailInUse(email)) return res.status(409).json({ error: 'An account with that email address already exists.' });
   const role = req.body.role === 'admin' ? 'admin' : 'user';
 
   const token = randomHex(32);
@@ -5051,6 +5126,27 @@ app.post('/api/admin/update-status/dismiss', requireAuth, requireAdmin, asyncRou
     [req.user.id, version, new Date().toISOString(), forever ? 1 : 0]
   );
   res.status(204).end();
+}));
+
+// "Kept was updated to X" on managed servers, for every signed-in user, for
+// a week after the update, until they dismiss that version.
+app.get('/api/whats-new', requireAuth, asyncRoute(async (req, res) => {
+  if (!MANAGED_HOSTING_ENABLED) return res.json(null);
+  let updated = null;
+  try { updated = JSON.parse(await getAppSetting('updated_to', 'null')); } catch {}
+  const version = typeof updated?.version === 'string' && RELEASE_VERSION.test(updated.version) ? updated.version : '';
+  const at = Date.parse(updated?.at || '');
+  if (!version || !Number.isFinite(at) || Date.now() - at > WHATS_NEW_DAYS * 24 * 60 * 60 * 1000) return res.json(null);
+  if (await get('SELECT 1 FROM whats_new_dismissals WHERE userId = ? AND version = ?', [req.user.id, version])) return res.json(null);
+  res.json({ version, releaseUrl: `https://github.com/ericerkz/kept/releases/tag/v${version}` });
+}));
+
+app.post('/api/whats-new/dismiss', requireAuth, asyncRoute(async (req, res) => {
+  const version = String(req.body?.version || '').trim().replace(/^v/i, '');
+  if (!RELEASE_VERSION.test(version) || version.length > 40) return res.status(400).json({ error: 'A valid version is required.' });
+  await run(`INSERT INTO whats_new_dismissals (userId, version, dismissedAt) VALUES (?, ?, ?)
+     ON CONFLICT(userId, version) DO UPDATE SET dismissedAt = excluded.dismissedAt`, [req.user.id, version, new Date().toISOString()]);
+  res.json({ success: true });
 }));
 
 
@@ -5871,7 +5967,7 @@ app.get('/api/sync/bootstrap', requireAuth, asyncRoute(async (req, res) => {
     const extra = Number(req.query.protocolVersion) === 2 ? await workspaceSync.resources(req.user.id) : {};
     return { ...await syncSnapshotForUser(req.user.id), ...extra };
   });
-  res.json(snapshot);
+  await sendCompressedJson(req, res, snapshot);
 }));
 
 app.get('/api/sync/changes', requireAuth, asyncRoute(async (req, res) => {
@@ -5947,8 +6043,23 @@ app.get('/api/sync/changes', requireAuth, asyncRoute(async (req, res) => {
     serverTime: Date.now()
   };
   });
-  res.json(payload);
+  await sendCompressedJson(req, res, payload);
 }));
+
+// A save from an up-to-date app carries the checklist it started from
+// (mutation.baseCheckBoxes). Merge item by item with what is stored now, so
+// items added or ticked elsewhere in the meantime aren't lost (#208). Older
+// apps send no base and keep whole-note saves. Encrypted notes carry their
+// checklist inside the encrypted content, and removing a checklist entirely
+// stays a removal.
+function mergeSavedChecklist(existing, noteData, mutation, incomingWins) {
+  if (!existing || !Array.isArray(mutation.baseCheckBoxes)) return null;
+  if (existing.lockHash === 'e2e:v1' || noteData.lockHash === 'e2e:v1') return null;
+  if (!noteData.isCbox && !(noteData.checkBoxes || []).length) return null;
+  const base = sanitizeNoteContent({ checkBoxes: mutation.baseCheckBoxes.slice(0, 5000) }).checkBoxes;
+  const result = mergeChecklists(parseJson(existing.checkBoxes, []), noteData.checkBoxes || [], base, { incomingWins });
+  return result ? result.checkBoxes : null;
+}
 
 async function applySyncNoteMutation(userId, mutation) {
   const type = String(mutation.type || '');
@@ -6029,6 +6140,15 @@ async function applySyncNoteMutation(userId, mutation) {
   }
   if (existing && !(await getAccessibleNote(existing.id, userId))) return { ok: false, status: 403, error: 'Note not accessible.', syncId };
   if (existing && compareLwwStamp(incomingStamp, rowLwwStamp(existing)) < 0) {
+    // A newer version is stored. The rest of this save loses, but checklist
+    // items it added, ticked or removed still apply to the stored list (#208).
+    const merged = type === 'note.upsert' ? mergeSavedChecklist(existing, canonicalizeNotePayload(payload), mutation, false) : null;
+    if (merged && JSON.stringify(merged) !== JSON.stringify(parseJson(existing.checkBoxes, []))) {
+      await run('UPDATE notes SET checkBoxes = ?, updatedAt = ?, lastEditorUserId = ? WHERE id = ?',
+        [JSON.stringify(merged), new Date().toISOString(), userId, existing.id]);
+      await broadcastNoteChange(existing.id, 'updated');
+      return { ok: true, resourceType: 'note', syncId, id: existing.id, merged: true, payload: dbNoteToApi(await getAccessibleNote(existing.id, userId)) };
+    }
     return { ok: true, skipped: true, resourceType: 'note', syncId, id: existing.id };
   }
   if (type === 'note.delete') {
@@ -6144,6 +6264,9 @@ async function applySyncNoteMutation(userId, mutation) {
   noteData.extraFields = isOwner
     ? { ...storedExtraFields, ...noteData.extraFields }
     : storedExtraFields;
+  // Keep checklist items added elsewhere since this save's copy was made (#208).
+  const mergedCheckBoxes = mergeSavedChecklist(existing, noteData, mutation, true);
+  if (mergedCheckBoxes) noteData.checkBoxes = mergedCheckBoxes;
   const encryptionError = await applyNoteEncryption(noteData, { existing: note, request: payload });
   if (encryptionError) return { ok: false, ...encryptionError, syncId };
   const trashedAt = nextTrashedAt(note, noteData);
@@ -7721,6 +7844,43 @@ app.patch('/api/notes/labels/:labelId', requireAuth, databaseRoute(async (req, r
   broadcastRealtime([...recipientIds], { type: 'notes-changed', action: 'labels-updated' });
   res.status(204).end();
 }));
+
+// One checklist item at a time, applied to the note as stored now (#208), so an
+// integration never writes back a stale copy of the whole list.
+//   POST   /api/notes/:id/checklist-items          { text | html, done?, indentLevel?, listId?, beforeItemId? }
+//   PATCH  /api/notes/:id/checklist-items/:itemId  { text | html?, done?, indentLevel?, listId?, beforeItemId? }
+//   DELETE /api/notes/:id/checklist-items/:itemId
+function checklistItemRoute(action) {
+  return databaseRoute(async (req, res) => {
+    const note = await getAccessibleNote(Number(req.params.id), req.user.id);
+    if (!note) return res.status(404).json({ error: 'Note not found.' });
+    if (note.lockHash === 'e2e:v1') return res.status(409).json({ error: 'This note is encrypted. Change its checklist in a Kept app.' });
+    if (req.mcpToken && note.locked && !await mcpNoteIsUnlocked(req, note.id)) {
+      return res.status(423).json({ error: 'Unlock this note before modifying it through MCP.' });
+    }
+    const body = req.body || {};
+    const isOwner = note.ownerUserId === req.user.id;
+    if (action === 'add' && !note.isCbox && !isOwner) return res.status(403).json({ error: 'Only the owner can add a checklist to this note.' });
+    const data = typeof body.html === 'string' ? sanitizeNoteHtml(body.html)
+      : typeof body.text === 'string' ? escapeHtml(body.text).replace(/\r?\n/g, '<br>') : undefined;
+    const has = key => Object.prototype.hasOwnProperty.call(body, key);
+    const change = { action, itemId: req.params.itemId === undefined ? undefined : Number(req.params.itemId), data,
+      ...(has('done') ? { done: !!body.done } : {}), ...(has('indentLevel') ? { indentLevel: body.indentLevel } : {}),
+      ...(has('listId') ? { listId: body.listId } : {}), ...(has('beforeItemId') ? { beforeItemId: body.beforeItemId } : {}) };
+    let result;
+    try { result = applyChecklistItemChange({ checkBoxes: parseJson(note.checkBoxes, []), noteBody: note.noteBody }, change); }
+    catch (error) { if (error.status) return res.status(error.status).json({ error: error.message }); throw error; }
+    const noteBody = result.noteBody === (note.noteBody || '') ? note.noteBody : sanitizeNoteHtml(result.noteBody);
+    await run('UPDATE notes SET checkBoxes = ?, noteBody = ?, isCbox = ?, updatedAt = ?, lastEditorUserId = ? WHERE id = ?',
+      [JSON.stringify(result.checkBoxes), noteBody || '', isOwner ? 1 : (note.isCbox ? 1 : 0), new Date().toISOString(), req.user.id, note.id]);
+    await broadcastNoteChange(note.id, 'updated');
+    res.status(action === 'add' ? 201 : 200).json({ item: action === 'delete' ? undefined : result.item,
+      note: dbNoteToApi(await getAccessibleNote(note.id, req.user.id)) });
+  });
+}
+app.post('/api/notes/:id/checklist-items', requireAuth, checklistItemRoute('add'));
+app.patch('/api/notes/:id/checklist-items/:itemId', requireAuth, checklistItemRoute('update'));
+app.delete('/api/notes/:id/checklist-items/:itemId', requireAuth, checklistItemRoute('delete'));
 
 app.delete('/api/notes/:id', requireAuth, databaseRoute(async (req, res) => {
   const noteId = Number(req.params.id);
@@ -9516,9 +9676,15 @@ init().then(() => {
   startBackupScheduler();
   cleanupStaleTakeoutUploads();
   setInterval(() => workspaceImport.prune().catch(error => console.error('Transfer cleanup failed:', error.message)), 30 * 60 * 1000).unref?.();
+  removeStaleSocket(listenTarget);
   server.listen(port, () => {
-    console.log(`Keep API listening on http://127.0.0.1:${port}`);
-    console.log(`Keep realtime listening on ws://127.0.0.1:${port}/api/realtime`);
+    if (listenTarget.path) {
+      console.log(`Keep API and realtime listening on ${listenTarget.path}`);
+      console.log('Remote MCP connections are unavailable when Kept listens on a pipe or socket.');
+    } else {
+      console.log(`Keep API listening on http://127.0.0.1:${port}`);
+      console.log(`Keep realtime listening on ws://127.0.0.1:${port}/api/realtime`);
+    }
     console.log(`SQLite database: ${dbPath}`);
     scheduleStartupMaintenance();
   });

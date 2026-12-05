@@ -35,6 +35,19 @@
 
 :host-context(.light-theme) .device-sync-invite { background: #fff2c2; border-color: #ead99d; color: #5c470c; }
 
+@media (max-width: 599px) {
+  // In the app on a phone the toolbar floats over the top 64px of the page,
+  // and the notes leave room for it themselves (45px top margin). Clear the
+  // toolbar here too, and pull the notes back up so the gap stays 16px. The
+  // notes column's empty top then lies under the invitation: keep the
+  // invitation above it, or it would take the taps.
+  .main-section.native-phone-layout .device-sync-invite {
+    margin: 72px auto -29px;
+    position: relative;
+    z-index: 1;
+  }
+}
+
 .padding {
   padding: 8px 10px 0;
   min-width: 0;
@@ -42,7 +55,8 @@
 
 .sidenav-sticky {
   position: sticky;
-  top: 94px;
+  // Set by MainComponent while a banner sits above the page.
+  top: var(--kept-sidenav-top, 94px);
   align-self: flex-start;
   z-index: 900;
 
@@ -54,7 +68,7 @@
       display: block;
       left: 0;
       position: fixed;
-      top: 94px;
+      top: var(--kept-sidenav-top, 94px);
       width: 280px;
       z-index: 900;
     }

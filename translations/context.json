@@ -741,6 +741,10 @@
       "src/app/components/input/input.component.ts",
       "src/app/components/notes/notes.component.ts"
     ],
+    "input.could_not_open_attachment": [
+      "src/app/components/input/input.component.ts",
+      "src/app/components/notes/notes.component.ts"
+    ],
     "input.could_not_save_collaborators": [
       "src/app/components/input/input.component.ts",
       "src/app/components/notes/notes.component.ts"
@@ -870,6 +874,9 @@
     "input.list_item": [
       "src/app/components/input/input.component.html"
     ],
+    "input.list_pasted_as_checklist": [
+      "src/app/components/input/input.component.ts"
+    ],
     "input.loading_saved_places": [
       "src/app/components/input/input.component.html"
     ],
@@ -957,6 +964,10 @@
       "src/app/components/input/input.component.ts",
       "src/app/components/notes/notes.component.ts"
     ],
+    "input.open_attachment": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
+    ],
     "input.open_settings": [
       "src/app/components/input/input.component.html"
     ],
@@ -988,6 +999,9 @@
     ],
     "input.place_search_could_not_complete_try_again_or_choose_a_spot_on_the": [
       "src/app/components/input/input.component.ts"
+    ],
+    "input.quick_add_saved": [
+      "src/app/components/quick-add-saved/quick-add-saved.component.html"
     ],
     "input.redo": [
       "src/app/components/input/input.component.html"
@@ -2230,13 +2244,10 @@
     "offline_store.workspace_not_found": [
       "src/app/services/offline-store.service.ts"
     ],
+    "offline_sync.a_photo_or_file_couldn_t_be_uploaded_it_s_kept_on_this_device": [
+      "src/app/services/offline-sync.service.ts"
+    ],
     "offline_sync.a_queued_change_could_not_be_synchronized": [
-      "src/app/services/offline-sync.service.ts"
-    ],
-    "offline_sync.an_outgoing_attachment_is_missing_from_device_storage": [
-      "src/app/services/offline-sync.service.ts"
-    ],
-    "offline_sync.an_outgoing_image_is_missing_from_device_storage": [
       "src/app/services/offline-sync.service.ts"
     ],
     "offline_sync.change_refused": [
@@ -3600,6 +3611,9 @@
       "src/app/utils/sync-status.ts",
       "src/app/components/navbar/navbar.component.html"
     ],
+    "sync.upload_failed_waiting": [
+      "src/app/utils/sync-status.ts"
+    ],
     "sync.waiting.one": [
       "src/app/utils/sync-status.ts"
     ],
@@ -3749,6 +3763,9 @@
     "user_management.control_whether_new_visitors_can_register_their_own_accounts_and_": [
       "src/app/components/auth/user-management/user-management.component.html"
     ],
+    "user_management.could_not_change_the_role": [
+      "src/app/components/auth/user-management/user-management.component.ts"
+    ],
     "user_management.could_not_create_user": [
       "src/app/components/auth/user-management/user-management.component.ts"
     ],
@@ -3831,6 +3848,18 @@
       "src/app/components/auth/user-management/user-management.component.html"
     ],
     "user_management.lets_you_send_someone_a_link_to_set_up_their_own_username_and_pas": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_admin": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_user": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_value0_a_regular_user_they_will_lose_access_to_user_management": [
+      "src/app/components/auth/user-management/user-management.component.html"
+    ],
+    "user_management.make_value0_an_administrator_they_will_be_able_to_manage_every_acc": [
       "src/app/components/auth/user-management/user-management.component.html"
     ],
     "user_management.manage_subscription": [
@@ -3986,6 +4015,12 @@
     "user_management.value0_included": [
       "src/app/components/auth/user-management/user-management.component.html"
     ],
+    "user_management.value0_is_now_a_regular_user": [
+      "src/app/components/auth/user-management/user-management.component.ts"
+    ],
+    "user_management.value0_is_now_an_administrator": [
+      "src/app/components/auth/user-management/user-management.component.ts"
+    ],
     "user_management.view_on_github": [
       "src/app/components/auth/user-management/user-management.component.html"
     ],
@@ -4033,6 +4068,15 @@
     ],
     "welcome.your_own_server": [
       "src/app/components/auth/welcome/welcome.component.html"
+    ],
+    "whats_new.dismiss_update_notice": [
+      "src/app/components/managed-notice-banner/managed-notice-banner.component.html"
+    ],
+    "whats_new.kept_was_updated_to_value0": [
+      "src/app/components/managed-notice-banner/managed-notice-banner.component.html"
+    ],
+    "whats_new.see_what_s_new": [
+      "src/app/components/managed-notice-banner/managed-notice-banner.component.html"
     ],
     "workspace.finish_or_cancel_the_transfer_before_switching_workspaces": [
       "src/app/services/workspace.service.ts"
@@ -5753,6 +5797,10 @@
     "widgets.gallery_note_name": [
       "KeptWidgets/KeptSingleNoteWidget.swift:112"
     ],
+    "widgets.hide_ticked_items": [
+      "KeptWidgets/WidgetConfiguration.swift:67",
+      "KeptWidgets/WidgetConfiguration.swift:145"
+    ],
     "widgets.label_type": [
       "KeptWidgets/WidgetConfiguration.swift:30"
     ],
@@ -5788,6 +5836,10 @@
     ],
     "widgets.note_unavailable": [
       "KeptWidgets/KeptSingleNoteWidget.swift:51"
+    ],
+    "widgets.one_line_per_item": [
+      "KeptWidgets/WidgetConfiguration.swift:66",
+      "KeptWidgets/WidgetConfiguration.swift:144"
     ],
     "widgets.pinned_first": [
       "KeptWidgets/WidgetConfiguration.swift:23"

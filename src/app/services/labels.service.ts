@@ -40,6 +40,24 @@ export class LabelsService {
     }
   }
 
+  // The label with this name, whatever its case, created if there's none. The
+  // server looks, so it finds labels this browser hasn't loaded or synced yet.
+  async findOrCreate(name: string): Promise<LabelI> {
+    const trimmed = name.trim();
+    const known = this.labelsList$.value.find(label => label.name.toLowerCase() === trimmed.toLowerCase());
+    if (known?.id != null) return known;
+    if (!this.auth.isLocal) {
+      try {
+        const label = await firstValueFrom(this.http.post<LabelI>(`${this.apiUrl}/find-or-create`, { name: trimmed }, { headers: this.auth.authHeaders() }));
+        this.load().catch(console.error);
+        return { id: label.id, name: label.name };
+      } catch (error: any) {
+        if (navigator.onLine && error?.status !== 0) throw error;
+      }
+    }
+    return { id: await this.add({ name: trimmed }), name: trimmed };
+  }
+
   async noteCounts(): Promise<Record<string,number>> {
     if (!this.sync.writesLocally) return firstValueFrom(this.http.get<Record<string,number>>(`${this.apiUrl}/counts`,{headers:this.auth.authHeaders()}));
     const notes=await this.store.listNotes(this.sync.partition);

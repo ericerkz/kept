@@ -2,6 +2,7 @@ import { cleanCodeBlocks, codeBlockHtml, codeText, pastedCodeCandidate } from '.
 import { CodeHighlightService } from '../../services/code-highlight.service';
 import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/app/i18n/messages';
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
+import { newChecklistItemId } from '../../../../shared/checklist-merge';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, sanitizeNoteHtml } from '../../utils/note-html';
 import { checklistBodyParts, serializeChecklistBody, checklistId, DEFAULT_CHECKLIST_ID, type ChecklistBodyPart } from '../../utils/checklist-placement';
 import { NoteI, CheckboxI, NoteImageI, NoteAttachmentI } from '../../interfaces/notes';
@@ -10,6 +11,7 @@ import { Router } from '@angular/router';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 import { noteAppearance, notePatternImage, validNotePattern } from '../../utils/note-appearance';
+import { drawingHasTransparency } from '../../utils/drawing-background';
 import { bgImages, bgColors } from 'src/app/interfaces/tooltip';
 import { SharedService, type WidgetCreateRequest } from 'src/app/services/shared.service';
 import { BehaviorSubject, Subscription, Subject } from 'rxjs';
@@ -18,6 +20,7 @@ import { LabelI } from 'src/app/interfaces/labels';
 import { AuthService } from 'src/app/services/auth.service';
 import { ShareUserI } from 'src/app/interfaces/users';
 import { LinkPreviewData, NotesService } from 'src/app/services/notes.service';
+import { LabelsService } from 'src/app/services/labels.service';
 import { PushNotificationService } from 'src/app/services/push-notification.service';
 import { ReminderService } from 'src/app/services/reminder.service';
 import { ReminderRepeatRule, ReminderRepeatType } from 'src/app/interfaces/reminder';
@@ -30,8 +33,9 @@ import { NoteLockService } from 'src/app/services/note-lock.service';
 import { EncryptedFilesService, type LockChange } from 'src/app/services/encrypted-files.service';
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
-import { MAX_INDENT_LEVEL, descendantIndexes, maxIndentLevelAt, normalizeIndentLevel, normalizeIndentLevels } from 'src/app/utils/checkbox-indent';
+import { MAX_INDENT_LEVEL, descendantIndexes, displayedIndentLevelAt, reindentChecklistItems, normalizeIndentLevel, normalizeIndentLevels, type IndentOptions } from 'src/app/utils/checkbox-indent';
 import { sortChecklistItems } from 'src/app/utils/checklist-sort';
+import { checklistItemHtml, parseChecklistLines, type ChecklistPasteItem } from 'src/app/utils/checklist-paste';
 import { environment } from 'src/environments/environment';
 import { createUuid } from 'src/app/utils/uuid';
 import type { LocationPin } from '../location-map-picker/location-map-picker.component';
@@ -43,6 +47,11 @@ type DrawingPoint = { x: number, y: number }
 type DrawingSelection = { x: number, y: number, w: number, h: number }
 type ChecklistModeSnapshot = { titleHtml: string, bodyHtml: string, checkBoxes: CheckboxI[], drafts?: Record<string, string>, isCbox: boolean, isHybridNote: boolean, showTextAfterChecklist: boolean }
 type ChecklistModeChange = { before: ChecklistModeSnapshot, after: ChecklistModeSnapshot }
+type ChecklistTextTouch = {
+  id: number, identifier: number, el: HTMLDivElement, x: number, y: number,
+  moved: boolean, wasFocused: boolean, disabledEditing: boolean,
+  held: boolean, nativeMenu: boolean, hadSelection: boolean
+}
 type PlaceDialogView = 'choose' | 'manage' | 'add' | 'search'
 type PlaceListItem = LocationSavedPlace | { id: 'home-prompt' | 'work-prompt'; name: string; address: string; placeType: SavedPlaceType; prompt: true }
 type EditorAppPlugin = {
@@ -62,7 +71,7 @@ export class InputComponent implements OnInit {
     return isNativePhonePlatform();
   }
 
-  constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService) { }
+  constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService, private labelsService: LabelsService) { }
 
   @ViewChild("main") main!: ElementRef<HTMLDivElement>
   //? Placeholder  ----------------------------------------------------
@@ -134,6 +143,7 @@ export class InputComponent implements OnInit {
   private cboxHistoryIndex = -1
   private lastCboxStructuralChangeAt = 0
   private lastCboxTextInputAt = 0
+  private cboxTextDirty = false
   private cboxHistoryRedoMode = false
   private cboxSuggestionEligibleIds = new Set<number>()
   private cboxSuggestionDraftValues = new Map<number, string>()
@@ -250,7 +260,9 @@ export class InputComponent implements OnInit {
   private drawingLastPoint?: DrawingPoint
   private drawingResize?: ResizeObserver
   private drawingSelectionStart?: DrawingPoint
-  private movingSelection?: { canvas: HTMLCanvasElement, offset: DrawingPoint, lastRect: DrawingSelection, handle?: string, aspectRatio?: number, fixedPoint?: DrawingPoint }
+  // `base` is the drawing without the lifted piece. Each step redraws it and
+  // places the piece on top, so nothing the piece passes over is erased.
+  private movingSelection?: { canvas: HTMLCanvasElement, base: HTMLCanvasElement, offset: DrawingPoint, lastRect: DrawingSelection, handle?: string, aspectRatio?: number, fixedPoint?: DrawingPoint }
   draggedInlineImage?: HTMLElement
   draggedInlineObject?: HTMLElement
   draggedCboxId?: number;
@@ -267,7 +279,10 @@ export class InputComponent implements OnInit {
   private cboxTouchStartIndent = 0;
   private pendingCboxFocusPoint?: { id: number, x: number, y: number };
   private pendingCboxFocusRange?: Range;
-  private cboxTextTouch?: { id: number, x: number, y: number, moved: boolean, wasFocused: boolean, disabledEditing: boolean };
+  private cboxTextTouch?: ChecklistTextTouch;
+  private cboxTextHoldTimer?: ReturnType<typeof setTimeout>;
+  // Restore editing before native long-press recognition, without focusing.
+  private static readonly CBOX_TEXT_HOLD_MS = 300;
   private lastCboxTouchToggleAt = 0;
   activePointers: Map<number, { x: number, y: number }> = new Map();
   drawingTransform = { scale: 1, x: 0, y: 0 };
@@ -325,6 +340,7 @@ export class InputComponent implements OnInit {
       }
       this.notePlaceholder.nativeElement.hidden = true; this.noteMain.nativeElement.hidden = false
     } else {
+      this.cancelCboxTextTouch()
       this.notePlaceholder.nativeElement.hidden = false; this.noteMain.nativeElement.hidden = true
     }
   }
@@ -415,6 +431,7 @@ export class InputComponent implements OnInit {
       if (request.type === 'checklist') this.startMobileChecklist()
       else if (request.type === 'drawing') this.startMobileDrawing()
       else requestAnimationFrame(() => this.noteBody?.nativeElement.focus())
+      if (request.type === 'plain' && request.quickAdd) this.fillQuickAdd(request)
 
       this.cd.detectChanges()
       await new Promise<void>(resolve => {
@@ -436,20 +453,79 @@ export class InputComponent implements OnInit {
     }
   }
 
+  // A note filled in from a quick add link, saved as soon as it opens.
+  private fillQuickAdd({ title = '', bodyHtml = '', quickAdd }: WidgetCreateRequest) {
+    this.noteTitle.nativeElement.textContent = title
+    this.setEditorBodyHtml(bodyHtml)
+    this.hydrateEditorLinkPreviews()
+    this.updateInputLength({ title: this.noteTitle.nativeElement.innerHTML.length, body: this.noteBody?.nativeElement.innerHTML.length || 0 })
+    const colour = quickAdd?.color ? (bgColors as Record<string, string>)[quickAdd.color] : ''
+    if (colour) {
+      this.noteMain.nativeElement.style.backgroundColor = colour
+      this.noteMain.nativeElement.style.borderColor = colour
+      this.updateTextColor(colour)
+    }
+    const pattern = validNotePattern(quickAdd?.pattern)
+    if (pattern) {
+      this.pattern = pattern
+      this.applyBackgroundImage('')
+    }
+    void this.saveQuickAdd(!!quickAdd?.closeWhenSaved, quickAdd?.labels || [])
+  }
+
+  // Say it's saved as soon as it's saved in this browser. A window opened just
+  // for it (by the browser extension) then closes once the note has also
+  // reached the server, which can take longer when Kept first syncs on opening,
+  // unless the user moves the mouse in it or types: then it stays open for them
+  // to add to the note.
+  quickAddSaved = false
+
+  private async saveQuickAdd(closeWindow: boolean, labels: string[]) {
+    const generation = this.editorGeneration
+    let stay = false
+    const keepOpen = (event: Event) => {
+      // Ignore the mouse move browsers send when the window opens under the pointer.
+      if (!(event instanceof MouseEvent && event.type === 'pointermove' && !event.movementX && !event.movementY)) stay = true
+    }
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']
+    if (closeWindow) for (const type of events) window.addEventListener(type, keepOpen, { capture: true, passive: true })
+    try {
+      if (labels.length && !this.inheritsSharedOrganization('labels')) {
+        for (const name of labels) await this.addQuickAddLabel(name)
+        if (this.destroyed || generation !== this.editorGeneration) return
+      }
+      const saved = await this.saveNote(false)
+      const syncId = this.newNoteSyncId
+      if (saved === false || !syncId || this.destroyed || generation !== this.editorGeneration) return
+      const sent = this.notesService.waitUntilSent(syncId, 30000)
+      this.quickAddSaved = true
+      this.cd.detectChanges()
+      await new Promise(resolve => setTimeout(resolve, 1950))
+      if (this.destroyed) return
+      this.quickAddSaved = false
+      this.cd.detectChanges()
+      if (closeWindow && await sent && !stay && !this.destroyed && generation === this.editorGeneration) window.close()
+    } finally {
+      for (const type of events) window.removeEventListener(type, keepOpen, { capture: true })
+    }
+  }
+
   mobileBack() {
     void this.saveNote()
 
   }
 
-  insertChecklist() {
-    if (document.activeElement?.matches('.kept-code-input')) return
+  // `items`: rows to start the list with (a pasted list). Returns whether a
+  // list was inserted.
+  insertChecklist(items?: ChecklistPasteItem[]): boolean {
+    if (document.activeElement?.matches('.kept-code-input')) return false
     const selected = window.getSelection()?.anchorNode
-    if ((selected?.nodeType === 1 ? selected as Element : selected?.parentElement)?.closest('pre, code')) return
+    if ((selected?.nodeType === 1 ? selected as Element : selected?.parentElement)?.closest('pre, code')) return false
     const focused = this.textHistoryTarget?.closest<HTMLElement>('[data-checklist-id]')
-    if (focused?.isConnected && this.noteContainer.nativeElement.contains(focused) && !this.bodyContaining(this.lastBodyRange?.commonAncestorContainer)) {
+    if (!items && focused?.isConnected && this.noteContainer.nativeElement.contains(focused) && !this.bodyContaining(this.lastBodyRange?.commonAncestorContainer)) {
       this.activeChecklistId = focused.dataset['checklistId'] || DEFAULT_CHECKLIST_ID
       this.cboxPh?.nativeElement.focus()
-      return
+      return false
     }
     const before = this.checklistModeSnapshot()
     const body = this.activeBody()
@@ -458,18 +534,21 @@ export class InputComponent implements OnInit {
       ? parts.findIndex(part => part.type === 'checklist' && part.id === body.dataset['bodyAfter']) + 1 : 0
     const split = this.splitBodyAtCursor()
     const id = createUuid()
-    const nextId = Math.max(-1, ...before.checkBoxes.map(row => row.id)) + 1
+    const taken = new Set(before.checkBoxes.map(row => row.id))
+    const rows = (items?.length ? items : [{ text: '', done: false, indentLevel: 0 }]).map(item => ({
+      id: this.newChecklistItemId(taken), listId: id, data: checklistItemHtml(item.text), done: item.done, indentLevel: item.indentLevel }))
     parts.splice(bodyIndex, 1, { type: 'text', html: split.before }, { type: 'checklist', id }, { type: 'text', html: split.after })
     this.activeChecklistId = id
     this.applyChecklistModeSnapshot({ ...before, bodyHtml: serializeChecklistBody(parts),
-      checkBoxes: [...before.checkBoxes, { id: nextId, listId: id, data: '', done: false, indentLevel: 0 }],
+      checkBoxes: [...before.checkBoxes, ...rows],
       isCbox: true, isHybridNote: this.hasMeaningfulBody(parts[0].type === 'text' ? parts[0].html : '') })
     this.recordChecklistModeChange(before)
-    const row = this.noteContainer.nativeElement.querySelector<HTMLDivElement>(`[data-cbox-id="${nextId}"]`)
+    const row = this.noteContainer.nativeElement.querySelector<HTMLDivElement>(`[data-cbox-id="${rows[rows.length - 1].id}"]`)
     if (row) {
       const caret = document.createRange(); caret.selectNodeContents(row); caret.collapse(false)
       this.focusCboxAtRange(row, caret)
     }
+    return true
   }
 
   // The checklist the cursor is in, if any. The toolbar's checklist button is
@@ -890,18 +969,23 @@ export class InputComponent implements OnInit {
       this.activeChecklistId = draft.dataset['checklistDraft']!
       this.addCheckBoxFromPlaceholder()
     }
-    const checkBoxesForSave = this.currentCheckBoxesForSave(closeAfterSave)
+    let checkBoxesForSave: CheckboxI[] = this.currentCheckBoxesForSave(closeAfterSave)
     if (!closeAfterSave && this.isCbox.value) for (const draft of this.checklistDrafts()) {
       if (this.hasMeaningfulBody(draft.innerHTML)) checkBoxesForSave.push({
-        id: Math.max(-1, ...checkBoxesForSave.map(cb => cb.id)) + 1, listId: draft.dataset['checklistDraft'],
+        id: this.newChecklistItemId(checkBoxesForSave.map(cb => cb.id)), listId: draft.dataset['checklistDraft'],
         data: draft.innerHTML, done: false, indentLevel: 0 })
 
     }
     const sharedTarget = !this.isEditing ? (this.sharedBinderChoiceMade ? this.selectedSharedBinder : this.sharedBinderFromRoute()) : undefined;
     // The drawing template has no body editor, but the note can still have text.
-    const bodyHtml = this.isDrawingNote
+    let bodyHtml = this.isDrawingNote
       ? this.cleanEditorBodyForSave(this.noteToEdit.noteBody || '')
       : this.editorBodyHtml()
+    let isCbox = this.isCbox.value
+    if (closeAfterSave && isCbox && !this.isDrawingNote) {
+      ({ bodyHtml, rows: checkBoxesForSave, isCbox } = this.withoutEmptyChecklistRows(this.editorBodyParts(), checkBoxesForSave))
+      this.checkBoxes = checkBoxesForSave
+    }
     const noteObj: NoteI = {
       noteTitle: this.noteTitle.nativeElement.innerHTML,
       noteBody: bodyHtml,
@@ -911,7 +995,7 @@ export class InputComponent implements OnInit {
       pattern: this.pattern,
       checkBoxes: checkBoxesForSave,
       images: this.images.map(image => ({ ...image, dataUrl: this.auth.canonicalImageUrl(image.dataUrl) })),
-      isCbox: this.isCbox.value,
+      isCbox,
       labels: labelsForSave,
       binder: sharedTarget?.name || this.binderName,
       ...(!this.currentNoteId() && sharedTarget ? {binderTargetId:sharedTarget.id,sharedBinder:sharedTarget} : {}),
@@ -990,6 +1074,25 @@ export class InputComponent implements OnInit {
         } else this.closeNote()
       }
     }
+  }
+
+  // When a note is closed, a list with nothing typed in any of its rows (an
+  // "Insert checklist" never used) is not saved: it showed as a bare checkbox
+  // on the card and kept the note a checklist note. The list is removed, the
+  // text around it joined, and the note is plain when no list remains. Empty
+  // rows in a list that has items are kept.
+  private withoutEmptyChecklistRows(bodyParts: ChecklistBodyPart[], rows: CheckboxI[]) {
+    const listsWithRows = new Set(rows.filter(row => this.hasMeaningfulBody(row.data)).map(row => checklistId(row)))
+    const kept = rows.filter(row => listsWithRows.has(checklistId(row)))
+    const parts: ChecklistBodyPart[] = []
+    for (const part of bodyParts) {
+      if (part.type === 'checklist' && !listsWithRows.has(part.id)) continue
+      const previous = parts[parts.length - 1]
+      if (part.type === 'text' && previous?.type === 'text') previous.html = this.joinBodyHtml(previous.html, part.html)
+      else parts.push({ ...part })
+    }
+    const isCbox = parts.some(part => part.type === 'checklist')
+    return { bodyHtml: isCbox ? serializeChecklistBody(parts) : parts.map(part => part.type === 'text' ? part.html : '').join(''), rows: kept, isCbox }
   }
 
   private currentCheckBoxesForSave(updateModel: boolean) {
@@ -1106,15 +1209,24 @@ export class InputComponent implements OnInit {
     }
   }
 
+  // New checklist items get a random ID rather than "highest + 1", so items
+  // added on two devices at once never share one (#208). A Set of taken IDs
+  // also records the new one, for adding several rows in a row.
+  private newChecklistItemId(taken: Iterable<number>) {
+    const id = newChecklistItemId(taken)
+    if (taken instanceof Set) taken.add(id)
+    return id
+  }
+
   private normalizeCheckBoxes(checkBoxes: CheckboxI[] = []) {
     const numericIds = checkBoxes
       .map(item => Number((item as any)?.id))
       .filter(id => Number.isSafeInteger(id) && id >= 0)
-    let nextId = numericIds.length ? Math.max(...numericIds) + 1 : 0
     const usedIds = new Set<number>()
     const nextAvailableId = () => {
-      while (usedIds.has(nextId)) nextId++
-      return nextId++
+      const id = newChecklistItemId([...usedIds, ...numericIds])
+      usedIds.add(id)
+      return id
     }
 
     return checkBoxes.map(item => ({
@@ -1231,7 +1343,7 @@ export class InputComponent implements OnInit {
     this.syncCboxDomIntoModel()
     const index = this.checkBoxes.findIndex(item => item.id === id)
     if (index < 0) return false
-    return this.applyCboxIndentLevel(index, this.checkboxIndentLevel(this.checkBoxes[index]) + step, options)
+    return this.applyCboxIndentLevel(index, displayedIndentLevelAt(this.checkBoxes, index, this.indentOptions()) + step, options)
   }
 
   private setCboxIndentLevel(id: number, indentLevel: number, options: { commit?: boolean } = {}) {
@@ -1242,20 +1354,10 @@ export class InputComponent implements OnInit {
   }
 
   private applyCboxIndentLevel(index: number, indentLevel: number, options: { commit?: boolean }) {
-    const currentIndent = this.checkboxIndentLevel(this.checkBoxes[index])
-    const nextIndent = Math.min(normalizeIndentLevel(indentLevel), maxIndentLevelAt(this.checkBoxes, index))
-    if (currentIndent === nextIndent) return false
-
-    // Nested rows keep their relative depth when their parent moves.
-    const delta = nextIndent - currentIndent
-    for (const childIndex of descendantIndexes(this.checkBoxes, index)) {
-      this.checkBoxes[childIndex] = {
-        ...this.checkBoxes[childIndex],
-        indentLevel: normalizeIndentLevel(this.checkboxIndentLevel(this.checkBoxes[childIndex]) + delta)
-      }
-    }
-    this.checkBoxes[index] = { ...this.checkBoxes[index], indentLevel: nextIndent }
-    this.checkBoxes = [...this.checkBoxes]
+    const next = reindentChecklistItems(this.checkBoxes, index, indentLevel, this.indentOptions())
+    if (next === this.checkBoxes) return false
+    if (options.commit !== false) this.pushCboxHistorySnapshot()
+    this.checkBoxes = next
     this.noteToEdit.checkBoxes = this.checkBoxes
     this.cd.detectChanges()
 
@@ -1270,14 +1372,21 @@ export class InputComponent implements OnInit {
     return descendantIndexes(this.checkBoxes, index)
   }
 
+  // Explicit nesting follows the visible section; completion follows the stored tree.
+  private indentOptions(): IndentOptions {
+    return { separateDone: !!this.preferences?.value?.moveCompletedChecklistItemsToBottom }
+  }
+
   private toggleCboxDoneWithChildren(id: number) {
     this.syncCboxDomIntoModel()
     const index = this.checkBoxes.findIndex(x => x.id === id)
     if (index < 0) return false
 
+    // Find the children before the row changes section.
+    const children = this.childIndexesForParent(index)
     const done = !this.checkBoxes[index].done
     this.checkBoxes[index].done = done
-    for (const childIndex of this.childIndexesForParent(index)) {
+    for (const childIndex of children) {
       this.checkBoxes[childIndex].done = done
     }
     this.checkBoxes = [...this.checkBoxes]
@@ -1317,15 +1426,24 @@ export class InputComponent implements OnInit {
     this.cboxHistoryIndex = 0
     this.lastCboxStructuralChangeAt = 0
     this.lastCboxTextInputAt = 0
+    this.cboxTextDirty = false
     this.cboxHistoryRedoMode = false
   }
 
   private syncCboxDomIntoModel() {
+    // Text typed into rows has no Undo step of its own: history snapshots are
+    // taken after checklist changes. Record the typed text before the next
+    // change, or undoing that change (deleting, checking, indenting a row...)
+    // would also throw away everything typed since the previous change.
+    // Use edit state rather than clock precision. Intermediate changes inside
+    // a join or drag must not create their own Undo steps.
+    if (this.cboxTextDirty) this.pushCboxHistorySnapshot()
     this.checkBoxes = this.currentCheckBoxesForSave(false)
   }
 
   private pushCboxHistorySnapshot() {
     const snapshot = this.cloneCheckBoxes(this.currentCheckBoxesForSave(false))
+    this.cboxTextDirty = false
     const previous = this.cboxHistory[this.cboxHistoryIndex]
     if (previous && JSON.stringify(previous) === JSON.stringify(snapshot)) return
     this.cboxHistory = this.cboxHistory.slice(0, this.cboxHistoryIndex + 1)
@@ -1346,7 +1464,7 @@ export class InputComponent implements OnInit {
     if (!this.isCbox.value) return false
     if (!this.canStepCboxHistory(command)) return false
     if (command === 'redo') return this.cboxHistoryRedoMode
-    return this.lastCboxStructuralChangeAt >= this.lastCboxTextInputAt
+    return !this.cboxTextDirty && this.lastCboxStructuralChangeAt >= this.lastCboxTextInputAt
   }
 
   private stepCboxHistory(command: 'undo' | 'redo') {
@@ -1420,6 +1538,7 @@ export class InputComponent implements OnInit {
   }
 
   reset() {
+    this.cancelCboxTextTouch()
     this.editorGeneration++
     this.checklistModeUndo = []
     this.checklistModeRedo = []
@@ -1502,8 +1621,21 @@ export class InputComponent implements OnInit {
     }
 
     event.preventDefault()
-    const text = event.clipboardData?.getData('text/plain') || ''
     const target = event.currentTarget as HTMLDivElement
+    const isTitle = this.noteTitle?.nativeElement === target
+    const pasted = event.clipboardData?.getData('text/plain') || ''
+    // A title is one line.
+    const text = isTitle ? pasted.replace(/\s+/g, ' ').trim() : pasted
+    // A pasted list (most lines start with -, *, 1., [ ], ☐ ...) becomes a
+    // checklist at the caret, one item per line. Prose is pasted as text.
+    if (!isTitle && this.editorBodies().includes(target)) {
+      const list = parseChecklistLines(pasted)
+      if (list.isList && this.insertChecklist(list.items)) {
+        this.dismissMobileNewNoteStarters()
+        this.offerPastedListAsText(this.activeChecklistId, pasted)
+        return
+      }
+    }
     const emptyNote = !this.isCbox.value && target === this.noteBody?.nativeElement
       && !this.hasMeaningfulBody(target.innerHTML) && !this.images.length && !this.attachments.length && !this.pendingAttachmentFiles.length
     // Paste immediately. Worker startup/detection must never delay entering text.
@@ -1513,10 +1645,136 @@ export class InputComponent implements OnInit {
       this.onNoteBodyInput(target)
       const candidate = emptyNote ? pastedCodeCandidate(text) : null
       if (candidate) void this.detectPastedCode(target, candidate)
-      else this.queueEditorLinkDecoration()
-    } else if (this.noteTitle?.nativeElement === target) {
+      else this.decoratePastedLinks(target)
+    } else if (isTitle) {
       this.onNoteTitleInput()
     }
+  }
+
+  // A list pasted into text became a checklist. Undo puts back the text
+  // exactly as it was pasted, in the same place (pasting again would just
+  // make a checklist again).
+  private offerPastedListAsText(listId: string, pasted: string) {
+    const lines = pasted.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+    const html = lines.map(line => `<div>${checklistItemHtml(line) || '<br>'}</div>`).join('')
+    const generation = this.editorGeneration
+    const expected = JSON.stringify(this.checklistModeSnapshot())
+    try {
+      Snackbar.show({ pos: 'bottom-left', text: uiText('input.list_pasted_as_checklist'), actionText: uiText('common.undo'), duration: 6000,
+        onActionClick: () => {
+          // Like structural Undo, never overwrite later typing or remote edits,
+          // or act on a different editor session after the note is closed.
+          if (this.destroyed || generation !== this.editorGeneration ||
+              JSON.stringify(this.checklistModeSnapshot()) !== expected) return
+          this.replaceChecklist(listId, () => html)
+        } })
+    } catch {}
+  }
+
+  // Pasting into a checklist row (`id`) or a list's "List item" row: each
+  // pasted line becomes its own item, with list markers removed, [x] / ☑
+  // checked and indentation kept. Plain text only. Without this the browser
+  // pasted everything, web page formatting included, into a single item.
+  cboxPaste(event: ClipboardEvent, id?: number) {
+    if (this.clipboardImageFiles(event).length) {
+      void this.pasteEvent(event)
+      return
+    }
+    event.preventDefault()
+    const target = event.currentTarget as HTMLDivElement
+    const items = parseChecklistLines(event.clipboardData?.getData('text/plain') || '').items
+    if (items.length < 2) {
+      // One line: insert it like typing.
+      if (!items.length) return
+      this.insertPlainTextAtCursor(target, items[0].text)
+      if (id === undefined) this.cboxPhInput()
+      else this.onCboxInput(id, target)
+      return
+    }
+
+    this.syncCboxDomIntoModel()
+    const current = id === undefined ? undefined : this.checkBoxes.find(cb => cb.id === id)
+    if (id !== undefined && !current) return
+    // Undo goes back to before the paste in one step.
+    this.pushCboxHistorySnapshot()
+    const { before, after } = this.cboxHtmlAroundSelection(target)
+    const listId = current ? checklistId(current) : (target.dataset['checklistDraft'] || this.activeChecklistId)
+    const baseIndent = current ? this.checkboxIndentLevel(current) : 0
+    const taken = new Set(this.checkBoxes.map(cb => Number(cb.id)))
+    const rows: CheckboxI[] = items.map(item => ({
+      ...(listId !== DEFAULT_CHECKLIST_ID ? { listId } : {}),
+      id: this.newChecklistItemId(taken), data: checklistItemHtml(item.text), done: item.done, indentLevel: baseIndent + item.indentLevel
+    }))
+    rows[0].data = before + rows[0].data
+    const last = rows[rows.length - 1]
+    last.data += after
+
+    if (current) {
+      // The row pasted into keeps its place and takes the first line; a row
+      // that was empty also takes that line's checked state.
+      if (!this.hasMeaningfulBody(before)) current.done = rows[0].done
+      current.data = rows[0].data
+      target.innerHTML = current.data
+      rows[0] = current
+      this.checkBoxes.splice(this.checkBoxes.indexOf(current) + 1, 0, ...rows.slice(1))
+    } else {
+      target.replaceChildren()
+      const lastInList = this.checkBoxes.map(cb => checklistId(cb)).lastIndexOf(listId)
+      this.checkBoxes.splice(lastInList < 0 ? this.checkBoxes.length : lastInList + 1, 0, ...rows)
+    }
+    for (const row of rows) this.cboxSuggestionDraftValues.set(row.id, row.data)
+    this.checkBoxes = normalizeIndentLevels(this.checkBoxes)
+    this.noteToEdit.checkBoxes = this.checkBoxes
+    this.inputLength.next({ ...this.inputLength.value, cb: this.checkBoxes.length })
+    this.pushCboxHistorySnapshot()
+    this.cd.detectChanges()
+    this.queueAutosave()
+    // Caret after the last pasted line, before any text that followed the caret.
+    const lastEl = this.visibleCboxInputs(listId).find(el => Number(el.dataset['cboxId']) === rows[rows.length - 1].id)
+    if (lastEl) this.focusCboxAtRange(lastEl, this.rangeAtTextOffset(lastEl, items[items.length - 1].text.length))
+  }
+
+  // The row's HTML before and after the selection (the selection itself is
+  // replaced). Without a selection in the row, everything is "before".
+  private cboxHtmlAroundSelection(target: HTMLDivElement) {
+    const selection = window.getSelection()
+    let range = selection?.rangeCount ? selection.getRangeAt(0) : undefined
+    if (!range || !target.contains(range.startContainer) || !target.contains(range.endContainer)) {
+      range = document.createRange()
+      range.selectNodeContents(target)
+      range.collapse(false)
+    }
+    const before = document.createRange()
+    before.selectNodeContents(target)
+    before.setEnd(range.startContainer, range.startOffset)
+    const after = document.createRange()
+    after.selectNodeContents(target)
+    after.setStart(range.endContainer, range.endOffset)
+    const html = (part: Range) => {
+      const container = document.createElement('div')
+      container.append(part.cloneContents())
+      return container.textContent || container.querySelector('img') ? container.innerHTML : ''
+    }
+    return { before: html(before), after: html(after) }
+  }
+
+  // A collapsed range `offset` characters into the element's text.
+  private rangeAtTextOffset(el: HTMLElement, offset: number) {
+    const range = document.createRange()
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let remaining = offset
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent?.length || 0
+      if (remaining <= length) {
+        range.setStart(node, remaining)
+        range.collapse(true)
+        return range
+      }
+      remaining -= length
+    }
+    range.selectNodeContents(el)
+    range.collapse(false)
+    return range
   }
 
   private async detectPastedCode(target: HTMLDivElement, candidate: NonNullable<ReturnType<typeof pastedCodeCandidate>>) {
@@ -1799,6 +2057,30 @@ export class InputComponent implements OnInit {
       else await this.notesService.downloadAttachment(attachment)
     } catch (error: any) {
       this.showAttachmentMessage(error?.error?.error || 'Could not download attachment.')
+    }
+  }
+
+  canOpenAttachment(attachment: NoteAttachmentI) {
+    return !!this.notesService.attachmentViewType(attachment)
+  }
+
+  // Clicking an attachment opens files a browser can show in a new tab; the
+  // download button and other file types still download (#184).
+  async openAttachment(attachment: NoteAttachmentI, event?: Event) {
+    const type = this.notesService.attachmentViewType(attachment)
+    if (!type) return this.downloadAttachment(attachment, event)
+    event?.preventDefault()
+    event?.stopPropagation()
+    const tab = this.notesService.openAttachmentTab()
+    if (!tab) return this.downloadAttachment(attachment)
+    try {
+      const blob = attachment.encrypted
+        ? await this.encryptedFiles.decrypted(this.noteToEdit, attachment)
+        : await this.notesService.fetchAttachmentBlob(attachment)
+      this.notesService.showBlobInTab(tab, blob, type)
+    } catch (error: any) {
+      tab.close()
+      this.showAttachmentMessage(error?.error?.error || 'Could not open attachment.')
     }
   }
 
@@ -2118,16 +2400,12 @@ export class InputComponent implements OnInit {
 
   addCheckBox(data: string, insertAfterId?: number, options: { done?: boolean } = {}) {
     this.syncCboxDomIntoModel()
-    const numericIds = this.checkBoxes
-      .map(c => Number(c.id))
-      .filter(id => Number.isSafeInteger(id) && id >= 0)
-    const maxId = numericIds.length ? Math.max(...numericIds) : -1
     const listId = insertAfterId === undefined ? this.activeChecklistId : checklistId(this.checkBoxes.find(row => row.id === insertAfterId))
     const cb: CheckboxI = {
       ...(listId !== DEFAULT_CHECKLIST_ID ? { listId } : {}),
       done: options.done ?? false,
       data: data,
-      id: maxId + 1,
+      id: this.newChecklistItemId(this.checkBoxes.map(c => Number(c.id))),
       indentLevel: 0
     }
     if (insertAfterId !== undefined) {
@@ -2173,13 +2451,16 @@ export class InputComponent implements OnInit {
         this.placeCboxCaretAtPoint(el, pending.x, pending.y)
         return
       }
-      const range = document.createRange()
       const sel = window.getSelection()
       if (focusRange && el.contains(focusRange.commonAncestorContainer)) {
         sel?.removeAllRanges()
         sel?.addRange(focusRange)
         return
       }
+      // Native long-press selection owns the caret; don't collapse it to the
+      // end of the row when the browser focuses an editable during the hold.
+      if ((this.cboxTextTouch?.id === focusedId && this.cboxTextTouch.held) || this.hasCboxTextSelection(el)) return
+      const range = document.createRange()
       range.selectNodeContents(el)
       range.collapse(false)
       sel?.removeAllRanges()
@@ -2200,59 +2481,109 @@ export class InputComponent implements OnInit {
   }
 
   cboxTextTouchStart(event: TouchEvent, id: number, el: HTMLDivElement) {
+    this.cancelCboxTextTouch()
+    this.pendingCboxFocusPoint = undefined
+    if (event.touches.length !== 1) return
     const touch = event.touches[0]
-    if (!touch) return
     const wasFocused = document.activeElement === el
-    if (!wasFocused) el.contentEditable = 'false'
-    this.cboxTextTouch = {
-      id,
-      x: touch.clientX,
-      y: touch.clientY,
-      moved: false,
-      wasFocused,
-      disabledEditing: !wasFocused
+    const start: ChecklistTextTouch = {
+      id, identifier: touch.identifier, el,
+      x: touch.clientX, y: touch.clientY,
+      moved: false, wasFocused, disabledEditing: !wasFocused,
+      held: false, nativeMenu: false, hadSelection: this.hasCboxTextSelection(el)
     }
+    this.cboxTextTouch = start
+    if (start.disabledEditing) el.contentEditable = 'false'
+    // Restore editability before native long-press recognition, without
+    // focusing the field or moving its selection (which would open a keyboard).
+    this.cboxTextHoldTimer = setTimeout(() => {
+      this.cboxTextHoldTimer = undefined
+      if (this.cboxTextTouch !== start || start.moved) return
+      if (this.destroyed || !el.isConnected) { this.cancelCboxTextTouch(); return }
+      start.held = true
+      el.contentEditable = 'true'
+      start.disabledEditing = false
+    }, InputComponent.CBOX_TEXT_HOLD_MS)
+  }
+
+  private clearCboxTextHold() {
+    if (this.cboxTextHoldTimer !== undefined) clearTimeout(this.cboxTextHoldTimer)
+    this.cboxTextHoldTimer = undefined
+  }
+
+  private cancelCboxTextTouch() {
+    this.clearCboxTextHold()
+    if (this.cboxTextTouch?.disabledEditing) this.cboxTextTouch.el.contentEditable = 'true'
+    this.cboxTextTouch = undefined
+  }
+
+  private hasCboxTextSelection(el: HTMLDivElement) {
+    const selection = window.getSelection()
+    return !!(selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode
+      && el.contains(selection.anchorNode) && el.contains(selection.focusNode))
+  }
+
+  cboxTextContextMenu(id: number, el: HTMLDivElement) {
+    const start = this.cboxTextTouch
+    if (!start || start.id !== id || start.moved) return
+    this.clearCboxTextHold()
+    start.nativeMenu = true
+    this.pendingCboxFocusPoint = undefined
+    el.contentEditable = 'true'
+    start.disabledEditing = false
   }
 
   cboxTextTouchMove(event: TouchEvent, id: number, el: HTMLDivElement) {
-    const touch = event.touches[0]
     const start = this.cboxTextTouch
-    if (!touch || !start || start.id !== id) return
-    const dx = Math.abs(touch.clientX - start.x)
-    const dy = Math.abs(touch.clientY - start.y)
-    if (dx <= 10 && dy <= 10) return
+    if (!start || start.id !== id) return
+    if (event.touches.length !== 1) { this.cancelCboxTextTouch(); return }
+    const touch = event.touches[0]
+    if (touch.identifier !== start.identifier) return
+    if (Math.abs(touch.clientX - start.x) <= 10 && Math.abs(touch.clientY - start.y) <= 10) return
 
-    start.moved = true
+    this.clearCboxTextHold()
     this.pendingCboxFocusPoint = undefined
-    if (!start.wasFocused && document.activeElement === el) el.blur()
-  }
-
-  cboxTextTouchCancel(id: number, el: HTMLDivElement) {
-    if (this.cboxTextTouch?.id === id) {
-      if (this.cboxTextTouch.disabledEditing) el.contentEditable = 'true'
-      this.cboxTextTouch = undefined
+    // Movement may be adjusting the OS selection, rather than scrolling.
+    if (!start.moved && (start.nativeMenu || this.hasCboxTextSelection(el))) return
+    start.moved = true
+    if (!start.wasFocused) {
+      // This also covers a scroll that starts after the 300ms hold expired.
+      el.contentEditable = 'false'
+      start.disabledEditing = true
+      if (document.activeElement === el) el.blur()
     }
   }
 
+  cboxTextTouchCancel(id: number, el: HTMLDivElement) {
+    if (this.cboxTextTouch?.id === id) this.cancelCboxTextTouch()
+  }
+
   focusCboxFromTouch(event: TouchEvent, id: number, el: HTMLDivElement) {
-    const touch = event.changedTouches[0]
-    if (!touch) return
     const start = this.cboxTextTouch
-    this.cboxTextTouch = undefined
     if (!start || start.id !== id) return
-    if (start.disabledEditing) el.contentEditable = 'true'
-    const dx = Math.abs(touch.clientX - start.x)
-    const dy = Math.abs(touch.clientY - start.y)
-    if (start.moved || dx > 10 || dy > 10) {
+    const touch = Array.from(event.changedTouches).find(touch => touch.identifier === start.identifier)
+    if (!touch) return
+    this.cancelCboxTextTouch()
+    const moved = start.moved || Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10
+    if (moved && !start.wasFocused && !start.nativeMenu && !this.hasCboxTextSelection(el) && document.activeElement === el) el.blur()
+    if (start.held || start.nativeMenu || moved || (!start.hadSelection && this.hasCboxTextSelection(el))) {
+      // A long press belongs to the system menu/selection. Never turn its
+      // release into our ordinary tap-to-place-caret operation.
       this.pendingCboxFocusPoint = undefined
-      if (!start.wasFocused && document.activeElement === el) el.blur()
+      return
+    }
+    // A tap on a link in a row that isn't being edited opens it, as links do
+    // elsewhere. While editing the row, a tap still places the caret.
+    const link = !start.wasFocused && this.cboxLinkAt(event.target, el)
+    if (link) {
+      event.preventDefault()
+      this.pendingCboxFocusPoint = undefined
+      this.openCboxLink(link)
       return
     }
 
     this.pendingCboxFocusPoint = { id, x: touch.clientX, y: touch.clientY }
-    if (document.activeElement !== el) {
-      el.focus({ preventScroll: true })
-    }
+    if (document.activeElement !== el) el.focus({ preventScroll: true })
     requestAnimationFrame(() => {
       const pending = this.pendingCboxFocusPoint
       if (pending && pending.id === id && document.activeElement === el) {
@@ -2260,6 +2591,30 @@ export class InputComponent implements OnInit {
         this.placeCboxCaretAtPoint(el, pending.x, pending.y)
       }
     })
+  }
+
+  // With a mouse, a row is edited by clicking into it, so Ctrl/Cmd+click opens
+  // a link instead, like other editors.
+  cboxLinkClick(event: MouseEvent, el: HTMLDivElement) {
+    if (!(event.ctrlKey || event.metaKey)) return
+    const link = this.cboxLinkAt(event.target, el)
+    if (!link) return
+    event.preventDefault()
+    this.openCboxLink(link)
+  }
+
+  private cboxLinkAt(target: EventTarget | null, el: HTMLDivElement) {
+    const node = target as (Node & Partial<Element>) | null
+    const element = typeof node?.closest === 'function' ? node as Element : node?.parentElement
+    const anchor = element?.closest<HTMLAnchorElement>('a[href]')
+    if (!anchor || !el.contains(anchor) || anchor.closest('pre, code')) return ''
+    const href = anchor.href || anchor.getAttribute('href') || ''
+    return /^(https?:|mailto:|tel:)/i.test(href) ? href : ''
+  }
+
+  private openCboxLink(href: string) {
+    // The native apps hand this to the system browser or the matching app.
+    window.open(href, '_blank', 'noopener,noreferrer')
   }
 
   private cboxCaretRangeAtPoint(el: HTMLDivElement, x: number, y: number) {
@@ -2297,6 +2652,7 @@ export class InputComponent implements OnInit {
     if (el) this.cboxSuggestionDraftValues.set(id, el.innerHTML)
     this.dismissedCboxSuggestionIds.delete(id)
     this.lastCboxTextInputAt = Date.now()
+    this.cboxTextDirty = true
     this.cboxHistoryRedoMode = false
     this.queueAutosave()
   }
@@ -2613,7 +2969,7 @@ export class InputComponent implements OnInit {
     this.cboxTouchIndentHandled = false
     this.cboxTouchStartX = event.clientX
     this.cboxTouchStartY = event.clientY
-    this.cboxTouchStartIndent = this.checkboxIndentLevel(this.checkBoxes.find(cb => cb.id === id))
+    this.cboxTouchStartIndent = displayedIndentLevelAt(this.checkBoxes, this.checkBoxes.findIndex(cb => cb.id === id), this.indentOptions())
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move'
       const row = event.currentTarget as HTMLElement
@@ -2861,7 +3217,6 @@ export class InputComponent implements OnInit {
         while (neighbor?.nodeType === Node.TEXT_NODE && !neighbor.textContent) {
           neighbor = before ? neighbor.previousSibling : neighbor.nextSibling
         }
-        if (neighbor && !(neighbor instanceof HTMLElement && neighbor.contentEditable === 'false')) continue
         const parent = edge.parentElement!
         const index = Array.prototype.indexOf.call(parent.childNodes, edge) + (before ? 0 : 1)
         // splitText can leave empty text nodes between the caret and card.
@@ -2873,6 +3228,17 @@ export class InputComponent implements OnInit {
           (before ? caretOffset <= index : caretOffset >= index) &&
           Array.from(parent.childNodes).slice(Math.min(index, caretOffset), Math.max(index, caretOffset))
             .every(node => node.nodeType === Node.TEXT_NODE && !node.textContent)
+        // Pasting a link leaves the line's own <br> right after the new card,
+        // with the caret between them. Chrome won't type there: the text lands
+        // on the line above the card instead (#198). Give the caret a line here.
+        const caretBeforeBreak = !before && moveCaret && neighbor?.nodeName === 'BR'
+        if (neighbor && !caretBeforeBreak && !(neighbor instanceof HTMLElement && neighbor.contentEditable === 'false')) continue
+        if (caretBeforeBreak) {
+          let rest = neighbor!.nextSibling
+          while (rest?.nodeType === Node.TEXT_NODE && !rest.textContent) rest = rest.nextSibling
+          // The new line ends the line itself; a trailing <br> would add a blank one.
+          if (!rest) neighbor!.remove()
+        }
         const line = document.createElement(/^(P|SPAN|A|B|STRONG|I|EM|U|S|FONT|H[1-6])$/.test(parent.tagName) ? 'span' : 'div')
         line.className = 'editor-link-caret-line'
         line.append(document.createElement('br'))
@@ -2915,8 +3281,16 @@ export class InputComponent implements OnInit {
       let next = marker.nextSibling
       while (next?.nodeType === Node.TEXT_NODE && !next.textContent) next = next.nextSibling
       const restoresPlainUrl = (slot: HTMLElement) => /^https?:\/\//i.test(slot.dataset['originalHtml'] || slot.dataset['url'] || '')
-      if (next instanceof HTMLElement && next.classList.contains('editor-link-preview-slot') &&
-        restoresPlainUrl(marker) && restoresPlainUrl(next)) marker.after(document.createElement('br'))
+      if (!restoresPlainUrl(marker)) return
+      if (next instanceof HTMLElement && next.classList.contains('editor-link-preview-slot') && restoresPlainUrl(next)) {
+        marker.after(document.createElement('br'))
+        return
+      }
+      // Text typed straight after a card shows below it, but restored as plain
+      // text it would join the URL and become part of the link (#198).
+      const inline = next && next.nodeName !== 'BR' && !(next instanceof HTMLElement &&
+        /^(DIV|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TABLE|HR)$/.test(next.tagName))
+      if (inline && /^\S/.test(next!.textContent || '')) marker.after(document.createElement('br'))
     })
     markers.forEach(marker => {
       const template = document.createElement('template')
@@ -2958,6 +3332,16 @@ export class InputComponent implements OnInit {
       this.decorateCurrentBodyLinks()
       this.onNoteBodyInput(body)
     })
+  }
+
+  // Turn a pasted link into its card straight away. Waiting for the next frame
+  // let a keystroke typed in between join the URL the card was made from (#198).
+  private decoratePastedLinks(body: HTMLDivElement) {
+    if (this.editorLinkDecorationFrame) cancelAnimationFrame(this.editorLinkDecorationFrame)
+    this.editorLinkDecorationFrame = undefined
+    if (this.destroyed) return
+    this.decorateCurrentBodyLinks()
+    this.onNoteBodyInput(body)
   }
 
   private hydrateEditorLinkPreviews() {
@@ -3602,17 +3986,12 @@ export class InputComponent implements OnInit {
       const rect = this.normalizeSelection(this.drawingSelection);
       if (rect.w < 1 || rect.h < 1) return;
 
-      const image = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
-      ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
-      
-      const offscreen = document.createElement('canvas');
-      offscreen.width = rect.w;
-      offscreen.height = rect.h;
-      offscreen.getContext('2d')?.putImageData(image, 0, 0);
+      const { piece, base } = this.liftDrawingSelection(ctx, rect);
 
       const point = this.drawingPoint(event);
       this.movingSelection = {
-        canvas: offscreen,
+        canvas: piece,
+        base,
         offset: { x: point.x - rect.x, y: point.y - rect.y },
         lastRect: rect,
         handle,
@@ -3631,6 +4010,22 @@ export class InputComponent implements OnInit {
     }
   }
 
+  // Takes the selected pixels off the canvas: the piece to move, and a copy of
+  // the drawing without it.
+  private liftDrawingSelection(ctx: CanvasRenderingContext2D, rect: DrawingSelection) {
+    const image = ctx.getImageData(rect.x, rect.y, rect.w, rect.h)
+    ctx.clearRect(rect.x, rect.y, rect.w, rect.h)
+    const piece = document.createElement('canvas')
+    piece.width = rect.w
+    piece.height = rect.h
+    piece.getContext('2d')?.putImageData(image, 0, 0)
+    const base = document.createElement('canvas')
+    base.width = ctx.canvas.width
+    base.height = ctx.canvas.height
+    base.getContext('2d')?.drawImage(ctx.canvas, 0, 0)
+    return { piece, base }
+  }
+
   private startDrawingSelection(point: DrawingPoint) {
     try {
       const existing = this.drawingSelection
@@ -3639,16 +4034,11 @@ export class InputComponent implements OnInit {
         if (!ctx) return
         const rect = this.normalizeSelection(existing)
         if (rect.w < 1 || rect.h < 1) return;
-        const image = ctx.getImageData(rect.x, rect.y, rect.w, rect.h)
-        ctx.clearRect(rect.x, rect.y, rect.w, rect.h)
-        
-        const offscreen = document.createElement('canvas');
-        offscreen.width = rect.w;
-        offscreen.height = rect.h;
-        offscreen.getContext('2d')?.putImageData(image, 0, 0);
+        const { piece, base } = this.liftDrawingSelection(ctx, rect)
 
         this.movingSelection = {
-          canvas: offscreen,
+          canvas: piece,
+          base,
           offset: { x: point.x - rect.x, y: point.y - rect.y },
           lastRect: rect
         }
@@ -3700,7 +4090,12 @@ export class InputComponent implements OnInit {
           next.y = Math.round(point.y - this.movingSelection.offset.y);
         }
 
-        ctx.clearRect(this.movingSelection.lastRect.x - 2, this.movingSelection.lastRect.y - 2, this.movingSelection.lastRect.w + 4, this.movingSelection.lastRect.h + 4)
+        // Put back what was under the piece, then draw it at its new place.
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.globalCompositeOperation = 'copy'
+        ctx.drawImage(this.movingSelection.base, 0, 0)
+        ctx.restore()
         if (next.w > 0 && next.h > 0) {
           ctx.imageSmoothingEnabled = true
           ctx.imageSmoothingQuality = 'high'
@@ -4015,10 +4410,15 @@ export class InputComponent implements OnInit {
     tempCtx.drawImage(image, 0, 0)
     const imageData = tempCtx.getImageData(0, 0, temp.width, temp.height)
     const data = imageData.data
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] > 248 && data[i + 1] > 248 && data[i + 2] > 248) data[i + 3] = 0
+    if (!drawingHasTransparency(data)) {
+      // An old export flattened onto a white page: make the page transparent.
+      // Current drawings are saved transparent, and there white is a pen
+      // colour, so their white strokes must be kept.
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 248 && data[i + 1] > 248 && data[i + 2] > 248) data[i + 3] = 0
+      }
+      tempCtx.putImageData(imageData, 0, 0)
     }
-    tempCtx.putImageData(imageData, 0, 0)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(temp, 0, 0)
   }
@@ -4069,10 +4469,11 @@ export class InputComponent implements OnInit {
     this.cboxDragOrderChanged = false
     if (this.cboxTouchTimer) clearTimeout(this.cboxTouchTimer)
     this.cboxTouchTimer = setTimeout(() => {
+      this.syncCboxDomIntoModel()
       this.draggedCboxId = id
       this.dragReadyCboxId = id
       this.cboxTouchDragging = true
-      this.cboxTouchStartIndent = this.checkboxIndentLevel(this.checkBoxes.find(cb => cb.id === id))
+      this.cboxTouchStartIndent = displayedIndentLevelAt(this.checkBoxes, this.checkBoxes.findIndex(cb => cb.id === id), this.indentOptions())
       const row = document.querySelector<HTMLElement>(`[data-cbox-row-id="${id}"]`)
       if (row) {
         this.createCboxDragImage(row, this.cboxTouchStartX, this.cboxTouchStartY)
@@ -4310,6 +4711,7 @@ export class InputComponent implements OnInit {
   //? isEditing  -----------------------------------------------------------
 
   innerData(note: NoteI) {
+    this.cancelCboxTextTouch()
     this.checklistModeUndo = []
     this.checklistModeRedo = []
     this.notePhClick()
@@ -4509,32 +4911,47 @@ export class InputComponent implements OnInit {
     if (this.inheritsSharedOrganization('labels')) return
     const name = input.value.trim()
     if (!name) return
+    const error = await this.addLabelByName(name)
+    if (!error) input.value = ''
+    this.labelMenuError = error
+  }
 
+  // A label named in a quick add link: matched to the user's labels by the
+  // server, as this browser may not have loaded them yet. A label that can't
+  // be added is left off; the note is saved anyway.
+  private async addQuickAddLabel(name: string) {
+    try {
+      const label = await this.labelsService.findOrCreate(name)
+      const key = label.name.toLowerCase()
+      this.labels = [{ ...label, added: true }, ...this.labels.filter(item => item.id !== label.id && item.name.toLowerCase() !== key)]
+      this.labelsDirty = true
+    } catch (error) {
+      console.warn('Could not add a label to the quick add note', error)
+    }
+  }
+
+  // Adds a label to this note by name, creating it if there's none. Returns an
+  // error message, or '' once it's added.
+  private async addLabelByName(name: string): Promise<string> {
     const existing = this.labels.find(label => label.name.toLowerCase() === name.toLowerCase())
     if (existing) {
       existing.added = true
       this.labelsDirty = true
-      input.value = ''
-      this.labelMenuError = ''
-      return
+      return ''
     }
-
     try {
       const id = await this.Shared.label.db.add({ name })
       this.labels = [{ id, name, added: true }, ...this.labels]
       this.labelsDirty = true
-      input.value = ''
-      this.labelMenuError = ''
+      return ''
     } catch (error: any) {
       const matchingLabel = this.Shared.label.list.find(label => label.name.toLowerCase() === name.toLowerCase())
       if (matchingLabel) {
         this.labels = [{ ...matchingLabel, added: true }, ...this.labels]
         this.labelsDirty = true
-        input.value = ''
-        this.labelMenuError = ''
-        return
+        return ''
       }
-      this.labelMenuError = error?.status === 409 ? (uiText('labels.label_already_exists')) : (uiText('labels.could_not_create_label'))
+      return error?.status === 409 ? (uiText('labels.label_already_exists')) : (uiText('labels.could_not_create_label'))
     }
   }
 
@@ -4815,6 +5232,20 @@ export class InputComponent implements OnInit {
     return noteAppearance(this.noteMain?.nativeElement.style.backgroundColor, document.body.classList.contains('light-theme'), this.hasBackgroundImage).highlight
   }
 
+  // The phone editor's top bar stays put while the note scrolls under it.
+  // Shift the pattern it inherits so it lines up with the pattern scrolling
+  // beneath, and the note reads as one surface.
+  private topBarPatternObserver?: ResizeObserver
+  private alignTopBarPattern = () => {
+    const bar = this.noteMain?.nativeElement.querySelector<HTMLElement>(':scope > .note-container > .mobile-top-bar')
+    const container = bar?.parentElement
+    if (!bar || !container || !bar.offsetHeight) return
+    const barBox = bar.getBoundingClientRect()
+    const box = container.getBoundingClientRect()
+    bar.style.setProperty('--top-bar-pattern-x', `${box.left - barBox.left}px`)
+    bar.style.setProperty('--top-bar-pattern-y', `${box.top - barBox.top}px`)
+  }
+
   editorBackgroundImage() {
     return notePatternImage(this.pattern, this.noteMain?.nativeElement.style.backgroundColor, document.body.classList.contains('light-theme')) || this.illustrationBackground
   }
@@ -4887,6 +5318,11 @@ export class InputComponent implements OnInit {
     document.addEventListener('selectionchange', this.textSelectionChangeHandler)
     window.addEventListener('resize', this.textSelectionRepositionHandler)
     document.addEventListener('scroll', this.textSelectionRepositionHandler, true)
+    this.zone.runOutsideAngular(() => {
+      this.noteMain.nativeElement.addEventListener('scroll', this.alignTopBarPattern, { passive: true })
+      this.topBarPatternObserver = new ResizeObserver(this.alignTopBarPattern)
+      this.topBarPatternObserver.observe(this.noteMain.nativeElement)
+    })
     this.mobileComposerSubscription = this.Shared.openMobileComposer.subscribe(open => {
       if (open) this.openMobileComposer()
     })
@@ -4907,7 +5343,7 @@ export class InputComponent implements OnInit {
       this.notesListSubscription = this.notesService.notesList$.subscribe(notes => {
         if (!notes) return;
         const updatedNote = notes.find(n => n.id === this.noteToEdit.id);
-        if (updatedNote && updatedNote.lastEditorUserId !== this.auth.currentUser?.id) {
+        if (updatedNote && !this.notesService.isOwnSave(updatedNote)) {
           // Never apply an encrypted note's empty stored body over the
           // decrypted text being edited; decrypt the update first.
           if (this.noteLock.isEncrypted(updatedNote) || this.noteLock.isEncrypted(this.noteToEdit)) void this.applyEncryptedExternalUpdate(updatedNote);
@@ -5057,6 +5493,7 @@ export class InputComponent implements OnInit {
   ngOnDestroy() {
     this.destroyed = true;
     this.clearComposerDraft();
+    this.cancelCboxTextTouch();
     document.removeEventListener('visibilitychange', this.visibilitySave)
     window.removeEventListener('pagehide', this.flushAutosave)
     for (const handle of this.backgroundSaveHandles) void handle.remove()
@@ -5080,6 +5517,8 @@ export class InputComponent implements OnInit {
     document.removeEventListener('selectionchange', this.textSelectionChangeHandler);
     window.removeEventListener('resize', this.textSelectionRepositionHandler);
     document.removeEventListener('scroll', this.textSelectionRepositionHandler, true);
+    this.noteMain?.nativeElement.removeEventListener('scroll', this.alignTopBarPattern);
+    this.topBarPatternObserver?.disconnect();
     if (this.textSelectionFrame) cancelAnimationFrame(this.textSelectionFrame);
     this.unbindKeyboardOffset();
     this.unbindAndroidBackgroundLocationResume();

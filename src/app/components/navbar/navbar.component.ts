@@ -491,8 +491,9 @@ export class NavbarComponent implements OnInit {
   }
 
   syncStatus(state = this.offlineSync.state$.value, pending = this.offlineSync.pendingCount$.value,
-    lastSyncedAt = this.offlineSync.lastSyncedAt$.value, storageBlocked = this.offlineSync.storageBlocked$.value) {
-    return describeSyncStatus(state, pending, lastSyncedAt, storageBlocked, this.manualSyncing);
+    lastSyncedAt = this.offlineSync.lastSyncedAt$.value, storageBlocked = this.offlineSync.storageBlocked$.value,
+    rejectedUploads = this.offlineSync.uploadsRejected$.value) {
+    return describeSyncStatus(state, pending, lastSyncedAt, storageBlocked, this.manualSyncing, rejectedUploads);
   }
 
   async syncAccount() {

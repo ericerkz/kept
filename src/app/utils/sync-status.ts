@@ -1,13 +1,13 @@
 import { uiText, uiPlural, uiLocale } from '../i18n/messages';
 import type { OfflineSyncState } from '../services/offline-sync.service';
 
-export function describeSyncStatus(state: OfflineSyncState, pending: number, lastSyncedAt: number | null, storageBlocked: boolean, manualSyncing = false) {
+export function describeSyncStatus(state: OfflineSyncState, pending: number, lastSyncedAt: number | null, storageBlocked: boolean, manualSyncing = false, rejectedUploads = 0) {
   // Explicit retries get progress feedback, but an outage remains offline
   // until the server actually responds successfully.
   if (manualSyncing && state !== 'offline' && !storageBlocked) state = 'syncing';
   const time = lastSyncedAt === null ? '' : new Date(lastSyncedAt).toLocaleTimeString(uiLocale(), { hour: 'numeric', minute: '2-digit' });
   const lastGood = time ? uiText('sync.last_synced', { time }) : uiText('sync.not_yet');
-  const attention = storageBlocked || state === 'error' || (pending > 0 && state !== 'syncing');
+  const attention = storageBlocked || rejectedUploads > 0 || state === 'error' || (pending > 0 && state !== 'syncing');
   const syncing = state === 'syncing' && !storageBlocked;
   let label: string;
   let detail = '';
@@ -27,6 +27,10 @@ export function describeSyncStatus(state: OfflineSyncState, pending: number, las
   } else if (syncing) {
     label = pending ? uiPlural('sync.syncing', pending) : uiText('sync.syncing');
     icon = 'sync';
+  } else if (rejectedUploads) {
+    label = uiText('sync.upload_failed_waiting', { count: Math.max(pending, rejectedUploads) });
+    detail = lastGood;
+    icon = 'sync_problem';
   } else if (pending) {
     label = uiPlural('sync.waiting', pending);
     detail = lastGood;

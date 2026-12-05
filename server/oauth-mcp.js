@@ -691,6 +691,12 @@ document.getElementById('approve').onclick=async()=>{const button=document.getEl
   // collection sizes are bounded separately before schema validation.
   const mcpRequestLimit = 25 * 1024 * 1024;
   app.all('/mcp', asyncRoute(async (req, res, next) => {
+    // Remote MCP reaches Kept's API over a local port, which a server
+    // listening on a named pipe or Unix socket doesn't have (#199).
+    if (!internalBaseUrl) {
+      return res.status(503).json({ error: 'mcp_unavailable',
+        error_description: "Remote MCP isn't available while Kept listens on a named pipe or socket. Set PORT to a port number to use it." });
+    }
     const issuer = baseUrlFor(req);
     const header = req.header('authorization') || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -723,4 +729,4 @@ document.getElementById('approve').onclick=async()=>{const button=document.getEl
 }
 
 module.exports = { initOAuthTables, mountOAuthAndMcpRoutes, oauthTokenCanCallApi, resolveOAuthAccessToken, SUPPORTED_SCOPES,
-  passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration };
+  oidcSettings, passwordLoginDisabled, requirePasswordLoginEnabled, validateOidcOnlyConfiguration };

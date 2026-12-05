@@ -44,6 +44,19 @@ test('offline queued edits, failed syncs and storage blocks explain the amber do
   assert.equal(storage.action, 'Retry');
 });
 
+test('an upload set aside (#213) is flagged with Retry, after offline, errors and storage', () => {
+  const rejected = describe('saved', 3, last, false, false, 1);
+  assert.equal(rejected.label, "Couldn't upload · 3 waiting");
+  assert.match(rejected.detail, /^Last synced /);
+  assert.equal(rejected.attention, true);
+  assert.equal(rejected.action, 'Retry');
+  assert.equal(rejected.icon, 'sync_problem');
+  assert.equal(describe('offline', 3, last, false, false, 1).label, '3 changes waiting');
+  assert.equal(describe('error', 3, last, false, false, 1).label, "Couldn't sync · 3 waiting");
+  assert.equal(describe('saved', 3, last, true, false, 1).label, 'Storage full · 3 waiting');
+  assert.equal(describe('syncing', 3, last, false, false, 1).label, 'Syncing 3 changes…');
+});
+
 test('no invented timestamps or problem dots just for being offline with nothing queued', () => {
   assert.equal(describe('saved', 0, null, false).label, 'Not synced yet');
   const offline = describe('offline', 0, null, false);

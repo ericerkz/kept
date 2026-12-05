@@ -1,5 +1,5 @@
 @let sync = syncStatus((offlineSync.state$ | async) || 'saved', (offlineSync.pendingCount$ | async) || 0,
-  (offlineSync.lastSyncedAt$ | async), !!(offlineSync.storageBlocked$ | async));
+  (offlineSync.lastSyncedAt$ | async), !!(offlineSync.storageBlocked$ | async), (offlineSync.uploadsRejected$ | async) || 0);
 <section class="main-container">
   @if (selectedCount) {
     <div class="selection-navbar">
@@ -290,6 +290,8 @@
                   </div>
                   @if (offlineSync.storageBlocked$ | async) {
                     <p class="account-sync-warning">{{(offlineSync.storageFullMessage) | uiText}}</p>
+                  } @else if (offlineSync.uploadsRejected$ | async) {
+                    <p class="account-sync-warning">{{(offlineSync.uploadRejectedMessage) | uiText}}</p>
                   }
                 </div>
                 <div class="account-menu-actions">

@@ -1,10 +1,11 @@
 import { notePositionsForOrder, positionBetweenNotes } from '../../../shared/note-order';
+import { mergeChecklists } from '../../../shared/checklist-merge';
 import { uiText } from '../i18n/messages';
 import { applyBinderMembership, applyPersonalOrganization, projectSharedOrganization } from '../utils/shared-note-organization';
 import { Capacitor } from '@capacitor/core';
 import { Injectable } from '@angular/core';
 import { environment } from 'src/environments/environment';
-import { NoteAttachmentI, NoteI } from '../interfaces/notes';
+import { CheckboxI, NoteAttachmentI, NoteI } from '../interfaces/notes';
 import { ReminderI } from '../interfaces/reminder';
 import type { LocationSavedPlace } from './location-saved-places.service';
 import { createUuid } from '../utils/uuid';
@@ -22,6 +23,7 @@ export type SyncMutationType =
   | 'image.upload'
   | 'note.binder'
   | 'note.organization'
+  | 'note.view-state'
   | 'note.upsert'
   | 'note.delete'
   | 'note.reorder'
@@ -53,7 +55,13 @@ export interface OutboxEntry {
   lww: LwwStamp;
   createdAt: number;
   attempts: number;
-  blockedBy?: 'storage';
+  // Uploads set aside so they don't stop other changes syncing: the server is
+  // full ('storage'), or it rejected or can't be sent the file ('rejected').
+  // Both are retried on every sync.
+  blockedBy?: 'storage' | 'rejected';
+  // For note saves: the server's checklist this save started from, so the
+  // server can merge item by item instead of replacing the list (#208).
+  baseCheckBoxes?: CheckboxI[];
 }
 
 type StoredResource<T> = {
@@ -78,6 +86,9 @@ export class OfflineStoreService {
   private database?: Promise<IDBDatabase>;
   private lastStampPhysicalMs = 0;
   private lastStampLogical = 0;
+  // Operation IDs of changes made in this tab. deviceId() is shared by every
+  // tab in the browser, so these are what tell this tab's saves apart.
+  private readonly operationsMadeHere = new Set<string>();
 
   partition(userId: number) {
     const api = environment.apiUrl || '/api';
@@ -106,12 +117,19 @@ export class OfflineStoreService {
     } else {
       this.lastStampLogical += 1;
     }
+    const operationId = createUuid();
+    this.operationsMadeHere.add(operationId);
+    if (this.operationsMadeHere.size > 1000) this.operationsMadeHere.delete(this.operationsMadeHere.values().next().value!);
     return {
       physicalMs: this.lastStampPhysicalMs,
       logical: this.lastStampLogical,
       deviceId: this.deviceId(),
-      operationId: createUuid()
+      operationId
     };
+  }
+
+  madeHere(operationId: string) {
+    return this.operationsMadeHere.has(operationId);
   }
 
   ensureNoteIdentity(note: NoteI) {
@@ -272,15 +290,18 @@ export class OfflineStoreService {
       createdAt: Date.now(),
       attempts: 0
     };
-    const db = await this.open();
-    await this.transaction(db, ['outbox'], 'readwrite', stores => { stores['outbox'].put(entry); });
+    await this.atomic(['outbox', 'baseline'], async tx => {
+      const baseCheckBoxes = type === 'note.upsert' ? await this.checklistBase(tx, partition, syncId) : undefined;
+      if (baseCheckBoxes) entry.baseCheckBoxes = baseCheckBoxes;
+      tx.objectStore('outbox').put(entry);
+    });
     return entry;
   }
 
   async listOutbox(partition: string) {
     const priority: Record<SyncMutationType, number> = {
       'image.upload': -10,
-      'note.upsert': 0, 'note.organization': 0, 'note.binder': 0,
+      'note.upsert': 0, 'note.organization': 0, 'note.binder': 0, 'note.view-state': 0,
       'note.delete': 1,
       'note.reorder': 2,
       'reminder.upsert': 3, 'reminder.occurrence': 4,
@@ -307,12 +328,16 @@ export class OfflineStoreService {
   }
 
   async markUploadStorageBlocked(workspace: Workspace, entry: OutboxEntry) {
+    return this.markUploadBlocked(workspace, entry, 'storage');
+  }
+
+  async markUploadBlocked(workspace: Workspace, entry: OutboxEntry, reason: NonNullable<OutboxEntry['blockedBy']>) {
     return this.atomic(['outbox', 'workspaces'], async tx => {
       const meta = await this.request<Workspace | undefined>(tx.objectStore('workspaces').get(workspace.id));
       if (!meta || meta.generation !== workspace.generation || meta.status !== 'active') throw new Error('Obsolete upload response.');
       const current = await this.request<OutboxEntry | undefined>(tx.objectStore('outbox').get(entry.key));
       if (!current) return false; // The person may have deleted it during upload.
-      tx.objectStore('outbox').put({ ...current, blockedBy: 'storage', attempts: current.attempts + 1 });
+      tx.objectStore('outbox').put({ ...current, blockedBy: reason, attempts: current.attempts + 1 });
       return true;
     });
   }
@@ -623,13 +648,13 @@ export class OfflineStoreService {
     options: MutationOptions = {}
   ): Promise<T> {
     const stamp = this.nextStamp((await this.getSyncState(workspace.partition)).serverOffsetMs);
-    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts'],
+    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts', 'baseline'],
       tx => this.applyMutation(tx, workspace, type, syncId, input, options, stamp));
   }
 
   async trashNotes(workspace: Workspace, syncIds: string[], userId?: number) {
     const offset = (await this.getSyncState(workspace.partition)).serverOffsetMs;
-    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts'], async tx => {
+    return this.atomic([...Object.values(RESOURCE_STORES), 'outbox', 'blobs', 'workspaces', 'receipts', 'conflicts', 'baseline'], async tx => {
       const affected: NoteI[] = [];
       let leftSharedCount = 0;
       for (const syncId of new Set(syncIds)) {
@@ -645,6 +670,31 @@ export class OfflineStoreService {
       }
       return { affected, leftSharedCount };
     });
+  }
+
+  // The checklist a note save starts from (#208): the server's copy when the
+  // first of this note's still-queued saves was made, or the server's copy now.
+  // Undefined (no merge) for notes the server hasn't seen, or when an earlier
+  // queued save has no recorded base.
+  private async checklistBase(tx: IDBTransaction, partition: string, syncId: string): Promise<CheckboxI[] | undefined> {
+    const queued = await this.request<OutboxEntry[]>(tx.objectStore('outbox').index('partition').getAll(partition));
+    const earlier = queued.filter(entry => entry.type === 'note.upsert' && entry.syncId === syncId)
+      .sort((left, right) => left.createdAt - right.createdAt)[0];
+    if (earlier) return earlier.baseCheckBoxes;
+    const base = await this.request<any>(tx.objectStore('baseline').get(`${partition}|note|${syncId}`));
+    return Array.isArray(base?.value?.checkBoxes) ? base.value.checkBoxes : undefined;
+  }
+
+  // A queued save over the server's copy. Its checklist is merged item by item
+  // (as the server will), so items added elsewhere show while it waits (#208).
+  private projectSave(value: any, op: OutboxEntry) {
+    const next = { ...value, ...(op.payload as any), ...(value?.id > 0 ? { id: value.id } : {}) };
+    if (op.type === 'note.upsert' && value && op.baseCheckBoxes && value.lockHash !== 'e2e:v1' && next.lockHash !== 'e2e:v1'
+      && (next.isCbox || (next.checkBoxes || []).length)) {
+      const merged = mergeChecklists(value.checkBoxes || [], next.checkBoxes || [], op.baseCheckBoxes);
+      if (merged) next.checkBoxes = merged.checkBoxes;
+    }
+    return next;
   }
 
   private async applyMutation<T extends Record<string, any>>(
@@ -691,6 +741,15 @@ export class OfflineStoreService {
         // Keep a field-only outgoing operation; it must never replay stale note content.
         for (const key of Object.keys(payload)) if (!['syncId','labels','binder'].includes(key)) delete payload[key];
         tx.objectStore('notes').put({ ...previous, value: applyPersonalOrganization(previous.value, payload) });
+      } else if (type === 'note.view-state') {
+        // This user's own view of the note (#211). Not a note edit: the note's
+        // content, edit time and clock stay as they are.
+        const key = this.resourceKey(partition, syncId);
+        const previous = await this.request<StoredResource<NoteI> | undefined>(tx.objectStore('notes').get(key));
+        if (!previous) throw new Error('This note is unavailable on this device.');
+        for (const key of Object.keys(payload)) if (!['syncId','completedChecklistCollapsed'].includes(key)) delete payload[key];
+        payload['completedChecklistCollapsed'] = payload['completedChecklistCollapsed'] === true;
+        tx.objectStore('notes').put({ ...previous, value: { ...previous.value, completedChecklistCollapsed: payload['completedChecklistCollapsed'] } });
       } else if (type === 'note.reorder') {
         const order = [...new Set(input['syncIds'] as string[])];
         const notes = tx.objectStore('notes');
@@ -867,10 +926,13 @@ export class OfflineStoreService {
         const { sharedOrganization, labels, binder, ...content } = payload;
         outgoingPayload = content;
       }
-      if (meta.mode === 'server') tx.objectStore('outbox').put({
-        key: `${partition}|${stamp.operationId}`, partition, type, syncId, payload: outgoingPayload, lww: stamp,
-        operationId: stamp.operationId, createdAt: stamp.physicalMs, attempts: 0
-      } satisfies OutboxEntry);
+      if (meta.mode === 'server') {
+        const baseCheckBoxes = type === 'note.upsert' ? await this.checklistBase(tx, partition, syncId) : undefined;
+        tx.objectStore('outbox').put({
+          key: `${partition}|${stamp.operationId}`, partition, type, syncId, payload: outgoingPayload, lww: stamp,
+          operationId: stamp.operationId, createdAt: stamp.physicalMs, attempts: 0, ...(baseCheckBoxes ? { baseCheckBoxes } : {})
+        } satisfies OutboxEntry);
+      }
       meta.revision++;
       meta.updatedAt = new Date().toISOString();
       tx.objectStore('workspaces').put(meta);
@@ -999,8 +1061,14 @@ export class OfflineStoreService {
         tx.objectStore('outbox').delete(operation.key);
         const type = operation.type.split('.')[0] as ResourceType;
         if (operation.type !== 'note.reorder' && !obsolete) {
-          const value = outcome.canonical !== undefined ? outcome.canonical : operation.type.endsWith('.delete') ? null : { ...(operation.payload as any), ...(outcome.id != null ? { id: outcome.id } : {}) };
-          await putBase(type, operation.syncId, value);
+          if (operation.type === 'note.view-state' && outcome.canonical === undefined) {
+            // Only this field was sent; keep the rest of the server copy.
+            const base = await this.request<any>(baseline.get(`${partition}|note|${operation.syncId}`));
+            if (base?.value) await putBase(type, operation.syncId, { ...base.value, completedChecklistCollapsed: (operation.payload as any).completedChecklistCollapsed });
+          } else {
+            const value = outcome.canonical !== undefined ? outcome.canonical : operation.type.endsWith('.delete') ? null : { ...(operation.payload as any), ...(outcome.id != null ? { id: outcome.id } : {}) };
+            await putBase(type, operation.syncId, value);
+          }
         }
         if (operation.type === 'note.reorder' && !obsolete) for (const position of outcome.positions || []) await putPosition(position.syncId, position);
         if (outcome.skipped) tx.objectStore('conflicts').put({ key: `${partition}|${operation.operationId}`, partition, operation, canonical: outcome.canonical, reason: 'The server retained a newer version.' });
@@ -1038,7 +1106,8 @@ export class OfflineStoreService {
           if (['note.reorder', 'attachment.upload', 'image.upload'].includes(op.type)) continue;
           value = op.type === 'note.binder' ? value && applyBinderMembership(value,op.payload as any) : op.type === 'note.organization'
             ? value && applyPersonalOrganization(value, op.payload as any)
-            : op.type.endsWith('.delete') ? null : { ...value, ...(op.payload as any), ...(value?.id > 0 ? { id: value.id } : {}) };
+            : op.type === 'note.view-state' ? value && { ...value, completedChecklistCollapsed: (op.payload as any).completedChecklistCollapsed }
+            : op.type.endsWith('.delete') ? null : this.projectSave(value, op);
         }
         const store = tx.objectStore(RESOURCE_STORES[type]);
         if (type === 'note') {

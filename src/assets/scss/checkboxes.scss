@@ -325,3 +325,67 @@ body:not(.light-theme) .cbox-cancel-icon {
     transform: rotate(90deg);
   }
 }
+
+// Touch screens: give the checkbox and the drag handle a 44px touch target
+// (WCAG 2.5.5 / Material tap-target size) and a slightly larger glyph, so they
+// are easier to hit with a finger. The glyph is a centred mask, so the extra
+// size is transparent hit area and the controls no longer overlap each other.
+// The empty "List item" row and the text column follow, so everything lines up.
+// Mouse and trackpad layouts are unchanged.
+@media (pointer: coarse) {
+  .cbox-container {
+    min-height: 44px;
+    padding-block: 0;
+
+    .cbox-note {
+      padding-inline-start: 2px;
+    }
+  }
+
+  .cbox-move-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-inline-end: 0;
+    -webkit-mask-size: 22px 22px;
+    mask-size: 22px 22px;
+  }
+
+  .cbox-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    -webkit-mask-size: 22px 22px;
+    mask-size: 22px 22px;
+  }
+
+  .cbox-ph-container {
+    min-height: 44px;
+    padding-block: 0;
+    padding-inline-start: 44px;
+
+    .cbox-note {
+      padding-inline-start: 2px;
+    }
+  }
+
+  .cbox-plus-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    -webkit-mask-size: 22px 22px;
+    mask-size: 22px 22px;
+  }
+
+  // Note cards in the list are compact previews: keep their checkboxes the
+  // size they are with a mouse, level with the text beside them. A 44px box
+  // there put each item's text above its checkbox. The editor keeps the
+  // larger targets.
+  .overview-cbox-row .cbox-icon {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    -webkit-mask-size: 18px 18px;
+    mask-size: 18px 18px;
+  }
+}
