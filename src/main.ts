@@ -11,7 +11,10 @@ if (environment.production) {
   enableProdMode();
 }
 
-platformBrowserDynamic().bootstrapModule(AppModule, { applicationProviders: [provideZoneChangeDetection()], })
+// Coalescing runs change detection at most once per frame. Without it, every
+// IndexedDB request during a sync or cache load triggers a full render, which
+// freezes the page for minutes on large libraries.
+platformBrowserDynamic().bootstrapModule(AppModule, { applicationProviders: [provideZoneChangeDetection({ eventCoalescing: true, runCoalescing: true })], })
   .catch(err => console.error(err));
 
 if ('serviceWorker' in navigator) {
