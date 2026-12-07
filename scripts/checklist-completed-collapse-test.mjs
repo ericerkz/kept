@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 const fixture = await startFixture();
 let browser;
@@ -60,7 +61,7 @@ try {
     let editor = await open();
     assert.equal(await expanded(editor), true, `${label}: starts expanded`);
     await editor.locator('.completed-items-header').click();
-    assert.equal(await expanded(editor), false);
+    await eventually(async () => assert.equal(await expanded(editor), false));
     await close(editor);
     await waitForServer(true);
 

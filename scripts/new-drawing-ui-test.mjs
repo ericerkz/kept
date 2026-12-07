@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 const fixture = await startFixture();
 let browser;
@@ -225,7 +226,7 @@ try {
       if (width===390 && name==='Pen' && process.env.KEPT_DRAWING_MENU_SCREENSHOT) await phonePage.screenshot({path:process.env.KEPT_DRAWING_MENU_SCREENSHOT});
       // Closing by the same button also verifies the eraser menu can toggle shut.
       await phonePage.getByRole('button',{name,exact:true}).first().click();
-      assert.equal(await phonePage.locator('.drawing-popover:visible').count(),0);
+      await eventually(async () => assert.equal(await phonePage.locator('.drawing-popover:visible').count(),0));
     }
   }
   await phonePage.setViewportSize({width:390,height:844});

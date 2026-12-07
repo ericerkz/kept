@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 // Run after npm run build. Mobile beforeinput and touch events are simulated;
 // desktop Enter and drag tests use browser keyboard/mouse input.
@@ -268,16 +269,16 @@ try {
     await editor.locator('[data-cbox-id="0"]').fill('Milk x2');
     await editor.locator('[data-cbox-row-id="1"]').hover();
     await editor.locator('[data-cbox-row-id="1"] .cbox-cancel-icon').click();
-    assert.deepEqual(await fields.allTextContents(), ['Milk x2']);
+    await eventually(async () => assert.deepEqual(await fields.allTextContents(), ['Milk x2']));
     await editor.getByRole('button', { name: 'Undo', exact: true }).click();
-    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second']);
+    await eventually(async () => assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second']));
     await editor.getByRole('button', { name: 'Redo', exact: true }).click();
-    assert.deepEqual(await fields.allTextContents(), ['Milk x2']);
+    await eventually(async () => assert.deepEqual(await fields.allTextContents(), ['Milk x2']));
     await editor.getByRole('button', { name: 'Undo', exact: true }).click();
     await editor.locator('[data-cbox-id="1"]').fill('Second typed');
     await tick(0);
     await editor.getByRole('button', { name: 'Undo', exact: true }).click();
-    assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed']);
+    await eventually(async () => assert.deepEqual(await fields.allTextContents(), ['Milk x2', 'Second typed']));
     await close();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await open(undoTyping.id);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { buildSync } from 'esbuild';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 const fixture = await startFixture();
 const password = 'test-password-123';
@@ -154,7 +155,7 @@ for (int i = 1; i <= 2; ++i)
       await toolbar.getByRole('button', { name: 'Highlight text', exact: true }).tap();
       assert.equal(await body.locator('mark.hl').textContent(), 'Keep this selection');
       await format.tap();
-      assert.equal(await toolbar.count(), 0);
+      await eventually(async () => assert.equal(await toolbar.count(), 0));
       assert.equal(await page.evaluate(() => window.__formatBlurs), 0, 'formatting must never blur then refocus the editor');
       await page.keyboard.type('Replacement');
       assert.equal(await body.textContent(), 'Replacement', 'typing resumes at the preserved selection');
@@ -162,7 +163,7 @@ for (int i = 1; i <= 2; ++i)
       await format.focus(); await format.press('Enter');
       await toolbar.waitFor({ state: 'visible' });
       await format.press('Enter');
-      assert.equal(await toolbar.count(), 0);
+      await eventually(async () => assert.equal(await toolbar.count(), 0));
     }
     if (!mobile) {
       await page.setViewportSize({ width: 650, height: 900 });

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 const fixture = await startFixture();
 let browser;
@@ -42,6 +43,10 @@ try {
     await page.goto(`${fixture.origin}/users`, { waitUntil: 'domcontentloaded' });
 
     const row = name => page.locator('.user-row').filter({ has: page.locator('.user-handle', { hasText: new RegExp(`^${name}$`) }) });
+    // The confirmation fades in; clicking during the fade can scroll the page
+    // to where it is moving from.
+    const fadedIn = name => row(name).locator('.role-confirmation-inline')
+      .evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
     await row(person).waitFor();
     assert.equal(await row('helper').locator('.role-change').count(), 0, `${label}: no role button on your own row`);
 
@@ -58,15 +63,18 @@ try {
 
     // Cancel leaves it alone; then demote.
     await row(person).locator('.role-change').click();
+    await fadedIn(person);
     await row(person).locator('.role-confirmation-inline').getByRole('button', { name: 'Cancel' }).click();
-    assert.equal(await row(person).locator('.role-confirmation-inline').count(), 0);
+    await eventually(async () => assert.equal(await row(person).locator('.role-confirmation-inline').count(), 0));
     await row(person).locator('.role-change').click();
+    await fadedIn(person);
     await row(person).locator('.role-confirmation-inline').getByRole('button', { name: 'Make user' }).click();
     await row(person).locator('.role-feedback', { hasText: `Sam ${label} is now a regular user.` }).waitFor();
     assert.equal(await row(person).locator('.role-pill').evaluate(el => el.textContent.trim()), 'user');
 
     // A refusal from the server shows on the row it's about.
     await row('owner').locator('.role-change').click();
+    await fadedIn('owner');
     await row('owner').locator('.role-confirmation-inline').getByRole('button', { name: 'Make user' }).click();
     const refusal = row('owner').locator('.role-feedback.error');
     await refusal.waitFor();

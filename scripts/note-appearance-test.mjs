@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 const fixture = await startFixture(); let browser;
 try {
@@ -74,36 +75,35 @@ try {
     assert.equal(await row.locator('mark.hl').textContent(), 'Reserve a table');
     await openAppearance(); await picker.getByRole('tab', { name: 'Background', exact: true }).click();
     assert.equal(await picker.locator('.pattern-choice').count(), 27);
-    assert.deepEqual(await picker.locator('.pattern-choice').evaluateAll(items => Object.values(items.reduce((rows, el) => { const y = Math.round(el.getBoundingClientRect().top); rows[y] = (rows[y] || 0) + 1; return rows; }, {}))), [9, 9, 9]);
+    await eventually(async () => assert.deepEqual(await picker.locator('.pattern-choice').evaluateAll(items => Object.values(items.reduce((rows, el) => { const y = Math.round(el.getBoundingClientRect().top); rows[y] = (rows[y] || 0) + 1; return rows; }, {}))), [9, 9, 9]));
     await picker.locator('[data-pattern="roses"]').click();
-    assert.equal(await picker.locator('[data-pattern="roses"]').getAttribute('aria-pressed'), 'true');
+    await eventually(async () => assert.equal(await picker.locator('[data-pattern="roses"]').getAttribute('aria-pressed'), 'true'));
     await picker.locator('[data-pattern="travel"]').click();
-    assert.equal(await picker.locator('.background-choice').count(), 13);
-    assert.equal(await picker.locator('[data-pattern="travel"]').getAttribute('aria-pressed'), 'true');
+    await eventually(async () => assert.equal(await picker.locator('.background-choice').count(), 13));
+    await eventually(async () => assert.equal(await picker.locator('[data-pattern="travel"]').getAttribute('aria-pressed'), 'true'));
     const beforeTint = await picker.locator('[data-pattern="travel"]').evaluate(el => getComputedStyle(el).backgroundImage);
     await picker.getByRole('tab', { name: 'Colour', exact: true }).click(); await picker.locator('[data-bg-color="apricot"]').click();
-    const highlightColour = await editor.evaluate(el => getComputedStyle(el).getPropertyValue('--hl').trim());
-    assert.equal(highlightColour, '#b9d6ff');
+    await eventually(async () => assert.equal(await editor.evaluate(el => getComputedStyle(el).getPropertyValue('--hl').trim()), '#b9d6ff'));
     await picker.getByRole('tab', { name: 'Background', exact: true }).click();
-    assert.notEqual(await picker.locator('[data-pattern="travel"]').evaluate(el => getComputedStyle(el).backgroundImage), beforeTint);
+    await eventually(async () => assert.notEqual(await picker.locator('[data-pattern="travel"]').evaluate(el => getComputedStyle(el).backgroundImage), beforeTint));
     await picker.locator('[data-bg-image="budget"]').click();
-    assert.equal(await editor.locator('.has-note-pattern').count(), 0);
+    await eventually(async () => assert.equal(await editor.locator('.has-note-pattern').count(), 0));
     await picker.locator('[data-pattern="garden"]').click();
-    assert.equal(await editor.locator('.has-note-pattern').count(), 1);
+    await eventually(async () => assert.equal(await editor.locator('.has-note-pattern').count(), 1));
     await picker.locator('[data-bg-image="zNone"]').click();
-    assert.equal(await picker.locator('[data-pattern="garden"]').getAttribute('aria-pressed'), 'true', 'None clears only illustration');
+    await eventually(async () => assert.equal(await picker.locator('[data-pattern="garden"]').getAttribute('aria-pressed'), 'true', 'None clears only illustration'));
     for (const light of [false, true]) {
       await page.evaluate(light => document.body.classList.toggle('light-theme', light), light);
       await picker.getByRole('tab', { name: 'Colour', exact: true }).click();
       await picker.locator('[data-bg-color="_"]').click();
       await picker.getByRole('tab', { name: 'Background', exact: true }).click();
-      assert.equal(await picker.locator('.pattern-choice').evaluateAll(items => items.every(el => el.getBoundingClientRect().right <= innerWidth)), true);
-      assert.equal(await picker.locator('.background-choice-label').evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth + 1)), true);
-      assert.equal(await editor.evaluate(el => getComputedStyle(el).getPropertyValue('--hl').trim()), light ? '#ffe066' : '#896300');
+      await eventually(async () => assert.equal(await picker.locator('.pattern-choice').evaluateAll(items => items.every(el => el.getBoundingClientRect().right <= innerWidth)), true));
+      await eventually(async () => assert.equal(await picker.locator('.background-choice-label').evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth + 1)), true));
+      await eventually(async () => assert.equal(await editor.evaluate(el => getComputedStyle(el).getPropertyValue('--hl').trim()), light ? '#ffe066' : '#896300'));
       if (process.env.KEPT_APPEARANCE_SCREENSHOTS) await page.screenshot({ path: `/tmp/kept-appearance-${mobile ? 'mobile' : 'desktop'}-${light ? 'light' : 'dark'}.png` });
     }
     await picker.locator('[data-pattern="garden"]').click();
-    assert.equal(await picker.locator('[data-pattern="garden"]').getAttribute('aria-pressed'), 'false', 'selected pattern toggles off');
+    await eventually(async () => assert.equal(await picker.locator('[data-pattern="garden"]').getAttribute('aria-pressed'), 'false', 'selected pattern toggles off'));
     await picker.locator('[data-pattern="lemons"]').click();
     if (mobile) {
       // The note scrolls under the top bar: the bar has the note's colour, and
@@ -116,10 +116,10 @@ try {
           expected: `${box.left - barBox.left}px ${box.top - barBox.top}px` };
       });
       let top; for (let i = 0; i < 20; i++) { top = await bar(); if (top.position === top.expected) break; await page.waitForTimeout(50); }
-      assert.equal(top.expected, '0px -150px', 'the note scrolled under the bar');
-      assert.equal(top.position, top.expected, 'the bar\'s pattern lines up with the note\'s');
-      assert.match(top.image, /data:image\/svg\+xml/);
-      assert.equal(top.colour, top.note, 'the bar has the note\'s colour');
+      await eventually(async () => assert.equal(top.expected, '0px -150px', 'the note scrolled under the bar'));
+      await eventually(async () => assert.equal(top.position, top.expected, 'the bar\'s pattern lines up with the note\'s'));
+      await eventually(async () => assert.match(top.image, /data:image\/svg\+xml/));
+      await eventually(async () => assert.equal(top.colour, top.note, 'the bar has the note\'s colour'));
       assert.doesNotMatch(top.colour, /rgba\(.*, 0\)|transparent/, 'the note doesn\'t show through the bar');
       await editor.evaluate(el => { el.querySelector(':scope > .test-spacer').remove(); el.scrollTop = 0; });
     }
@@ -127,12 +127,12 @@ try {
     await editor.waitFor({ state: 'hidden' });
     let stored; for (let i = 0; i < 80; i++) { stored = await api(`/notes/${note.id}`, 'GET', undefined, token); if (stored.pattern === 'lemons' && stored.noteBody.includes('<mark') && stored.checkBoxes[0].data.includes('<mark')) break; await page.waitForTimeout(100); }
     assert.equal(stored.pattern, 'lemons'); assert.equal(stored.bgImage, ''); assert.match(stored.noteBody, /<mark class="hl">Thursday the 4th<\/mark>/);
-    assert.match(stored.checkBoxes[0].data, /<mark class="hl">Reserve a table<\/mark>/);
+    await eventually(async () => assert.match(stored.checkBoxes[0].data, /<mark class="hl">Reserve a table<\/mark>/));
     assert.doesNotMatch(stored.noteBody, /--hl|#[a-f0-9]{6}/i, 'highlight colours are never stored in note content');
     await card.locator('mark.hl').first().waitFor();
-    assert.match(await card.locator('mark.hl').first().evaluate(el => getComputedStyle(el).backgroundImage), /78deg/);
+    await eventually(async () => assert.match(await card.locator('mark.hl').first().evaluate(el => getComputedStyle(el).backgroundImage), /78deg/));
     const cards = await api('/notes?view=card', 'GET', undefined, token);
-    assert.equal(cards.notes.find(item => item.id === note.id).pattern, 'lemons');
+    await eventually(async () => assert.equal(cards.notes.find(item => item.id === note.id).pattern, 'lemons'));
     if (!mobile) {
       const second = await api('/notes', 'POST', { ...base, noteTitle: 'Bulk appearance', pattern: null, isCbox: false, checkBoxes: [] }, token);
       await page.reload({ waitUntil: 'domcontentloaded' }); await card.waitFor();
@@ -142,7 +142,7 @@ try {
       await page.locator('app-navbar .selection-icon.color').click();
       const bulk = page.locator('app-navbar .colorMenu[data-is-tooltip-open="true"] app-note-appearance-picker');
       await bulk.getByRole('tab', { name: 'Background', exact: true }).click();
-      assert.equal(await bulk.locator('.pattern-choice').count(), 27);
+      await eventually(async () => assert.equal(await bulk.locator('.pattern-choice').count(), 27));
       await bulk.locator('[data-pattern="budget"]').click();
       await bulk.getByRole('tab', { name: 'Colour', exact: true }).click();
       await bulk.locator('[data-bg-color="apricot"]').click();
@@ -160,7 +160,7 @@ try {
     await context.setOffline(true); await openAppearance(); await picker.getByRole('tab', { name: 'Background', exact: true }).click(); await picker.locator('[data-pattern="music"]').click();
     if (mobile) await editor.locator('.mobile-top-bar .back').click(); else await editor.getByRole('button', { name: 'Close', exact: true }).click();
     await editor.waitFor({ state: 'hidden' }); await card.locator('.title').click(); await openAppearance(); await picker.getByRole('tab', { name: 'Background', exact: true }).click();
-    assert.equal(await picker.locator('[data-pattern="music"]').getAttribute('aria-pressed'), 'true');
+    await eventually(async () => assert.equal(await picker.locator('[data-pattern="music"]').getAttribute('aria-pressed'), 'true'));
     assert.deepEqual(errors, []); await context.close();
     console.log(`PASS ${mobile ? 'mobile' : 'desktop'}: all picker choices, live tint/highlights, semantic/partial/undo/checklist marks, theme defaults, exclusivity, persistence and offline recovery`);
   }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 // Run after npm run build. Both desktop keydown and mobile beforeinput paths
 // exercise real rendered editors and persistent local-first/server saves.
@@ -224,7 +225,7 @@ try {
     if (!mobile) {
       for (let index = 0; index < 3; index++) await click(lists.nth(index).locator('.cbox-icon').first());
       await click(lists.first().locator('.completed-items-header'));
-      assert.equal(await lists.first().locator('[data-cbox-id]').count(), 0);
+      await eventually(async () => assert.equal(await lists.first().locator('[data-cbox-id]').count(), 0));
       assert.equal(await lists.nth(1).locator('[data-cbox-id]').count(), 1, 'completed sections collapse independently');
       await click(lists.first().locator('.completed-items-header'));
       for (let index = 0; index < 3; index++) await click(lists.nth(index).locator('.cbox-icon').first());

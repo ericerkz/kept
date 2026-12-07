@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 const fixture = await startFixture();
 let browser;
@@ -22,35 +23,47 @@ try {
   const search = page.locator('app-navbar .search-row input').first();
   const panel = page.locator('.filters-dropdown');
   const date = panel.getByRole('checkbox', {name:'Date',exact:true});
+  // Each search change reloads the notes 250 ms later. Let that finish, as a
+  // person would, so it can't land in the middle of the next click.
+  const searchReloaded = () => page.waitForTimeout(400);
   for (const width of [1280,390]) {
     await page.setViewportSize({width,height:844});
     for (const theme of ['light-theme','dark-theme']) {
       await page.evaluate(theme => {document.body.classList.remove('light-theme','dark-theme');document.body.classList.add(theme);},theme);
       await search.fill('!url');await search.blur();
+      await searchReloaded();
       await page.locator('app-navbar .filters-btn').click();
-      assert.equal(await date.getAttribute('aria-checked'),'false');
-      assert.equal(await panel.locator('.date-filter-examples').count(),0);
+      // The menu fades in; clicking during the fade can scroll the page.
+      await panel.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+      await eventually(async () => assert.equal(await date.getAttribute('aria-checked'),'false'));
+      await eventually(async () => assert.equal(await panel.locator('.date-filter-examples').count(),0));
       await date.click();
+      await searchReloaded();
       await panel.waitFor({state:'visible'});
-      assert.equal(await search.inputValue(),'!url !date ');
-      assert.equal(await date.getAttribute('aria-checked'),'true');
-      assert.deepEqual(await panel.locator('.date-filter-examples button').allTextContents(),['today','november','2025']);
-      assert.equal(await panel.getByText('Active labels',{exact:true}).count(),0);
+      await eventually(async () => assert.equal(await search.inputValue(),'!url !date '));
+      await eventually(async () => assert.equal(await date.getAttribute('aria-checked'),'true'));
+      await eventually(async () => assert.deepEqual(await panel.locator('.date-filter-examples button').allTextContents(),['today','november','2025']));
+      await eventually(async () => assert.equal(await panel.getByText('Active labels',{exact:true}).count(),0));
       const november=panel.getByRole('button',{name:'Filter by creation date: november',exact:true});
       await november.click();
-      assert.equal(await search.inputValue(),'!url !date november');
-      assert.equal(await november.getAttribute('aria-pressed'),'true');
-      assert.equal(await panel.isVisible(),true);
-      assert.equal(await search.evaluate(input=>document.activeElement===input && input.selectionStart===input.value.length),true);
+      await searchReloaded();
+      await eventually(async () => assert.equal(await search.inputValue(),'!url !date november'));
+      await eventually(async () => assert.equal(await november.getAttribute('aria-pressed'),'true'));
+      await eventually(async () => assert.equal(await panel.isVisible(),true));
+      await eventually(async () => assert.equal(await search.evaluate(input=>document.activeElement===input && input.selectionStart===input.value.length),true));
       await panel.getByRole('button',{name:'Filter by creation date: 2025',exact:true}).click();
-      assert.equal(await search.inputValue(),'!url !date 2025','example replaces the previous operand');
+      await searchReloaded();
+      await eventually(async () => assert.equal(await search.inputValue(),'!url !date 2025','example replaces the previous operand'));
       await date.click();
-      assert.equal(await search.inputValue(),'!url');
-      assert.equal(await panel.locator('.date-filter-examples').count(),0);
+      await searchReloaded();
+      await eventually(async () => assert.equal(await search.inputValue(),'!url'));
+      await eventually(async () => assert.equal(await panel.locator('.date-filter-examples').count(),0));
       await search.fill('budget !url !date November 2025');
-      assert.equal(await date.getAttribute('aria-checked'),'true');
+      await searchReloaded();
+      await eventually(async () => assert.equal(await date.getAttribute('aria-checked'),'true'));
       await date.click();
-      assert.equal(await search.inputValue(),'budget !url','unchecking removes a manually entered multiword date');
+      await searchReloaded();
+      await eventually(async () => assert.equal(await search.inputValue(),'budget !url','unchecking removes a manually entered multiword date'));
       const bounds=await panel.boundingBox();
       assert.ok(bounds.x>=0 && bounds.x+bounds.width<=width,JSON.stringify(bounds));
       assert.ok(bounds.y>=0 && bounds.y+bounds.height<=844,JSON.stringify(bounds));
@@ -59,8 +72,8 @@ try {
         await page.screenshot({path:process.env.KEPT_DATE_FILTER_SCREENSHOT});
       }
       await panel.getByText('Clear All',{exact:true}).click();
-      assert.equal(await search.inputValue(),'budget');
-      assert.equal(await panel.count(),0);
+      await eventually(async () => assert.equal(await search.inputValue(),'budget'));
+      await eventually(async () => assert.equal(await panel.count(),0));
     }
   }
   console.log('PASS: Date checkbox, clickable examples, query/caret preservation, custom dates and Clear All in desktop/phone layouts and both themes.');

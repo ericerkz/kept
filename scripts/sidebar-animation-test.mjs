@@ -97,7 +97,8 @@ try {
       await page.setViewportSize({ width: 400, height: 800 });
       const row = await page.evaluate(() => {
         const items = [...document.querySelectorAll('[sideBar] .item')];
-        return { animating: items.filter(item => item.getAnimations().length).length,
+        // The rows' background-colour fade is fine; their width must not animate.
+        return { animating: items.filter(item => item.getAnimations().some(animation => animation.transitionProperty !== 'background-color')).length,
           width: items[0].getBoundingClientRect().width, drawer: document.querySelector('[sideBar]').getBoundingClientRect().width };
       });
       assert.equal(row.animating, 0, 'drawer rows do not animate from the rail');

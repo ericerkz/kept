@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, firefox } from 'playwright';
 import { startFixture } from '../test-support/session-fixture.cjs';
+import { eventually } from '../test-support/eventually.cjs';
 
 // Run after npm run build. All users, notes and servers are disposable fixtures.
 const fixture = await startFixture();
@@ -118,7 +119,7 @@ try {
       const rendered = await cards.evaluateAll(cards => cards.filter(card => card.classList.contains('selected')).map(card => Number(card.dataset.noteId)));
       assert.ok(rendered.every(id => applicable.some(note => note.id === id)), 'no hidden section notes selected');
       await clear.click();
-      assert.equal(await page.locator('app-notes .note-container.selected').count(), 0);
+      await eventually(async () => assert.equal(await page.locator('app-notes .note-container.selected').count(), 0));
       await page.keyboard.press('Meta+a');
       await checkCount(applicable.length);
       await page.keyboard.press('Escape');
@@ -141,7 +142,8 @@ try {
     await search.fill('zzzzzzzzzzzz');
     await cards.first().waitFor({ state: 'hidden' });
     // Native text selection in the search field must not start note selection.
-    await page.keyboard.press('Control+a');
+    // On macOS, Control+A moves to the start of the line, so use the platform key.
+    await page.keyboard.press('ControlOrMeta+a');
     assert.equal(await search.evaluate(input => input.selectionEnd - input.selectionStart), 12);
     assert.equal(await clear.count(), 0);
     assert.equal(await page.evaluate(() => window.selectionKeyPrevented), false);
@@ -163,7 +165,7 @@ try {
     const body = editor.locator('.note-body[contenteditable]');
     await body.waitFor();
     await body.focus();
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ControlOrMeta+a');
     assert.equal(await page.evaluate(() => getSelection().toString()), 'Text for native selection');
     assert.equal(await page.evaluate(() => window.selectionKeyPrevented), false);
     await page.keyboard.press('Meta+a');
