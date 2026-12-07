@@ -17,6 +17,7 @@ function loadClass(path, name) {
     if (name.endsWith('/note-appearance')) return loadClass('src/app/utils/note-appearance.ts');
     if (name.endsWith('/interfaces/tooltip')) return loadClass('src/app/interfaces/tooltip.ts');
     if (name.endsWith('/shared/note-appearance.json')) return { default: require('../shared/note-appearance.json') };
+    if (name.endsWith('/shared/note-palette.json')) return { default: require('../shared/note-palette.json') };
     if (name.endsWith('/checklist-placement')) return loadClass('src/app/utils/checklist-placement.ts');
     return {};
   } });
