@@ -1307,7 +1307,8 @@
       // iOS Safari auto-zooms inputs whose font-size is < 16px. Keep at least
       // 16px on mobile so opening/closing a note doesn't leave the page zoomed-in.
       font-size: max(16px, var(--editor-body-size));
-      line-height: var(--editor-body-line-height);
+      // The text is at least 16px here, so keep its spacing at least 1.4 lines.
+      line-height: max(1.4em, var(--editor-body-line-height));
     }
 
     .note-main .note-container.has-checklist .note-body {
