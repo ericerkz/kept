@@ -36,7 +36,9 @@ try {
     await page.locator('app-notes').waitFor();
   };
   const save = async (page, action) => {
-    const response = page.waitForResponse(r => r.url().endsWith('/users/me/preferences') && r.request().method() === 'PATCH');
+    // Signed-in accounts save preferences local-first and sync them as a preferences.patch mutation.
+    const response = page.waitForResponse(r => r.url().endsWith('/api/sync/mutations') && r.request().method() === 'POST' &&
+      (JSON.parse(r.request().postData() || '{}').mutations || []).some(m => m.type === 'preferences.patch'));
     await action();
     assert.equal((await response).status(), 200);
   };

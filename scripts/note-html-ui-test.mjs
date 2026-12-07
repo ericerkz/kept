@@ -87,6 +87,9 @@ try {
         const close = page.locator('.note-main:visible .close-btn').first();
         if (await close.isVisible()) await close.click();
         else await page.locator('.mobile-icon.back:visible').first().click();
+        // An open note lives at ?note=<id>; closing animates, then drops it from the URL.
+        // Reloading before that would reopen the note from its URL.
+        await page.waitForURL(url => !url.searchParams.has('note'));
       };
       // Create through the real editor and offline mutation pipeline.
       const title = `${platform} session regression note`;

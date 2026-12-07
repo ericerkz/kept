@@ -176,7 +176,8 @@ try {
     const unlockedCard = page.locator(`app-notes .note-container[data-note-id="${withFiles.id}"]`);
     await waitFor(() => unlockedCard.locator('.preview-image-tile img').first().evaluate(img => img.complete && img.naturalWidth > 0 && /^(blob|data):/.test(img.src)).catch(() => false), 'unlocked card shows the decrypted image');
     assert.equal(await unlockedCard.locator('img[src^="kept:"]').count(), 0, 'the card never renders the encrypted reference');
-    const [download] = await Promise.all([page.waitForEvent('download'), lockedEditor.locator('.attachment-card', { hasText: 'secret.txt' }).click()]);
+    // Clicking a text attachment opens it in a new tab (#184); its download button saves it.
+    const [download] = await Promise.all([page.waitForEvent('download'), lockedEditor.locator('.attachment-card', { hasText: 'secret.txt' }).locator('.attachment-download').click()]);
     assert.equal(download.suggestedFilename(), 'secret.txt');
     const chunks = [];
     for await (const chunk of await download.createReadStream()) chunks.push(chunk);
@@ -209,7 +210,7 @@ try {
     await rotatedCard.click();
     await lockedEditor.locator('.attachment-name', { hasText: 'secret.txt' }).waitFor();
     await waitFor(() => lockedEditor.locator('img[src^="blob:"]').first().evaluate(img => img.complete && img.naturalWidth > 0).catch(() => false), 'new passcode shows the decrypted image');
-    const [rotatedDownload] = await Promise.all([page.waitForEvent('download'), lockedEditor.locator('.attachment-card', { hasText: 'secret.txt' }).click()]);
+    const [rotatedDownload] = await Promise.all([page.waitForEvent('download'), lockedEditor.locator('.attachment-card', { hasText: 'secret.txt' }).locator('.attachment-download').click()]);
     const rotatedChunks = [];
     for await (const chunk of await rotatedDownload.createReadStream()) rotatedChunks.push(chunk);
     assert.equal(Buffer.concat(rotatedChunks).toString(), 'ATTACHMENT-SECRET');

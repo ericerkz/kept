@@ -33,9 +33,13 @@ try {
       data: credentials, headers: { 'X-CSRF-Token': session.csrfToken, Origin: fixture.origin }
     })).ok());
     const page = await context.newPage(); page.setDefaultTimeout(10000);
+    // A closed phone drawer stays visible while it slides away, so check its state, not the button.
+    async function openSidebar() {
+      await page.locator('app-navbar .menu-icon').waitFor();
+      if (await page.locator('app-sidenav .main-sidebar.close').count()) await page.locator('app-navbar .menu-icon').click();
+    }
     await page.goto(fixture.origin);
-    await page.locator('app-navbar .menu-icon').waitFor();
-    if (!await page.getByRole('button', { name: 'Edit labels', exact: true }).isVisible()) await page.locator('app-navbar .menu-icon').click();
+    await openSidebar();
     const cdp = config.touch ? await context.newCDPSession(page) : undefined;
     async function begin(point) {
       if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });
@@ -66,7 +70,7 @@ try {
           const ordered = snapshot[`${type}s`].sort((a, b) => a.sortOrder - b.sortOrder).map(item => item.name);
           const visible = await names();
           const ready = await page.evaluate(type => !document.querySelector('.offline-sync-state') &&
-            Array.from(document.querySelectorAll(`.${type}-move`)).some(button => !button.disabled), type);
+            Array.from(document.querySelectorAll(`.${type}-drag-handle`)).some(button => !button.disabled), type);
           if (ready && JSON.stringify(ordered) === JSON.stringify(saved) && JSON.stringify(visible) === JSON.stringify(saved)) return;
           await new Promise(resolve => setTimeout(resolve, 50));
         }
@@ -90,10 +94,11 @@ try {
       const expected = [original[1], original[2], original[0], ...original.slice(3)];
       await savedOrder(expected);
       assert.deepEqual(await names(), expected);
-      const up = page.getByRole('button', { name: `Move ${expected[0]} up`, exact: true });
-      assert.equal(await up.isDisabled(), true);
-      const down = page.getByRole('button', { name: `Move ${expected[0]} down`, exact: true });
-      await down.click();
+      // The drag handle moves its row with the arrow keys; the first row can't move up.
+      const handle0 = page.getByRole('button', { name: `Reorder ${expected[0]}. Use the up and down arrow keys.`, exact: true });
+      await handle0.focus(); await page.keyboard.press('ArrowUp');
+      assert.deepEqual(await names(), expected, 'the first row does not move up');
+      await page.keyboard.press('ArrowDown');
       await savedOrder([expected[1], expected[0], ...expected.slice(2)]);
       const saved = await names();
       assert.equal(await rows.first().evaluate(row => row.getBoundingClientRect().right <= row.closest('.modal').getBoundingClientRect().right), true, 'controls fit the dialog');
@@ -110,8 +115,7 @@ try {
 
       await savedOrder(saved);
       await page.locator('.modal-container:visible .footer').getByText('Done', { exact: true }).click();
-      await page.reload(); await page.locator('app-navbar .menu-icon').waitFor();
-      if (!await page.getByRole('button', { name: `Edit ${type}s`, exact: true }).isVisible()) await page.locator('app-navbar .menu-icon').click();
+      await page.reload(); await openSidebar();
       await page.getByRole('button', { name: `Edit ${type}s`, exact: true }).click();
       await rows.first().waitFor();
       assert.deepEqual(await names(), saved, 'order survives reload');

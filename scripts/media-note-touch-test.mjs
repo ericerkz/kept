@@ -48,7 +48,14 @@ try {
     const start = (x, y) => client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
     const move = (x, y) => client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y, id: 1 }] });
     const end = () => client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    const point = async element => { await element.scrollIntoViewIfNeeded(); const box = await element.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+    // Cards slide into their masonry slots for ~300ms after loading or
+    // reordering; touch where the element has come to rest, not mid-slide.
+    const point = async element => {
+      await element.scrollIntoViewIfNeeded();
+      let box = await element.boundingBox(), previous;
+      while (JSON.stringify(box) !== JSON.stringify(previous)) { previous = box; await page.waitForTimeout(100); box = await element.boundingBox(); }
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
     const assertClosed = async () => assert.notEqual(await page.locator('app-notes > .modal-container').evaluate(el => el.style.display), 'block');
     const order = () => page.locator('app-notes .notes-layout .note-container').evaluateAll(cards => cards.map(card => card.dataset.noteId));
     for (const note of [photo, link]) {
