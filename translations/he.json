@@ -1338,7 +1338,17 @@
     "workspace_migration.update_the_native_kept_app_before_moving_notes_to_a_server": "יש לעדכן את אפליקציית Kept המובנית לפני העברת פתקים לשרת.",
     "workspace_migration.update_your_kept_server_before_moving_device_notes": "יש לעדכן את שרת Kept שלכם לפני העברת פתקי המכשיר.",
     "workspace_migration.update_your_kept_server_before_moving_device_notes_this_server_ne": "יש לעדכן את שרת Kept שלכם לפני העברת פתקי המכשיר. השרת הזה זקוק לתיקון של בדיקת הסכום (checksum) בהעברה.",
-    "workspace_migration.verifying_the_transfer": "מאמת את ההעברה…"
+    "workspace_migration.verifying_the_transfer": "מאמת את ההעברה…",
+    "input.open_attachment": "פתיחת הקובץ המצורף",
+    "input.could_not_open_attachment": "לא ניתן לפתוח את הקובץ המצורף.",
+    "input.list_pasted_as_checklist": "הודבק כרשימה",
+    "user_management.make_admin": "הפיכה למנהל",
+    "user_management.make_user": "הפיכה למשתמש רגיל",
+    "user_management.could_not_change_the_role": "לא ניתן לשנות את התפקיד.",
+    "user_management.make_value0_a_regular_user_they_will_lose_access_to_user_management": "להפוך את {{value0}} למשתמש רגיל? הגישה שלו לניהול משתמשים ולגיבויים תיחסם.",
+    "user_management.make_value0_an_administrator_they_will_be_able_to_manage_every_acc": "להפוך את {{value0}} למנהל? תהיה לו אפשרות לנהל כל חשבון, לאפס סיסמאות ולהוריד גיבויים שכוללים את הפתקים של כולם.",
+    "user_management.value0_is_now_a_regular_user": "{{value0}} הוא עכשיו משתמש רגיל.",
+    "user_management.value0_is_now_an_administrator": "{{value0}} הוא עכשיו מנהל."
   },
   "android": {},
   "ios": {}
