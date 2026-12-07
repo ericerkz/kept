@@ -1,6 +1,6 @@
 {
   "name": "keep",
-  "version": "1.9.9",
+  "version": "1.9.10",
   "license": "AGPL-3.0-only",
   "scripts": {
     "ng": "ng",

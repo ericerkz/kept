@@ -77,6 +77,9 @@ Keep notes on your device with no account or server. Use the native app offline,
 - Customisable appearance, note density, checklist behaviour and shared-note organization
 - Time-based (one-off or recurring) and location-based reminders.
 - Native iOS and Android widgets
+- Apple Watch companion app included with the iOS app, with no separate purchase
+- Siri note creation without opening Kept on supported iPhones running iOS 27 or later
+- [Save to Kept browser extension](#save-to-kept-browser-extension) for Firefox and Chrome
 - Native sharing - share links, photos, files to kept on iOS or Android and they will automatically make a note with that captured
 - Real-time collaboration and shared binders
 - Offline-first sync
@@ -91,6 +94,14 @@ Keep notes on your device with no account or server. Use the native app offline,
 ## Capture from anywhere
 
 Share links, photos, text and files into Kept from other apps. On iOS and Android, Home Screen widgets let you browse notes, tick off checklist items and quickly capture something new.
+
+### Save to Kept browser extension
+
+Save pages, links and selected text from [Firefox](https://addons.mozilla.org/en-CA/firefox/addon/save-to-kept/) or [Chrome](https://chromewebstore.google.com/detail/save-to-kept/goepjfbogohfjpgngkfipflejdmbolmj) (also works in Edge and other Chromium browsers). Your Kept server must run **1.9.10 or later**.
+
+Enter your server address in the extension's options and sign in to Kept in that browser. Save with the toolbar button, the right-click menu, or **Alt+Shift+K** (**Option+Shift+K** on Mac). You can also choose default labels, a colour and a pattern for saved notes.
+
+The extension uses your existing browser sign-in and only reads a page when you use it. It stores no Kept password or access token. See the [extension privacy information](https://keepitkept.xyz/#browser-extension-privacy).
 
 ## Open source, by design
 
@@ -209,6 +220,8 @@ Kept remains free to self-host on any platform that supports Docker. Device-only
 - Location reminders with arrival/departure settings, and the ability to save locations
 - Quick share into Kept from the iOS share sheet.
 - On-device Smart Capture using Apple Intelligence.
+- Apple Watch companion app included with the iOS app from version 1.9.10, with no separate purchase. Browse pinned notes, checklists and binders, read notes, and tick off checklist items. Record a thought on your watch to turn it into a text note through your paired iPhone.
+- Siri can create notes without opening Kept on supported iPhones running iOS 27 or later. For example: **“Hey Siri, create a note in Kept called Weekend plans.”** You can also say **“Hey Siri, quick note in Kept”** and dictate the note when prompted.
 - Move device-only notes to a Kept server later.
 
 <p align="center">

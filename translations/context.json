@@ -5516,7 +5516,9 @@
     "keptsirischemas.untitled_note": [
       "KeptWidgets/KeptSingleNoteWidget.swift:77",
       "KeptWidgets/WidgetConfiguration.swift:101",
-      "KeptWidgets/WidgetViews.swift:90"
+      "KeptWidgets/WidgetViews.swift:90",
+      "KeptWatch Watch App/NotesViews.swift:15",
+      "KeptWatch Watch App/NotesViews.swift:167"
     ],
     "keptsirishortcuts.note": [
       "KeptWidgets/WidgetActionIntents.swift:11",
@@ -5746,6 +5748,125 @@
     ],
     "viewcontroller.preparing_download": [
       "ViewController.swift:2115"
+    ],
+    "watch.add_item": [
+      "KeptWatch Watch App/NotesViews.swift:221"
+    ],
+    "watch.add_item_prompt": [
+      "KeptWatch Watch App/NotesViews.swift:220"
+    ],
+    "watch.all_notes": [
+      "KeptWatch Watch App/HomeView.swift:43",
+      "KeptWatch Watch App/NotesViews.swift:136"
+    ],
+    "watch.binders": [
+      "KeptWatch Watch App/HomeView.swift:40",
+      "KeptWatch Watch App/NotesViews.swift:91"
+    ],
+    "watch.browse_needs_iphone": [
+      "KeptWatch Watch App/NotesViews.swift:111",
+      "KeptWatch Watch App/NotesViews.swift:130"
+    ],
+    "watch.checklists": [
+      "KeptWatch Watch App/HomeView.swift:37",
+      "KeptWatch Watch App/NotesViews.swift:50"
+    ],
+    "watch.complication_open_hint": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:31"
+    ],
+    "watch.complication_open_name": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:26"
+    ],
+    "watch.complication_open_short": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:28"
+    ],
+    "watch.complication_open_subtitle": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:30"
+    ],
+    "watch.complication_record_hint": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:31"
+    ],
+    "watch.complication_record_name": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:26",
+      "KeptWatchWidgets/KeptCaptureComplication.swift:30"
+    ],
+    "watch.complication_record_short": [
+      "KeptWatchWidgets/KeptCaptureComplication.swift:28"
+    ],
+    "watch.dismiss": [
+      "KeptWatch Watch App/HomeView.swift:25",
+      "KeptWatch Watch App/HomeView.swift:78"
+    ],
+    "watch.items_left.one": [
+      "KeptWatch Watch App/NotesViews.swift:24"
+    ],
+    "watch.items_left.other": [
+      "KeptWatch Watch App/NotesViews.swift:24"
+    ],
+    "watch.listening": [
+      "KeptWatch Watch App/RecordView.swift:73"
+    ],
+    "watch.load_more": [
+      "KeptWatch Watch App/NotesViews.swift:127"
+    ],
+    "watch.microphone_denied": [
+      "KeptWatch Watch App/RecordView.swift:24"
+    ],
+    "watch.more_on_iphone.one": [
+      "KeptWatch Watch App/NotesViews.swift:216"
+    ],
+    "watch.more_on_iphone.other": [
+      "KeptWatch Watch App/NotesViews.swift:216"
+    ],
+    "watch.note_unavailable": [
+      "KeptWatch Watch App/NotesViews.swift:162"
+    ],
+    "watch.nothing_here": [
+      "KeptWatch Watch App/NotesViews.swift:62",
+      "KeptWatch Watch App/NotesViews.swift:111"
+    ],
+    "watch.pinned_notes": [
+      "KeptWatch Watch App/HomeView.swift:34",
+      "KeptWatch Watch App/NotesViews.swift:50"
+    ],
+    "watch.record": [
+      "KeptWatch Watch App/HomeView.swift:17",
+      "KeptWatch Watch App/HomeView.swift:57"
+    ],
+    "watch.record_hint": [
+      "KeptWatch Watch App/RecordView.swift:73"
+    ],
+    "watch.recording_failed": [
+      "KeptWatch Watch App/RecordView.swift:28"
+    ],
+    "watch.saved": [
+      "KeptWatch Watch App/SavedView.swift:43",
+      "KeptWatch Watch App/SavedAnimation.swift:54"
+    ],
+    "watch.stop": [
+      "KeptWatch Watch App/RecordView.swift:33"
+    ],
+    "watch.voice_failed": [
+      "KeptWatch Watch App/HomeView.swift:70"
+    ],
+    "watch.voice_needs_iphone": [
+      "KeptWatch Watch App/HomeView.swift:29"
+    ],
+    "watch.voice_no_speech": [
+      "KeptWatch Watch App/HomeView.swift:21",
+      "KeptWatch Watch App/HomeView.swift:69"
+    ],
+    "watch.voice_unavailable": [
+      "KeptWatch Watch App/HomeView.swift:71"
+    ],
+    "watch.waiting_for_iphone": [
+      "KeptWatch Watch App/NotesViews.swift:62"
+    ],
+    "watch.waiting_to_sync.one": [
+      "KeptWatch Watch App/HomeView.swift:83"
+    ],
+    "watch.waiting_to_sync.other": [
+      "KeptWatch Watch App/HomeView.swift:83"
     ],
     "widget_camera.access_off_message": [
       "KeptWidgetCamera.swift:25"

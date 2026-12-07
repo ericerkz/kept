@@ -1354,6 +1354,41 @@
     "user_management.value0_is_now_a_regular_user": "{{value0}} הוא עכשיו משתמש רגיל.",
     "user_management.value0_is_now_an_administrator": "{{value0}} הוא עכשיו מנהל."
   },
-  "android": {},
-  "ios": {}
+  "android": {
+    "widget_mode_pinned.pinned_notes": "פתקים מוצמדים"
+  },
+  "ios": {
+    "watch.add_item": "הוספת פריט",
+    "watch.add_item_prompt": "פריט חדש",
+    "watch.browse_needs_iphone": "קרבו את ה-iPhone שלכם כדי לעיין בפתקים.",
+    "watch.checklists": "רשימות משימות",
+    "watch.complication_open_hint": "פותח את Kept בשעון שלכם.",
+    "watch.complication_open_name": "פתיחת Kept",
+    "watch.complication_open_short": "פתיחה",
+    "watch.complication_open_subtitle": "פתקים ורשימות משימות",
+    "watch.complication_record_hint": "מתחיל להקליט מיד.",
+    "watch.complication_record_name": "הקלטת פתק",
+    "watch.items_left.one": "נותר {{count}} פריט",
+    "watch.items_left.other": "נותרו {{count}} פריטים",
+    "watch.items_left.two": "נותרו {{count}} פריטים",
+    "watch.listening": "מקשיב…",
+    "watch.microphone_denied": "אפשרו ל-Kept להשתמש במיקרופון דרך היישום Watch ב-iPhone שלכם.",
+    "watch.more_on_iphone.one": "+{{count}} נוסף ב-iPhone שלכם",
+    "watch.more_on_iphone.other": "+{{count}} נוספים ב-iPhone שלכם",
+    "watch.more_on_iphone.two": "+{{count}} נוספים ב-iPhone שלכם",
+    "watch.note_unavailable": "הפתק הזה כבר אינו זמין.",
+    "watch.nothing_here": "עדיין אין כאן כלום.",
+    "watch.record": "הקלטה",
+    "watch.record_hint": "מומר לטקסט ב-iPhone שלכם",
+    "watch.recording_failed": "לא ניתן להקליט. נסו שוב.",
+    "watch.stop": "עצירה",
+    "watch.voice_failed": "לא ניתן להפוך את ההקלטה הזאת לפתק.",
+    "watch.voice_needs_iphone": "פתחו את Kept ב-iPhone שלכם כדי להפעיל פתקים קוליים.",
+    "watch.voice_no_speech": "Kept לא זיהה דיבור בהקלטה הזאת.",
+    "watch.voice_unavailable": "פתקים קוליים אינם זמינים ב-iPhone שלכם. בדקו את זיהוי הדיבור בהגדרות.",
+    "watch.waiting_for_iphone": "הפתקים שלכם יופיעו כאן לאחר ש-Kept יסתנכרן עם ה-iPhone שלכם.",
+    "watch.waiting_to_sync.one": "{{count}} שינוי ממתין לסנכרון",
+    "watch.waiting_to_sync.other": "{{count}} שינויים ממתינים לסנכרון",
+    "watch.waiting_to_sync.two": "{{count}} שינויים ממתינים לסנכרון"
+  }
 }
