@@ -32,7 +32,7 @@ try {
     const result = [];
     for (const node of element.childNodes) {
       const text = (node.textContent || '').replace(/ /g, ' ');
-      const margin = node.nodeType === 1 ? node.style.marginLeft || '' : '';
+      const margin = node.nodeType === 1 ? node.style.marginLeft || (node.style.marginRight ? `R${node.style.marginRight}` : '') : '';
       if (text || node.nodeType === 1) result.push(margin ? `${margin}|${text}` : text);
     }
     return result.filter((line, index, all) => line || index < all.length - 1);
@@ -47,7 +47,8 @@ try {
   assert.ok(await body.evaluate(element => element.contains(document.activeElement) || element === document.activeElement), 'Tab keeps the focus in the body');
   await page.keyboard.press('Shift+Tab');
   assert.deepEqual(await lines(), ['24px|Line']);
-  await page.keyboard.press('Home');
+  // Home doesn't move to the line start on macOS, so place the caret directly.
+  await body.evaluate(element => getSelection().collapse(element.querySelector('div').firstChild, 0));
   await page.keyboard.press('Backspace');
   assert.deepEqual(await lines(), ['Line']);
 
@@ -83,6 +84,76 @@ try {
   await page.keyboard.type('x');
   assert.deepEqual(await lines(), ['1990 was a year', 'x']);
 
+  // Undo and redo reverse indentation steps, with typing around them intact.
+  const focusInBody = () => body.evaluate(element => element.contains(document.activeElement));
+  await reset();
+  await page.keyboard.type('Line');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.deepEqual(await lines(), ['Line'], 'undo removes the indentation');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  assert.deepEqual(await lines(), ['24px|Line'], 'redo puts it back');
+  // WebKit merges typing before and after the indent into one undo step, so
+  // this part only holds in Chromium.
+  if (engine === chromium) {
+    await page.keyboard.type(' more');
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.deepEqual(await lines(), ['24px|Line'], 'undo removes the typing first');
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.deepEqual(await lines(), ['Line'], 'then the indentation');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+  }
+  // Home doesn't move to the line start on macOS, so place the caret directly.
+  await body.evaluate(element => getSelection().collapse(element.querySelector('div').firstChild, 0));
+  await page.keyboard.press('Backspace');
+  assert.deepEqual(await lines(), ['Line']);
+  await editor.locator('.undo:not(.r)').first().dispatchEvent('mousedown');
+  assert.deepEqual(await lines(), ['24px|Line'], 'the Undo button reverses Backspace outdenting');
+
+  // Undo brings back the marker removed by ending a list.
+  await reset();
+  await page.keyboard.type('- Milk');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await lines(), ['- Milk']);
+  // WebKit undoes the whole typed list in one step, so check this in Chromium.
+  if (engine === chromium) {
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.deepEqual(await lines(), ['- Milk', '- ']);
+  }
+
+  // Keyboard users can leave the body: Shift+Tab with nothing to outdent, or
+  // Tab after Escape, moves focus instead of indenting.
+  await reset();
+  await page.keyboard.type('Plain');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focusInBody(), false, 'Shift+Tab on an unindented line moves focus');
+  await body.focus();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  assert.equal(await focusInBody(), false, 'Tab after Escape moves focus');
+  assert.deepEqual(await lines(), ['Plain'], 'neither indents');
+  await body.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await lines(), ['24px|Plain'], 'Tab indents again once you are back');
+
+  // Right-to-left lines are indented from their start, and keep it once saved.
+  await reset();
+  await page.keyboard.type('שלום עולם');
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await lines(), ['R24px|שלום עולם']);
+  await page.keyboard.press('Shift+Tab');
+  assert.deepEqual(await lines(), ['שלום עולם']);
+  await page.keyboard.press('Tab');
+  await editor.locator('.close-btn').first().click();
+  let saved = '';
+  for (let i = 0; i < 100 && !saved.includes('margin-right'); i++) {
+    saved = String((await fixture.sql('SELECT noteBody FROM notes ORDER BY id DESC LIMIT 1'))[0]?.noteBody || '');
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.match(saved, /margin-right:\s*24px/, `the server keeps the right-to-left indentation: ${saved}`);
+
   assert.deepEqual(errors, []);
-  console.log(`${engine.name()}: tab indentation, bullet and number continuation passed`);
+  console.log(`${engine.name()}: tab indentation, bullet and number continuation, undo, focus and right-to-left passed`);
 } finally { await browser?.close(); await fixture.close(); }

@@ -89,6 +89,7 @@
     "vertical-align": "^(?:baseline|sub|super|middle|top|bottom|text-top|text-bottom)$",
     "line-height": "^(?:normal|[0-9.]+(?:px|em|rem|%)?)$",
     "margin-left": "^[0-9.]+(?:px|em|rem|%)$",
+    "margin-right": "^[0-9.]+(?:px|em|rem|%)$",
     "padding-left": "^[0-9.]+(?:px|em|rem|%)$",
     "width": "^(?:auto|[0-9.]+(?:px|em|rem|%))$",
     "height": "^(?:auto|[0-9.]+(?:px|em|rem|%))$",
