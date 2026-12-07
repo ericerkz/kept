@@ -221,7 +221,7 @@ Kept remains free to self-host on any platform that supports Docker. Device-only
 - Quick share into Kept from the iOS share sheet.
 - On-device Smart Capture using Apple Intelligence.
 - Apple Watch companion app included with the iOS app from version 1.9.10, with no separate purchase. Browse pinned notes, checklists and binders, read notes, and tick off checklist items. Record a thought on your watch to turn it into a text note through your paired iPhone.
-- Siri can create notes without opening Kept on supported iPhones running iOS 27 or later. For example: **“Hey Siri, create a note in Kept called Weekend plans.”** You can also say **“Hey Siri, quick note in Kept”** and dictate the note when prompted.
+- Siri can create notes without opening Kept on supported iPhones running iOS 27 or later. For example: **“Hey Siri, create a note in Kept with a reminder to buy the groceries at 7pm tonight.”** You can also say **“Hey Siri, quick note in Kept”** and dictate the note when prompted.
 - Move device-only notes to a Kept server later.
 
 <p align="center">
