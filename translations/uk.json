@@ -721,6 +721,7 @@
     "offline_sync.a_queued_change_could_not_be_synchronized": "Не вдалося синхронізувати зміну з черги.",
     "offline_sync.change_refused": "Не вдалося зберегти зміну, її скасовано: {{reason}}",
     "offline_sync.changes_refused": "Не вдалося зберегти зміни ({{count}}), їх скасовано: {{reason}}",
+    "offline_sync.conflict_copy_explanation": "Kept зберіг цю копію, бо нотатку змінили на двох пристроях, перш ніж вони встигли синхронізуватися. Оригінальна нотатка містить іншу версію. Збережіть потрібне, а потім видаліть цю копію.",
     "offline_sync.local_workspace_is_not_ready": "Локальний робочий простір не готовий.",
     "offline_sync.no_active_offline_partition": "Немає активного офлайн-розділу.",
     "offline_sync.no_active_workspace": "Немає активного робочого простору.",

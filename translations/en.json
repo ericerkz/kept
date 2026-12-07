@@ -690,6 +690,7 @@
     "offline_sync.a_queued_change_could_not_be_synchronized": "A queued change could not be synchronized.",
     "offline_sync.change_refused": "A change could not be saved and was undone: {{reason}}",
     "offline_sync.changes_refused": "{{count}} changes could not be saved and were undone: {{reason}}",
+    "offline_sync.conflict_copy_explanation": "Kept saved this copy because this note was edited on two devices before they could sync. The original note has the other version. Keep what you need, then delete this copy.",
     "offline_sync.local_workspace_is_not_ready": "Local workspace is not ready.",
     "offline_sync.no_active_offline_partition": "No active offline partition.",
     "offline_sync.no_active_workspace": "No active workspace.",

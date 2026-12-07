@@ -27,6 +27,8 @@ export interface NoteI {
     linkCount?: number
     nextCursor?: string
     isCardPreview?: boolean
+    // A version of a note kept because another device's edit replaced it (#225).
+    syncConflict?: boolean
     hasMoreImages?: boolean
     hasAttachments?: boolean
     attachmentCount?: number

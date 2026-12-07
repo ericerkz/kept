@@ -12,6 +12,7 @@ import { createUuid } from '../utils/uuid';
 import { createDemoNotes, demoWelcomeText } from '../utils/demo-notes';
 import { CatalogItem, isPermanentRejection, MutationOutcome, NativeAction, ResourceChange, ResourceType, RESOURCE_STORES, Workspace } from '../interfaces/workspace';
 import takeoutSourceFields from '../../../shared/takeout-source-fields.json';
+import { noteContentKey } from '../utils/note-conflict';
 
 const takeoutSourceFieldSet = new Set<string>(takeoutSourceFields);
 const cleanNoteMetadata = (note: Record<string, any>) => Object.fromEntries(
@@ -62,6 +63,9 @@ export interface OutboxEntry {
   // For note saves: the server's checklist this save started from, so the
   // server can merge item by item instead of replacing the list (#208).
   baseCheckBoxes?: CheckboxI[];
+  // For note saves: the server version this save started from, and what it
+  // said, so a version lost to another device can be kept as a copy (#225).
+  base?: { operationId: string; contentKey: string };
 }
 
 type StoredResource<T> = {
@@ -293,6 +297,8 @@ export class OfflineStoreService {
     await this.atomic(['outbox', 'baseline'], async tx => {
       const baseCheckBoxes = type === 'note.upsert' ? await this.checklistBase(tx, partition, syncId) : undefined;
       if (baseCheckBoxes) entry.baseCheckBoxes = baseCheckBoxes;
+      const base = type === 'note.upsert' ? await this.noteBase(tx, partition, syncId) : undefined;
+      if (base) entry.base = base;
       tx.objectStore('outbox').put(entry);
     });
     return entry;
@@ -685,6 +691,17 @@ export class OfflineStoreService {
     return Array.isArray(base?.value?.checkBoxes) ? base.value.checkBoxes : undefined;
   }
 
+  // The server version a note save starts from (#225), chosen like the
+  // checklist base: the first still-queued save's, or the server's copy now.
+  private async noteBase(tx: IDBTransaction, partition: string, syncId: string): Promise<OutboxEntry['base']> {
+    const queued = await this.request<OutboxEntry[]>(tx.objectStore('outbox').index('partition').getAll(partition));
+    const earlier = queued.filter(entry => entry.type === 'note.upsert' && entry.syncId === syncId)
+      .sort((left, right) => left.createdAt - right.createdAt)[0];
+    if (earlier) return earlier.base;
+    const value = (await this.request<any>(tx.objectStore('baseline').get(`${partition}|note|${syncId}`)))?.value;
+    return value?.lwwOperationId ? { operationId: String(value.lwwOperationId), contentKey: noteContentKey(value) } : undefined;
+  }
+
   // A queued save over the server's copy. Its checklist is merged item by item
   // (as the server will), so items added elsewhere show while it waits (#208).
   private projectSave(value: any, op: OutboxEntry) {
@@ -928,9 +945,11 @@ export class OfflineStoreService {
       }
       if (meta.mode === 'server') {
         const baseCheckBoxes = type === 'note.upsert' ? await this.checklistBase(tx, partition, syncId) : undefined;
+        const base = type === 'note.upsert' ? await this.noteBase(tx, partition, syncId) : undefined;
         tx.objectStore('outbox').put({
           key: `${partition}|${stamp.operationId}`, partition, type, syncId, payload: outgoingPayload, lww: stamp,
-          operationId: stamp.operationId, createdAt: stamp.physicalMs, attempts: 0, ...(baseCheckBoxes ? { baseCheckBoxes } : {})
+          operationId: stamp.operationId, createdAt: stamp.physicalMs, attempts: 0, ...(baseCheckBoxes ? { baseCheckBoxes } : {}),
+          ...(base ? { base } : {})
         } satisfies OutboxEntry);
       }
       meta.revision++;

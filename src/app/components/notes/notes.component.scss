@@ -779,6 +779,13 @@
     }
   }
 
+  // A conflicted copy (#225) stands out until its text is edited.
+  &.sync-conflict:not(.selected) .note-main {
+    border-color: #d93025 !important;
+    border-style: dashed;
+    border-width: 2px;
+  }
+
   &.selected {
     z-index: 100;
 

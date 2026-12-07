@@ -61,3 +61,24 @@ for (const status of [400,403,404]) {
     assert.equal((await store.getNoteBySyncId(workspace.partition, 'shared')).noteBody, '<p>Keep this text</p>');
   });
 }
+
+// #225: a note save records the server version it started from, so the server
+// can tell whether it replaces an edit this device never saw.
+test('queued note saves record the server version they started from', async t => {
+  const store = createStore();
+  t.after(async () => { (await store.open()).close(); });
+  const workspace = await store.ensureServerWorkspace('note-base');
+  await store.reconcile(workspace, { snapshot: { note: [{ id: 9, syncId: 'groceries', noteTitle: 'Groceries', noteBody: 'Milk',
+    images: [], labels: [], attachments: [], lwwOperationId: 'server-1' }] }, cursor: 1 });
+  await store.commitMutation(workspace, 'note.upsert', 'groceries', { id: 9, syncId: 'groceries', noteTitle: 'Groceries', noteBody: 'Milk and' });
+  await store.commitMutation(workspace, 'note.upsert', 'groceries', { id: 9, syncId: 'groceries', noteTitle: 'Groceries', noteBody: 'Milk and eggs' });
+  const queued = await store.listOutbox(workspace.partition);
+  assert.equal(queued.length, 2);
+  for (const entry of queued) {
+    assert.equal(entry.base.operationId, 'server-1', 'every queued save starts from the version the first one saw');
+    assert.equal(entry.base.contentKey, JSON.stringify(['Groceries', 'Milk', 0]));
+  }
+  await store.commitMutation(workspace, 'note.upsert', 'new-note', { syncId: 'new-note', noteTitle: 'New', noteBody: '' });
+  assert.equal((await store.listOutbox(workspace.partition)).find(entry => entry.syncId === 'new-note').base, undefined,
+    'a note the server has not seen has no base');
+});

@@ -46,6 +46,7 @@ import { OfflineStoreService } from './offline-store.service';
 import { OfflineSyncService } from './offline-sync.service';
 import { UserPreferencesService } from './user-preferences.service';
 import { createUuid } from '../utils/uuid';
+import { conflictCopy, noteContentKey } from '../utils/note-conflict';
 
 const KeptDownloads = registerPlugin<KeptDownloadsPlugin>('KeptDownloads');
 
@@ -102,6 +103,10 @@ export class NotesService {
   ) {
     this.offlineSync.cacheChanged$.subscribe(change => {
       this.publishCachedNotes(this.searchQuery, change || undefined).catch(console.error);
+    });
+    // Keep a version of a note lost to an edit on another device as a copy (#225).
+    this.offlineSync.conflictCopies$?.subscribe(note => {
+      this.add(conflictCopy(note, uiText('offline_sync.conflict_copy_explanation')) as NoteI).catch(console.error);
     });
     this.authSubscription = this.auth.accessChanges$.subscribe(user => {
       const identity = `${this.offlineSync.partition}:${this.offlineSync.generation || ''}`;
@@ -585,6 +590,8 @@ export class NotesService {
       // as the server will, so the open editor knows the save is its own.
       const local = this.canonicalizeNoteMedia({ ...existing, ...object, sharedOrganization: existing.sharedOrganization, id, isCardPreview: false,
         lastEditorUserId: this.auth.currentUser?.id });
+      // A conflicted copy stops standing out once its text is edited (#225).
+      if (existing.syncConflict && noteContentKey(local) !== noteContentKey(existing)) local.syncConflict = false;
       const saved = await this.offlineSync.commit('note.upsert', existing.syncId, local);
       this.mergeNoteIntoList(saved);
       // The note and outgoing mutation are durable now. Closing the editor

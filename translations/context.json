@@ -2256,6 +2256,9 @@
     "offline_sync.changes_refused": [
       "src/app/services/offline-sync.service.ts"
     ],
+    "offline_sync.conflict_copy_explanation": [
+      "src/app/services/notes.service.ts"
+    ],
     "offline_sync.local_workspace_is_not_ready": [
       "src/app/services/offline-sync.service.ts"
     ],

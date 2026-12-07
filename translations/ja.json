@@ -690,6 +690,7 @@
     "offline_sync.a_queued_change_could_not_be_synchronized": "保留中の変更を同期できませんでした。",
     "offline_sync.change_refused": "変更を保存できなかったため、取り消しました：{{reason}}",
     "offline_sync.changes_refused": "{{count}}件の変更を保存できなかったため、取り消しました：{{reason}}",
+    "offline_sync.conflict_copy_explanation": "同期される前に2台のデバイスでこのメモが編集されたため、Keptがこのコピーを保存しました。元のメモにはもう一方のバージョンがあります。必要な内容を残してから、このコピーを削除してください。",
     "offline_sync.local_workspace_is_not_ready": "端末内のワークスペースの準備ができていません。",
     "offline_sync.no_active_offline_partition": "使用中のオフライン領域がありません。",
     "offline_sync.no_active_workspace": "使用中のワークスペースがありません。",

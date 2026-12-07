@@ -6151,9 +6151,13 @@ async function applySyncNoteMutation(userId, mutation) {
       await run('UPDATE notes SET checkBoxes = ?, updatedAt = ?, lastEditorUserId = ? WHERE id = ?',
         [JSON.stringify(merged), new Date().toISOString(), userId, existing.id]);
       await broadcastNoteChange(existing.id, 'updated');
-      return { ok: true, resourceType: 'note', syncId, id: existing.id, merged: true, payload: dbNoteToApi(await getAccessibleNote(existing.id, userId)) };
+      return { ok: true, resourceType: 'note', syncId, id: existing.id, merged: true, superseded: true, payload: dbNoteToApi(await getAccessibleNote(existing.id, userId)) };
     }
-    return { ok: true, skipped: true, resourceType: 'note', syncId, id: existing.id };
+    // Devices that say which version they started from get the stored one back,
+    // so they can keep their own as a conflicted copy instead of losing it (#225).
+    const current = type === 'note.upsert' && typeof mutation.baseOperationId === 'string'
+      ? await getAccessibleNote(existing.id, userId) : null;
+    return { ok: true, skipped: true, superseded: true, resourceType: 'note', syncId, id: existing.id, ...(current ? { current: dbNoteToApi(current) } : {}) };
   }
   if (type === 'note.delete') {
     const note = existing ? await getAccessibleNote(existing.id, userId) : null;
@@ -6235,6 +6239,12 @@ async function applySyncNoteMutation(userId, mutation) {
 
   const note = await getAccessibleNote(existing.id, userId);
   if (!note) return { ok: false, status: 403, error: 'Note not accessible.', syncId };
+  // Another device changed this note after the saving device last saw it. The
+  // newer save still wins; send back the version it replaces so that device
+  // can keep it as a conflicted copy (#225). Encrypted notes are left out.
+  const baseOperationId = typeof mutation.baseOperationId === 'string' ? mutation.baseOperationId : '';
+  const replaced = type === 'note.upsert' && baseOperationId && existing.lwwOperationId && existing.lwwOperationId !== baseOperationId
+    && existing.lwwDeviceId !== incomingStamp.deviceId && note.lockHash !== 'e2e:v1' ? dbNoteToApi(note) : undefined;
   const isOwner = note.ownerUserId === userId;
   const shouldPinForUser = Object.prototype.hasOwnProperty.call(payload, 'pinned')
     ? !!payload.pinned
@@ -6314,7 +6324,7 @@ async function applySyncNoteMutation(userId, mutation) {
   await syncNoteImagesForNote(note.id, note.ownerUserId, noteImageSource(noteData));
   await cleanupUnusedLabels(userId);
   await broadcastNoteChange(note.id, 'updated', undefined, { preserveStamp: true });
-  return { ok: true, resourceType: 'note', syncId, id: note.id, payload: dbNoteToApi(await getAccessibleNote(note.id, userId)) };
+  return { ok: true, resourceType: 'note', syncId, id: note.id, payload: dbNoteToApi(await getAccessibleNote(note.id, userId)), ...(replaced ? { replaced } : {}) };
 }
 
 async function applySyncReminderMutation(userId, mutation) {

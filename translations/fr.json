@@ -704,6 +704,7 @@
     "offline_sync.a_queued_change_could_not_be_synchronized": "Une modification en file d'attente n'a pas pu être synchronisée.",
     "offline_sync.change_refused": "Une modification n'a pas pu être enregistrée et a été annulée : {{reason}}",
     "offline_sync.changes_refused": "{{count}} modifications n'ont pas pu être enregistrées et ont été annulées : {{reason}}",
+    "offline_sync.conflict_copy_explanation": "Kept a enregistré cette copie, car cette note a été modifiée sur deux appareils avant qu'ils puissent se synchroniser. La note d'origine contient l'autre version. Gardez ce dont vous avez besoin, puis supprimez cette copie.",
     "offline_sync.local_workspace_is_not_ready": "L'espace de travail local n'est pas prêt.",
     "offline_sync.no_active_offline_partition": "Aucune partition hors ligne active.",
     "offline_sync.no_active_workspace": "Aucun espace de travail actif.",

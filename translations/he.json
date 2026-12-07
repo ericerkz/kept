@@ -704,6 +704,7 @@
     "offline_sync.a_queued_change_could_not_be_synchronized": "לא ניתן לסנכרן שינוי שממתין בתור.",
     "offline_sync.change_refused": "לא ניתן היה לשמור שינוי והוא בוטל: {{reason}}",
     "offline_sync.changes_refused": "לא ניתן היה לשמור {{count}} שינויים והם בוטלו: {{reason}}",
+    "offline_sync.conflict_copy_explanation": "Kept שמר את העותק הזה כי הפתק נערך בשני מכשירים לפני שהספיקו להסתנכרן. הפתק המקורי מכיל את הגרסה האחרת. שמרו את מה שצריך ואז מחקו את העותק הזה.",
     "offline_sync.local_workspace_is_not_ready": "סביבת העבודה המקומית אינה מוכנה.",
     "offline_sync.no_active_offline_partition": "אין מחיצה לא מקוונת פעילה.",
     "offline_sync.no_active_workspace": "אין סביבת עבודה פעילה.",

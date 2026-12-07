@@ -10,6 +10,7 @@ import { AuthService } from './auth.service';
 import { OfflineStoreService, OutboxEntry } from './offline-store.service';
 import { Workspace, ResourceType, ResourceChange, MutationOutcome, NativeAction } from '../interfaces/workspace';
 import { uiText } from '../i18n/messages';
+import { noteContentKey } from '../utils/note-conflict';
 
 export type NoteCacheChange = { noteSyncIds: string[]; positionsOnly?: boolean };
 
@@ -43,6 +44,9 @@ export class OfflineSyncService implements OnDestroy {
   readonly uploadRejectedMessage = "A photo or file couldn't be uploaded. It's kept on this device and tried again each time Kept syncs. Your other changes still sync.";
   // Why the last sync failed, as the server put it, for the sync status (#226).
   readonly lastError$ = new BehaviorSubject('');
+  // Versions of a note lost to an edit on another device, to keep as copies (#225).
+  readonly conflictCopies$ = new Subject<Record<string, any>>();
+  static readonly CONFLICT_COPY_MIN_WAIT_MS = 30_000;
   readonly cacheChanged$ = new Subject<NoteCacheChange | void>();
   private readonly apiUrl = environment.apiUrl;
   private readonly syncRequestTimeoutMs = 12000;
@@ -539,7 +543,9 @@ export class OfflineSyncService implements OnDestroy {
         payload: entry.payload,
         lww: entry.lww,
         // Lets the server merge this save's checklist item by item (#208).
-        ...(entry.baseCheckBoxes ? { baseCheckBoxes: entry.baseCheckBoxes } : {})
+        ...(entry.baseCheckBoxes ? { baseCheckBoxes: entry.baseCheckBoxes } : {}),
+        // Lets the server tell whether this device saw the version it replaces (#225).
+        ...(entry.base ? { baseOperationId: entry.base.operationId } : {})
       }))
     }, { headers: this.requestHeaders() })), this.syncRequestTimeoutMs);
     const workspace = this.activeContext?.workspace || await this.workspace();
@@ -553,6 +559,7 @@ export class OfflineSyncService implements OnDestroy {
     });
     const changed = await this.store.reconcile(workspace, { results, sent: entries, snapshot,
       cursor: response.snapshot?.cursor, serverTime: response.serverTime });
+    this.keepLostVersions(entries, results);
     if (changed) this.cacheChanged$.next(response.snapshot ? undefined : this.noteCacheChange(entries,results));
     const pendingIds = new Set((await this.store.listOutbox(workspace.partition)).map(entry=>entry.operationId));
     // reconcile drops only permanently refused changes (see
@@ -564,6 +571,38 @@ export class OfflineSyncService implements OnDestroy {
     if (refused.length) this.announceRefusedChanges(refused);
     const failed = results.find(result => !result.ok && pendingIds.has(result.operationId));
     if (failed) throw new Error(failed.error || 'A queued change could not be synchronized.');
+  }
+
+  // Two devices changed a note before they synced (#225). The newer save still
+  // wins; when the other one changed what the note says, keep it as a copy.
+  // Only for saves that waited at least 30 seconds to go out, as when this
+  // device was offline: people editing a shared note live save within
+  // seconds, and the newer edit keeps winning quietly there, as before.
+  private keepLostVersions(entries: OutboxEntry[], results: Array<MutationOutcome & Record<string, any>>) {
+    // Autosave queues several saves of one note; only its last one is kept.
+    const lost = new Map<string, Record<string, any>>();
+    entries.forEach((entry, index) => {
+      const result = results[index];
+      if (entry.type !== 'note.upsert' || !entry.base || !result?.ok) return;
+      if (!(Date.now() - Number(entry.createdAt) >= OfflineSyncService.CONFLICT_COPY_MIN_WAIT_MS)) return;
+      const saved = entry.payload as Record<string, any>;
+      if (saved?.['lockHash'] === 'e2e:v1') return;
+      const savedKey = noteContentKey(saved);
+      // This device's save lost: keep it if it changed what the note says and
+      // differs from the version that won.
+      const current = result['current'] || (result['superseded'] ? result['payload'] : undefined);
+      if (result['superseded'] && current && savedKey !== entry.base.contentKey && savedKey !== noteContentKey(current)) {
+        lost.set(entry.syncId, saved);
+      }
+      // This device's save won over a version it never saw: keep that version
+      // if it changed what the note says.
+      const replaced = result['replaced'];
+      if (replaced && replaced['lockHash'] !== 'e2e:v1') {
+        const replacedKey = noteContentKey(replaced);
+        if (replacedKey !== entry.base.contentKey && replacedKey !== savedKey) this.conflictCopies$.next(replaced);
+      }
+    });
+    for (const note of lost.values()) this.conflictCopies$.next(note);
   }
 
   private announceRefusedChanges(refused: MutationOutcome[]) {

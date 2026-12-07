@@ -668,6 +668,7 @@
     "offline_store.workspace_not_found": "Nie znaleziono przestrzeni roboczej.",
     "offline_sync.a_photo_or_file_couldn_t_be_uploaded_it_s_kept_on_this_device": "Nie udało się przesłać zdjęcia lub pliku. Pozostaje na tym urządzeniu, a Kept próbuje ponownie przy każdej synchronizacji. Pozostałe zmiany nadal się synchronizują.",
     "offline_sync.a_queued_change_could_not_be_synchronized": "Nie można zsynchronizować oczekującej w kolejce zmiany.",
+    "offline_sync.conflict_copy_explanation": "Kept zapisał tę kopię, ponieważ notatka została zmieniona na dwóch urządzeniach, zanim zdążyły się zsynchronizować. Oryginalna notatka zawiera drugą wersję. Zachowaj to, czego potrzebujesz, a następnie usuń tę kopię.",
     "offline_sync.local_workspace_is_not_ready": "Lokalna przestrzeń robocza nie jest gotowa.",
     "offline_sync.no_active_offline_partition": "Brak aktywnej partycji offline.",
     "offline_sync.no_active_workspace": "Brak aktywnej przestrzeni roboczej.",

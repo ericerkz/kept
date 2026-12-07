@@ -652,6 +652,7 @@
     "offline_store.workspace_not_found": "Arbeitsbereich nicht gefunden.",
     "offline_sync.a_photo_or_file_couldn_t_be_uploaded_it_s_kept_on_this_device": "Ein Foto oder eine Datei konnte nicht hochgeladen werden. Es bleibt auf diesem Gerät und wird bei jeder Synchronisierung erneut versucht. Deine anderen Änderungen werden weiterhin synchronisiert.",
     "offline_sync.a_queued_change_could_not_be_synchronized": "Eine vorgemerkte Änderung konnte nicht synchronisiert werden.",
+    "offline_sync.conflict_copy_explanation": "Kept hat diese Kopie gespeichert, weil die Notiz auf zwei Geräten bearbeitet wurde, bevor sie synchronisiert werden konnten. Die ursprüngliche Notiz enthält die andere Version. Behalte, was du brauchst, und lösche dann diese Kopie.",
     "offline_sync.local_workspace_is_not_ready": "Der lokale Arbeitsbereich ist nicht bereit.",
     "offline_sync.no_active_offline_partition": "Keine aktive Offline-Partition.",
     "offline_sync.no_active_workspace": "Kein aktiver Arbeitsbereich.",

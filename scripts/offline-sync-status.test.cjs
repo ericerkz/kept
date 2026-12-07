@@ -18,6 +18,12 @@ class HttpErrorResponse extends Error {
 }
 const failure = status => rx.throwError(() => new HttpErrorResponse({ status }));
 const settle = () => new Promise(resolve => setImmediate(resolve));
+function loadNoteConflict() {
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/app/utils/note-conflict.ts'), 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { exports });
+  return exports;
+}
 
 function harness(t, platform = 'web', initiallyOnline = true) {
   const clock = {
@@ -119,6 +125,7 @@ function harness(t, platform = 'web', initiallyOnline = true) {
     require(name) {
     if (name.endsWith('/i18n/messages')) return require('../test-support/i18n.cjs');
   if(name.endsWith('/note-images'))return require('../test-support/note-images.cjs').loadNoteImages();
+    if (name.endsWith('/note-conflict')) return loadNoteConflict();
       if (name === '@angular/core') return { Injectable: () => target => target };
       if (name === '@angular/common/http') return { HttpErrorResponse, HttpEventType };
       if (name === '@capacitor/core') return {
@@ -635,6 +642,75 @@ test('an offline failure while sending still skips the pull', async t => {
   assert.equal(h.service.state$.value, 'offline');
   assert.ok(!h.requests.some(request => request.url === '/api/sync/changes'), 'no pull is attempted during an outage');
   assert.equal(h.service.lastError$.value, '');
+});
+
+// #225: when two devices change a note before they sync, the newer save still
+// wins, and the losing version is kept as a copy if it changed what the note says.
+async function conflictRun(t, saves, result, waitedMs = 60000) {
+  const h = harness(t, 'android');
+  await h.login();
+  const { noteContentKey } = loadNoteConflict();
+  const base = { operationId: 'server-1', contentKey: noteContentKey({ noteTitle: 'Groceries', noteBody: 'Milk', images: [] }) };
+  for (const payload of saves) {
+    await h.store.enqueue(h.service.partition, 'note.upsert', 'groceries', { noteTitle: 'Groceries', images: [], ...payload }, h.store.nextStamp());
+    Object.assign(h.queued.at(-1), { base, createdAt: h.clock.now - waitedMs });
+  }
+  const copies = [];
+  h.service.conflictCopies$.subscribe(note => copies.push(note));
+  h.requests.length = 0;
+  h.respond((method, _url, body) => rx.of(method === 'POST'
+    ? { results: body.mutations.map(entry => ({ operationId: entry.operationId, ok: true, ...result })), serverTime: h.clock.now }
+    : { changes: [], cursor: 2, hasMore: false, serverTime: h.clock.now }));
+  await h.service.syncNow();
+  return { h, copies };
+}
+
+test('a save that lost to a newer edit elsewhere is kept as a copy when its text changed', async t => {
+  const { h, copies } = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { skipped: true, superseded: true, current: { noteTitle: 'Groceries', noteBody: 'Milk', images: [{ url: '/api/uploads/images/a.jpg' }] } });
+  assert.equal(h.requests.find(request => request.url.endsWith('/sync/mutations')).body.mutations[0].baseOperationId, 'server-1',
+    'the server is told which version the save started from');
+  assert.deepEqual(copies.map(note => note.noteBody), ['Milk and eggs']);
+  assert.equal(h.service.state$.value, 'saved');
+});
+
+test('a losing save that only changed the colour, or matches the winner, makes no copy', async t => {
+  let run = await conflictRun(t, [{ noteBody: 'Milk', bgColor: 'red' }],
+    { skipped: true, superseded: true, current: { noteTitle: 'Groceries', noteBody: 'Milk and bread', images: [] } });
+  assert.equal(run.copies.length, 0, 'the text was never changed on this device');
+  run = await conflictRun(t, [{ noteBody: 'Milk and bread' }],
+    { skipped: true, superseded: true, current: { noteTitle: 'Groceries', noteBody: '<div>Milk and bread</div>', images: [] } });
+  assert.equal(run.copies.length, 0, 'both devices made the same change');
+});
+
+test('several queued saves of one note that all lost make a single copy of the latest', async t => {
+  const { copies } = await conflictRun(t, [{ noteBody: 'Milk and' }, { noteBody: 'Milk and eggs' }],
+    { skipped: true, superseded: true, current: { noteTitle: 'Groceries', noteBody: 'Milk', images: [{ url: '/a.jpg' }] } });
+  assert.deepEqual(copies.map(note => note.noteBody), ['Milk and eggs']);
+});
+
+test('saves sent within seconds, as when people edit a shared note live, never make copies', async t => {
+  let run = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { skipped: true, superseded: true, current: { noteTitle: 'Groceries', noteBody: 'Milk and bread', images: [] } }, 2000);
+  assert.equal(run.copies.length, 0, 'a save that lost a live race stays last-write-wins');
+  run = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { replaced: { noteTitle: 'Groceries', noteBody: 'Milk and bread', images: [] } }, 2000);
+  assert.equal(run.copies.length, 0, 'a save that won a live race stays last-write-wins');
+  run = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { replaced: { noteTitle: 'Groceries', noteBody: 'Milk and bread', images: [] } }, 30000);
+  assert.equal(run.copies.length, 1, 'from 30 seconds of waiting, as when offline, the copy is kept');
+});
+
+test('a save that replaced an unseen edit from another device keeps that edit as a copy', async t => {
+  let run = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { replaced: { noteTitle: 'Groceries', noteBody: 'Milk and bread', images: [] } });
+  assert.deepEqual(run.copies.map(note => note.noteBody), ['Milk and bread']);
+  run = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { replaced: { noteTitle: 'Groceries', noteBody: 'Milk', images: [], bgColor: 'blue' } });
+  assert.equal(run.copies.length, 0, 'the other device only changed the colour');
+  run = await conflictRun(t, [{ noteBody: 'Milk and eggs' }],
+    { replaced: { noteTitle: 'Groceries', noteBody: 'Milk', images: [{ url: '/api/uploads/images/a.jpg' }] } });
+  assert.equal(run.copies.length, 1, 'an image added elsewhere is kept');
 });
 
 test('a photo or file missing or unreadable on the device is set aside instead of stopping sync', async t => {
