@@ -525,7 +525,7 @@ Useful scripts:
 
 ## Translations
 
-Kept currently supports **English, French (Français), German (Deutsch), Hebrew (עברית), Polish (Polski), and Ukrainian (Українська)**. Translation coverage varies by language and platform; messages that haven’t been translated yet use English.
+Kept currently supports **English, French (Français), German (Deutsch), Hebrew (עברית), Japanese (日本語), Polish (Polski), and Ukrainian (Українська)**. Translation coverage varies by language and platform; messages that haven’t been translated yet use English.
 
 Help translate Kept’s web/in-app UI and native Android/iOS screens together in this repository. New languages and improvements to existing translations are welcome. See the [translation contribution guide](translations/README.md).
 
