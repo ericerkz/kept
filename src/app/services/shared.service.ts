@@ -93,6 +93,9 @@ export class SharedService {
           await this.createExampleNotes()
         }
         this.Notes.load().catch(console.error)
+        // Binders (with received shared ones) come from the offline cache;
+        // a sync with no changes doesn't reload them, so load them here.
+        this.binders.load().catch(console.error)
         if (navigator.onLine) this.Labels.load().catch(console.error)
       } else {
         // Logout: clear the in-memory mirror so the next user doesn't
