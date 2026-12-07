@@ -910,7 +910,7 @@
     "settings.ics_feed": "ICSフィード",
     "settings.import_failed_if_this_is_a_large_takeout_zip_try_importing_direct": "インポートに失敗しました。TakeoutのZIPが大きい場合は、LANやSSHで直接接続するか、プロキシのアップロード上限を引き上げます。",
     "settings.import_from_google_keep": "Google Keepからインポート",
-    "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "インポートのアップロードがKeptに到達しませんでした。大容量のTakeout ZIPファイルは、Keptが読み取る前にCloudflare、Nginx、またはその他のプロキシによってブロックされる場合があります。LANやSSHで直接接続してインポートしてください。",
+    "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "インポートのアップロードがKeptに到達しなかったか、完了前に中断されました。大きなTakeoutのZIPは、Cloudflare、Nginx、またはその他のプロキシにブロックされたか、アップロードが止まったか、1時間以上かかった可能性があります。より速い接続で再試行するか、LANやSSHで直接接続してインポートしてください。",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "Google Takeoutで書き出したメモを取り込みます。色、画像、リンク、チェックリスト、ラベルは可能な限り保持されます。プロキシやCDNにアップロード上限がある場合、大容量のデータを取り込むにはLANやSSHで直接接続する必要があります。",
     "settings.imported": "インポート済み",
     "settings.importing": "インポート中…",

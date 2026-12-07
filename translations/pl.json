@@ -888,7 +888,7 @@
     "settings.ics_feed": "Kanał ICS",
     "settings.import_failed_if_this_is_a_large_takeout_zip_try_importing_direct": "Import nie powiódł się. Jeśli to duży plik ZIP z Takeout, spróbuj zaimportować go bezpośrednio przez LAN/SSH lub zwiększ limit przesyłania na proxy.",
     "settings.import_from_google_keep": "Importuj z Google Keep",
-    "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "Przesyłany plik importu nie dotarł do Kept. Duże archiwa ZIP z Takeout mogą być blokowane przez Cloudflare, Nginx lub inne proxy, zanim odczyta je Kept. Spróbuj zaimportować bezpośrednio przez LAN/SSH.",
+    "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "Przesyłany plik importu nie dotarł do Kept lub przesyłanie zostało przerwane przed ukończeniem. Duże archiwa ZIP z Takeout mogą być blokowane przez Cloudflare, Nginx lub inne proxy albo przesyłanie mogło się zawiesić lub trwać dłużej niż godzinę. Spróbuj ponownie przy szybszym połączeniu lub zaimportuj bezpośrednio przez LAN/SSH.",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "Importuj notatki z eksportu Google Takeout. Kolory, obrazy, linki, listy kontrolne i etykiety są zachowywane tam, gdzie to możliwe. Duże importy mogą wymagać bezpośredniego połączenia LAN/SSH, jeśli proxy lub CDN ogranicza rozmiar przesyłanych plików.",
     "settings.imported": "Zaimportowano",
     "settings.importing": "Importowanie…",

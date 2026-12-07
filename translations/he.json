@@ -924,7 +924,7 @@
     "settings.ics_feed": "הזנת ICS",
     "settings.import_failed_if_this_is_a_large_takeout_zip_try_importing_direct": "הייבוא נכשל. אם זה קובץ ZIP גדול של Takeout, כדאי לנסות לייבא ישירות דרך LAN/SSH או להגדיל את מגבלת ההעלאה של הפרוקסי.",
     "settings.import_from_google_keep": "ייבוא מ-Google Keep",
-    "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "העלאת הייבוא לא הגיעה אל Kept. ייתכן שקובצי ZIP גדולים של Takeout נחסמים על ידי Cloudflare, Nginx או פרוקסי אחר לפני ש-Kept יכול לקרוא אותם. כדאי לנסות לייבא ישירות דרך LAN/SSH.",
+    "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "העלאת הייבוא לא הגיעה אל Kept או שנקטעה לפני שהסתיימה. ייתכן שקובצי ZIP גדולים של Takeout נחסמים על ידי Cloudflare, Nginx או פרוקסי אחר, או שההעלאה נתקעה או נמשכה יותר משעה. כדאי לנסות שוב בחיבור מהיר יותר או לייבא ישירות דרך LAN/SSH.",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "ייבוא הפתקים שלכם מייצוא של Google Takeout. צבעים, תמונות, קישורים, רשימות ותוויות נשמרים ככל האפשר. ייבוא גדול עשוי לדרוש חיבור ישיר דרך LAN/SSH אם הפרוקסי או ה-CDN שלכם מגבילים את גודל ההעלאה.",
     "settings.imported": "יובאו",
     "settings.importing": "מייבא…",
