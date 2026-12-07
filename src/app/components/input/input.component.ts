@@ -1383,7 +1383,9 @@ export class InputComponent implements OnInit {
   private applyCboxIndentLevel(index: number, indentLevel: number, options: { commit?: boolean }) {
     const next = reindentChecklistItems(this.checkBoxes, index, indentLevel, this.indentOptions())
     if (next === this.checkBoxes) return false
-    if (options.commit !== false) this.pushCboxHistorySnapshot()
+    // Callers have just read the rows from the page (syncCboxDomIntoModel),
+    // so record them as they are rather than reading every row again.
+    if (options.commit !== false) this.pushCboxHistorySnapshot(this.checkBoxes)
     this.checkBoxes = next
     this.noteToEdit.checkBoxes = this.checkBoxes
     this.cd.detectChanges()
@@ -1468,8 +1470,8 @@ export class InputComponent implements OnInit {
     this.checkBoxes = this.currentCheckBoxesForSave(false)
   }
 
-  private pushCboxHistorySnapshot() {
-    const snapshot = this.cloneCheckBoxes(this.currentCheckBoxesForSave(false))
+  private pushCboxHistorySnapshot(rows: CheckboxI[] = this.currentCheckBoxesForSave(false)) {
+    const snapshot = this.cloneCheckBoxes(rows)
     this.cboxTextDirty = false
     const previous = this.cboxHistory[this.cboxHistoryIndex]
     if (previous && JSON.stringify(previous) === JSON.stringify(snapshot)) return
