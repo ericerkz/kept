@@ -3001,7 +3001,150 @@ export class InputComponent implements OnInit {
     this.onNoteBodyInput(body)
   }
 
+  // ── Indentation and bullets in the note body ────────────────────────────
+  // Tab/Shift+Tab indents the line via margin-left (allowed by the sanitiser),
+  // Enter keeps the indentation and continues "- " or "1. " / "1) " (counting up) on the next line,
+  // Backspace at the start of a line removes one indentation level.
+  private static readonly BODY_INDENT_PX = 24
+  private static readonly BODY_MAX_INDENT = 8
+  private static readonly INDENTABLE_BLOCKS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
+  private static readonly OTHER_BLOCKS = new Set(['UL', 'OL', 'PRE', 'TABLE', 'HR'])
+  private static readonly BULLET_PATTERN = /^[\s\u00a0]*(?:([-*•])|(\d{1,9})([.)]))[\s\u00a0]/
+
+  private isLineBlock(node: Node): node is HTMLElement {
+    return node.nodeType === 1 && InputComponent.INDENTABLE_BLOCKS.has((node as Element).nodeName)
+  }
+
+  private isOtherBlock(node: Node): boolean {
+    return node.nodeType === 1 && InputComponent.OTHER_BLOCKS.has((node as Element).nodeName)
+  }
+
+  private topLevelChild(body: HTMLElement, node: Node): Node | undefined {
+    let current: Node | null = node
+    while (current && current.parentNode !== body) current = current.parentNode
+    return current || undefined
+  }
+
+  /** Consecutive text nodes/inline elements without a block element that `top` belongs to. */
+  private inlineRun(body: HTMLElement, top: Node): Node[] {
+    const isBlock = (node: Node) => this.isLineBlock(node) || this.isOtherBlock(node)
+    let first: Node = top
+    while (first.previousSibling && !isBlock(first.previousSibling)) first = first.previousSibling
+    const run: Node[] = []
+    for (let node: Node | null = first; node && !isBlock(node); node = node.nextSibling) run.push(node)
+    return run
+  }
+
+  /** Wraps loose lines directly in the note body in a div so they can carry an indentation. */
+  private wrapBareLines(body: HTMLElement, selection: Selection) {
+    const anchor = [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset] as const
+    let run: Node[] = []
+    const flush = () => {
+      if (run.some(node => node.nodeType !== 3 || (node.textContent || '').length)) {
+        const wrapper = document.createElement('div')
+        body.insertBefore(wrapper, run[0])
+        run.forEach(node => wrapper.append(node))
+      }
+      run = []
+    }
+    for (const node of Array.from(body.childNodes)) {
+      if (this.isLineBlock(node) || this.isOtherBlock(node)) flush()
+      else run.push(node)
+    }
+    flush()
+    if (anchor[0] && anchor[2]) selection.setBaseAndExtent(anchor[0], anchor[1], anchor[2], anchor[3])
+  }
+
+  private bodyIndentLevel(line: HTMLElement): number {
+    const px = parseFloat(line.style.marginLeft || '0')
+    return Number.isFinite(px) && px > 0 ? Math.round(px / InputComponent.BODY_INDENT_PX) : 0
+  }
+
+  private setBodyIndentLevel(line: HTMLElement, level: number) {
+    const clamped = Math.max(0, Math.min(InputComponent.BODY_MAX_INDENT, level))
+    if (clamped) line.style.marginLeft = `${clamped * InputComponent.BODY_INDENT_PX}px`
+    else {
+      line.style.removeProperty('margin-left')
+      if (!line.getAttribute('style')) line.removeAttribute('style')
+    }
+  }
+
+  private bodyEditShortcut(event: KeyboardEvent): boolean {
+    const { key } = event
+    if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return false
+    if (key !== 'Tab' && key !== 'Enter' && key !== 'Backspace') return false
+    if (event.shiftKey && key !== 'Tab') return false
+    const selection = window.getSelection()
+    if (!selection?.rangeCount) return false
+    const range = selection.getRangeAt(0)
+    const element = range.startContainer.nodeType === 1 ? range.startContainer as HTMLElement : range.startContainer.parentElement
+    if (!element || element.closest('pre, code, table, ul, ol, .kept-code-input')) return false
+    const body = this.bodyContaining(element)
+    if (!body || !(event.target instanceof Node) || !body.contains(event.target as Node)) return false
+
+    if (key === 'Tab') {
+      event.preventDefault()
+      this.wrapBareLines(body, selection)
+      const current = selection.getRangeAt(0)
+      const first = this.topLevelChild(body, current.startContainer)
+      const last = this.topLevelChild(body, current.endContainer)
+      if (!first || !last) return true
+      const lines: HTMLElement[] = []
+      let inRange = false
+      for (const child of Array.from(body.childNodes)) {
+        if (child === first) inRange = true
+        if (inRange && this.isLineBlock(child)) lines.push(child)
+        if (child === last) break
+      }
+      for (const line of lines) this.setBodyIndentLevel(line, this.bodyIndentLevel(line) + (event.shiftKey ? -1 : 1))
+      this.onNoteBodyInput(body)
+      return true
+    }
+
+    if (!selection.isCollapsed) return false
+    const top = this.topLevelChild(body, range.startContainer)
+    if (!top) return false
+
+    if (key === 'Backspace') {
+      if (!this.isLineBlock(top) || !this.bodyIndentLevel(top)) return false
+      const before = document.createRange()
+      before.selectNodeContents(top)
+      before.setEnd(range.startContainer, range.startOffset)
+      if (before.toString().length || before.cloneContents().querySelector('img')) return false
+      event.preventDefault()
+      this.setBodyIndentLevel(top, this.bodyIndentLevel(top) - 1)
+      this.onNoteBodyInput(body)
+      return true
+    }
+
+    // Enter: continue the bullet or number (an empty marker line ends the list).
+    const lineNodes = this.isLineBlock(top) ? [top] : this.inlineRun(body, top)
+    if (lineNodes.some(node => node.nodeType === 1 && (node as Element).querySelector?.('img, pre, .editor-link-preview-slot'))) return false
+    const text = lineNodes.map(node => node.textContent || '').join('')
+    const marker = InputComponent.BULLET_PATTERN.exec(text)
+    if (!marker) return false
+    const before = document.createRange()
+    before.setStartBefore(lineNodes[0])
+    before.setEnd(range.startContainer, range.startOffset)
+    if (before.toString().length < marker[0].length) return false
+    event.preventDefault()
+    if (!text.slice(marker[0].length).trim()) {
+      // Empty marker line: remove the marker, keep the line empty.
+      const line = this.isLineBlock(top) ? top : (this.wrapBareLines(body, selection), this.topLevelChild(body, range.startContainer) as HTMLElement)
+      if (line) {
+        line.replaceChildren(document.createElement('br'))
+        selection.collapse(line, 0)
+      }
+      this.onNoteBodyInput(body)
+      return true
+    }
+    document.execCommand('insertParagraph')
+    document.execCommand('insertText', false, `${marker[1] ?? `${Number(marker[2]) + 1}${marker[3]}`} `)
+    return true
+  }
+
   codeShortcut(event: KeyboardEvent) {
+    if (this.bodyEditShortcut(event)) return
     if (event.defaultPrevented || (event.target instanceof HTMLElement && event.target.closest('pre.kept-code')) || event.key !== 'Enter' || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     const selection = window.getSelection()
     if (!selection?.rangeCount || !selection.isCollapsed) return
