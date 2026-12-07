@@ -289,8 +289,10 @@ h1 { margin-bottom: 0; }
   border: 1px solid #5f6368;
   border-radius: 6px;
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: 100%;
   padding: 3px;
 
   button {
@@ -299,11 +301,13 @@ h1 { margin-bottom: 0; }
     border-radius: 4px;
     color: #bdc1c6;
     cursor: pointer;
+    flex: 1 1 auto;
     font-family: 'Google Sans', Roboto, Arial, sans-serif;
     font-size: 12px;
     font-weight: 600;
     min-height: 30px;
     padding: 0 10px;
+    white-space: nowrap;
 
     &.active {
       background: #fbbc04;

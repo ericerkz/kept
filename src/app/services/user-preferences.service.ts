@@ -2,11 +2,14 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from './auth.service';
 
+export type NotePreviewTextSize = 'compact' | 'default' | 'large' | 'extra-large' | 'huge';
+export const NOTE_PREVIEW_TEXT_SIZES: readonly NotePreviewTextSize[] = ['compact', 'default', 'large', 'extra-large', 'huge'];
+
 export interface UserPreferences {
   useTwentyFourHourTime: boolean;
   moveCompletedChecklistItemsToBottom: boolean;
   richLinkPreviews: boolean;
-  notePreviewTextSize: 'compact' | 'default' | 'large';
+  notePreviewTextSize: NotePreviewTextSize;
   showPastReminders: boolean;
   defaultNoteColor: string;
 }
@@ -88,8 +91,10 @@ export class UserPreferencesService {
     }
   }
 
-  private normalizeNotePreviewTextSize(value: unknown): UserPreferences['notePreviewTextSize'] {
-    return value === 'compact' || value === 'large' ? value : 'default';
+  private normalizeNotePreviewTextSize(value: unknown): NotePreviewTextSize {
+    return (NOTE_PREVIEW_TEXT_SIZES as readonly string[]).includes(value as string)
+      ? value as NotePreviewTextSize
+      : 'default';
   }
 
   private apply(patch: Partial<UserPreferences>) {

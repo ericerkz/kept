@@ -1,5 +1,41 @@
 @use '../../../assets/scss/drawing-paper' as paper;
 
+:host {
+  --editor-title-size: 1rem;
+  --editor-title-line-height: 1.5rem;
+  --editor-body-size: 0.875rem;
+  --editor-body-line-height: 1.25rem;
+  --editor-cbox-size: 1rem;
+  --editor-cbox-line-height: 1.5rem;
+}
+
+:host(.preview-text-large) {
+  --editor-title-size: 1.08rem;
+  --editor-title-line-height: 1.58rem;
+  --editor-body-size: 0.95rem;
+  --editor-body-line-height: 1.34rem;
+  --editor-cbox-size: 1.08rem;
+  --editor-cbox-line-height: 1.58rem;
+}
+
+:host(.preview-text-extra-large) {
+  --editor-title-size: 1.25rem;
+  --editor-title-line-height: 1.75rem;
+  --editor-body-size: 1.15rem;
+  --editor-body-line-height: 1.6rem;
+  --editor-cbox-size: 1.25rem;
+  --editor-cbox-line-height: 1.75rem;
+}
+
+:host(.preview-text-huge) {
+  --editor-title-size: 1.5rem;
+  --editor-title-line-height: 2rem;
+  --editor-body-size: 1.4rem;
+  --editor-body-line-height: 1.9rem;
+  --editor-cbox-size: 1.5rem;
+  --editor-cbox-line-height: 2rem;
+}
+
 .main-container {
   border-radius: 8px;
   margin: 24px auto 16px auto;
@@ -34,9 +70,9 @@
     box-sizing: border-box;
     text-align: left;
     font-family: "Google Sans Light 2", Roboto, "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif;
-    font-size: 1rem;
-    line-height: 24px;
-    height: 46px;
+    font-size: var(--editor-title-size);
+    line-height: var(--editor-title-line-height);
+    height: max(46px, calc(var(--editor-title-line-height) + 20px));
     width: 100%;
     background-color: #202124;
     border: 1px solid #5f6368;
@@ -216,14 +252,11 @@
       box-sizing: border-box;
       padding: 10px 56px 10px 16px;
       margin-top: 0;
-      font-size: 1.35rem; // larger title like Keep mobile
-      font-weight: 400;
-
       letter-spacing: 0.00625em;
       font-family: "Google Sans", Roboto, "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif;
-      font-size: 1rem;
+      font-size: var(--editor-title-size);
       font-weight: 500;
-      line-height: 1.5rem;
+      line-height: var(--editor-title-line-height);
       white-space: pre-wrap;
       word-wrap: break-word;
       overflow-wrap: anywhere;
@@ -249,9 +282,9 @@
       color: inherit;
       letter-spacing: 0.01428571em;
       font-family: Roboto, Arial, sans-serif;
-      font-size: 0.875rem;
+      font-size: var(--editor-body-size);
       font-weight: 400;
-      line-height: 1.25rem;
+      line-height: var(--editor-body-line-height);
       min-height: 46px;
       padding: 13px 16px 12px 16px;
       // No inner max-height: the editing modal's outer .note-container is
@@ -1271,11 +1304,10 @@
       max-height: none;
       min-height: 60vh;
       padding-bottom: 80px; // extra space at bottom
-      // iOS Safari auto-zooms inputs whose font-size is < 16px. Bump the body
-      // editor (and any inline cbox edits) to 16px on mobile so opening/closing
-      // a note doesn't leave the page zoomed-in.
-      font-size: 16px;
-      line-height: 1.4;
+      // iOS Safari auto-zooms inputs whose font-size is < 16px. Keep at least
+      // 16px on mobile so opening/closing a note doesn't leave the page zoomed-in.
+      font-size: max(16px, var(--editor-body-size));
+      line-height: var(--editor-body-line-height);
     }
 
     .note-main .note-container.has-checklist .note-body {
@@ -1349,12 +1381,18 @@
     }
 
     .note-main [contenteditable] {
-      font-size: 16px;
+      font-size: max(16px, var(--editor-body-size));
+    }
+
+    .note-main .note-title {
+      font-size: max(16px, var(--editor-title-size));
+      line-height: var(--editor-title-line-height);
     }
 
     .note-main .cbox-note,
     .note-main .cbox-input {
-      font-size: 16px;
+      font-size: max(16px, var(--editor-cbox-size));
+      line-height: var(--editor-cbox-line-height);
     }
 
     .icons-container, .pin-icon {
