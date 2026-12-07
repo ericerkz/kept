@@ -132,7 +132,8 @@ async function fixture(local = false) {
   if (local) { workspace.mode = 'local'; await store.saveWorkspace(workspace); }
   const original = await store.commitMutation(workspace, 'note.upsert', 'saved-note', { id: 42, noteTitle: 'Title', noteBody: 'Before', images: [], labels: [] });
   const service = Object.create(Notes.prototype);
-  Object.assign(service, { offlineStore: store, offlineSync: { writesLocally: true, partition: workspace.partition, generation: workspace.generation,
+  // Saves record who made them (lastEditorUserId), as the signed-in app does.
+  Object.assign(service, { auth: { currentUser: { id: 7 } }, offlineStore: store, offlineSync: { writesLocally: true, partition: workspace.partition, generation: workspace.generation,
     commit: (type, syncId, note) => store.commitMutation(workspace, type, syncId, note) },
     cachedOrLoadedNote: async () => original, canonicalizeNoteMedia: note => note,
     localReminderRefreshQueue: Promise.resolve(), mergeNoteIntoList: note => { service.published = note; },
