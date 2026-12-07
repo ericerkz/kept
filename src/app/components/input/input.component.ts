@@ -5340,6 +5340,10 @@ export class InputComponent implements OnInit {
           this.activeEditors = (data.editors || []).filter((e: any) => e.id !== this.auth.currentUser?.id);
         }
       });
+      // notesList$ replays the current list on subscribe, before innerData()
+      // below records the opened note. That copy is the note being opened,
+      // not an edit from elsewhere, so don't apply it as one.
+      this.lastExternalUpdateSnapshot = JSON.stringify([this.noteToEdit.updatedAt, this.noteSaveSnapshot(this.noteToEdit)]);
       this.notesListSubscription = this.notesService.notesList$.subscribe(notes => {
         if (!notes) return;
         const updatedNote = notes.find(n => n.id === this.noteToEdit.id);
