@@ -36,6 +36,12 @@
       "name": "Ukrainian",
       "nativeName": "Українська",
       "direction": "ltr"
+    },
+    {
+      "code": "ja",
+      "name": "Japanese",
+      "nativeName": "日本語",
+      "direction": "ltr"
     }
   ]
 }
