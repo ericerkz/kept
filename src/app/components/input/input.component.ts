@@ -5445,7 +5445,10 @@ export class InputComponent implements OnInit {
   private noteTimestampCache?: { key: string; value: { edited: string; editedIso: string; created: string; createdIso: string } };
 
   get noteTimestamps() {
-    const current = this.notesService.notesList$.value?.find(note => note.id === this.currentNoteId());
+    // currentNoteId() can scan the whole list for a new note, so resolve it once
+    // instead of per element; otherwise this getter is O(n²) on every render.
+    const currentId = this.currentNoteId();
+    const current = this.notesService.notesList$.value?.find(note => note.id === currentId);
     const updatedAt = current?.updatedAt || this.noteToEdit.updatedAt;
     const createdAt = current?.createdAt || this.noteToEdit.createdAt;
     const locale = uiLocale();
