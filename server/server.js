@@ -5660,6 +5660,7 @@ app.post('/api/uploads/images', requireAuth, upload.single('image'), asyncRoute(
     }
     if (result.error) {
       storageQuota.remove(req.file.path).catch(() => undefined);
+      console.warn('Image upload refused:', result.status, result.error);
       return res.status(result.status).json({ error: result.error });
     }
     if (result.status !== 201) storageQuota.remove(req.file.path).catch(() => undefined);
@@ -5825,7 +5826,10 @@ app.post('/api/notes/:noteId/attachments', requireAuth, uploadAttachment.single(
     throw error;
   }
   if (!result.fileRetained) storageQuota.remove(req.file.path).catch(() => undefined);
-  if (result.error) return res.status(result.status).json({ error: result.error });
+  if (result.error) {
+    console.warn('Attachment upload refused:', result.status, result.error);
+    return res.status(result.status).json({ error: result.error });
+  }
   res.status(result.status).json(result.payload);
 }));
 
@@ -6704,6 +6708,9 @@ app.post('/api/sync/mutations', requireAuth, asyncRoute(async (req, res) => {
   for (const { mutation, index } of ordered) {
     try {
       results[index] = await executeSyncMutation(req.user.id, mutation);
+      // A refused change stays queued on the device and is resent each sync,
+      // so say which kind and why (never its content) (#226).
+      if (results[index]?.ok === false) console.warn('Sync change refused:', mutation.type, results[index].status || '', results[index].error || '');
     } catch (error) {
       console.error('Sync mutation failed:', error);
       results[index] = { ok: false, status: error.status || 500, ...(error.code === 'STORAGE_QUOTA_EXCEEDED' ? {code:error.code} : {}), error: error.message || 'Sync mutation failed.', type: mutation.type };

@@ -561,7 +561,7 @@ const syncsEverythingElse = (h, cursor) => (method, url, body) => url.includes('
 
 for (const platform of ['web', 'ios']) {
   for (const type of ['image.upload', 'attachment.upload']) {
-    for (const status of [400, 413, 415, 422]) {
+    for (const status of [400, 409, 410, 413, 415, 422]) {
       test(`${platform}: a ${status} on ${type} sets that upload aside while everything else syncs`, async t => {
         const h = harness(t, platform);
         await h.login();
@@ -591,6 +591,51 @@ for (const platform of ['web', 'ios']) {
     }
   }
 }
+
+// #226: one change the server keeps refusing stayed queued and stopped every
+// sync before it pulled, so changes from other devices never arrived.
+test('a refused change stays queued but no longer stops incoming changes, and its reason is shown', async t => {
+  const h = harness(t, 'android');
+  await h.login();
+  const applied = [];
+  const reconcile = h.store.reconcile;
+  h.store.reconcile = async (workspace, input) => { applied.push(...(input.changes || [])); return reconcile(workspace, input); };
+  h.requests.length = 0;
+  await h.store.enqueue(h.service.partition, 'note.upsert', 'stuck', { noteTitle: 'Refused edit' }, h.store.nextStamp());
+  await h.store.enqueue(h.service.partition, 'note.upsert', 'fresh', { noteTitle: 'New phone note' }, h.store.nextStamp());
+  h.respond((method, _url, body) => rx.of(method === 'POST'
+    ? { results: body.mutations.map(entry => entry.syncId === 'stuck'
+      ? { operationId: entry.operationId, ok: false, status: 403, error: 'Note not accessible.' }
+      : { operationId: entry.operationId, ok: true }), serverTime: h.clock.now }
+    : { changes: [{ sequence: 2, resourceType: 'note', resourceSyncId: 'desktop', operation: 'upsert', payload: { noteTitle: 'From the desktop' } }], cursor: 2, hasMore: false, serverTime: h.clock.now }));
+  await h.service.syncNow();
+  assert.equal(h.service.state$.value, 'error', 'the refusal is still reported');
+  assert.deepEqual(h.queued.map(entry => entry.syncId), ['stuck'], 'the refused edit stays queued; the new note went up');
+  assert.ok(h.requests.some(request => request.url === '/api/sync/changes'), 'changes are still pulled');
+  assert.deepEqual(applied.map(change => change.resourceSyncId), ['desktop'], 'and applied');
+  assert.equal(h.service.lastError$.value, 'Note not accessible.');
+
+  // Once the server accepts it, the reason clears.
+  h.respond((method, _url, body) => rx.of(method === 'POST'
+    ? { results: body.mutations.map(entry => ({ operationId: entry.operationId, ok: true })), serverTime: h.clock.now }
+    : { changes: [], cursor: 2, hasMore: false, serverTime: h.clock.now }));
+  await h.service.syncNow();
+  assert.equal(h.service.state$.value, 'saved');
+  assert.equal(h.queued.length, 0);
+  assert.equal(h.service.lastError$.value, '');
+});
+
+test('an offline failure while sending still skips the pull', async t => {
+  const h = harness(t);
+  await h.login();
+  h.requests.length = 0;
+  await h.store.enqueue(h.service.partition, 'note.upsert', 'baseline', { noteTitle: 'Queued' }, h.store.nextStamp());
+  h.respond(() => failure(0));
+  await h.service.syncNow();
+  assert.equal(h.service.state$.value, 'offline');
+  assert.ok(!h.requests.some(request => request.url === '/api/sync/changes'), 'no pull is attempted during an outage');
+  assert.equal(h.service.lastError$.value, '');
+});
 
 test('a photo or file missing or unreadable on the device is set aside instead of stopping sync', async t => {
   for (const type of ['image.upload', 'attachment.upload']) {

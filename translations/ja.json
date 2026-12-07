@@ -1125,6 +1125,7 @@
     "sync.offline": "オフライン",
     "sync.offline_last": "オフライン・最終同期：{{time}}",
     "sync.offline_not_yet": "オフライン・未同期",
+    "sync.server_said": "サーバーの応答: {{reason}}",
     "sync.storage_full": "ストレージがいっぱい",
     "sync.storage_waiting": "ストレージがいっぱい・{{count}}件待機中",
     "sync.synced": "同期済み：{{time}}",

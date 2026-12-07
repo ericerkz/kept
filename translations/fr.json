@@ -1139,6 +1139,7 @@
     "sync.offline": "Hors ligne",
     "sync.offline_last": "Hors ligne · dernière synchronisation {{time}}",
     "sync.offline_not_yet": "Hors ligne · pas encore synchronisé",
+    "sync.server_said": "Le serveur a répondu : {{reason}}",
     "sync.storage_full": "Stockage plein",
     "sync.storage_waiting": "Stockage plein · {{count}} en attente",
     "sync.synced": "Synchronisé {{time}}",

@@ -1139,6 +1139,7 @@
     "sync.offline": "לא מקוון",
     "sync.offline_last": "לא מקוון · סונכרן לאחרונה {{time}}",
     "sync.offline_not_yet": "לא מקוון · טרם סונכרן",
+    "sync.server_said": "תשובת השרת: {{reason}}",
     "sync.storage_full": "האחסון מלא",
     "sync.storage_waiting": "האחסון מלא · {{count}} ממתינים",
     "sync.synced": "סונכרן {{time}}",

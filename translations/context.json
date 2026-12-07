@@ -3596,6 +3596,9 @@
     "sync.offline_not_yet": [
       "src/app/utils/sync-status.ts"
     ],
+    "sync.server_said": [
+      "src/app/components/navbar/navbar.component.html"
+    ],
     "sync.storage_full": [
       "src/app/utils/sync-status.ts"
     ],

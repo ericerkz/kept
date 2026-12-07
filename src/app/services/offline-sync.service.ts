@@ -41,6 +41,8 @@ export class OfflineSyncService implements OnDestroy {
   // Uploads the server rejected, or whose file can't be read on this device.
   readonly uploadsRejected$ = new BehaviorSubject(0);
   readonly uploadRejectedMessage = "A photo or file couldn't be uploaded. It's kept on this device and tried again each time Kept syncs. Your other changes still sync.";
+  // Why the last sync failed, as the server put it, for the sync status (#226).
+  readonly lastError$ = new BehaviorSubject('');
   readonly cacheChanged$ = new Subject<NoteCacheChange | void>();
   private readonly apiUrl = environment.apiUrl;
   private readonly syncRequestTimeoutMs = 12000;
@@ -100,6 +102,7 @@ export class OfflineSyncService implements OnDestroy {
         this.clearRetryTimer();
         this.storageBlocked$.next(false);
         this.uploadsRejected$.next(0);
+        this.lastError$.next('');
         this.lastSyncedAt$.next(this.readLastSyncedAt());
         this.pendingRead++;
         this.pendingCount$.next(0);
@@ -311,8 +314,16 @@ export class OfflineSyncService implements OnDestroy {
       if (!pending.length && (state.cursor === 0 || (bootstrapIfEmpty && !hasCachedNotes))) {
         await this.bootstrap();
       }
-      await this.flushOutbox();
+      // A change the server keeps refusing stays queued, but it mustn't stop
+      // changes from other devices coming in (#226). Pull them, then report it.
+      let sendError: unknown;
+      try { await this.flushOutbox(); }
+      catch (error) {
+        if (this.isOfflineError(error) || (error instanceof Error && error.name === 'StaleSyncResponse')) throw error;
+        sendError = error;
+      }
       await this.pullChanges();
+      if (sendError) throw sendError;
       const remaining = await this.readPending(identity.partition, identity.epoch);
       if (this.destroyed || identity.epoch !== this.epoch || identity.partition !== this.currentPartition) return;
       if (!navigator.onLine) this.markConnectionDegraded();
@@ -329,6 +340,7 @@ export class OfflineSyncService implements OnDestroy {
             // Optional UI history only; failure here must not fail a saved note.
             try { localStorage.setItem(`kept_last_synced_at:${identity.partition}`, String(time)); } catch {}
           }
+          this.lastError$.next('');
           this.state$.next('saved');
         }
       }
@@ -342,6 +354,7 @@ export class OfflineSyncService implements OnDestroy {
       else {
         this.clearRetryTimer();
         this.rerun = false;
+        this.lastError$.next(this.errorReason(error));
         this.state$.next('error');
         console.error('Offline sync failed', error);
       }
@@ -470,8 +483,10 @@ export class OfflineSyncService implements OnDestroy {
   private async keepBlockedUpload(error: unknown, workspace: Workspace, entry: OutboxEntry) {
     const status = error instanceof HttpErrorResponse ? error.status : 0;
     // 507: the server is full. 400/413/415/422: it won't take this file.
+    // 409/410: a retried upload the server already refused or deleted, which
+    // would fail the same way every time (#226).
     // Signed-out, permission, server and network errors still stop the sync.
-    const reason = status === 507 ? 'storage' : [400, 413, 415, 422].includes(status) ? 'rejected' : undefined;
+    const reason = status === 507 ? 'storage' : [400, 409, 410, 413, 415, 422].includes(status) ? 'rejected' : undefined;
     if (!reason) throw error;
     // The server answered, so this is neither a network outage nor a reason to
     // discard local media or stop syncing other notes. It's retried next sync.
@@ -657,6 +672,16 @@ export class OfflineSyncService implements OnDestroy {
     if (this.protocolVersion !== 2) return;
     const [preferences] = await this.store.listResources<any>('preferences',workspace.partition);
     if (preferences) this.auth.applyWorkspacePreferences(preferences);
+  }
+
+  // A short reason for the sync status: the server's own message when there is
+  // one, otherwise the HTTP status.
+  private errorReason(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const message = typeof error.error?.error === 'string' ? error.error.error : '';
+      return (message || `HTTP ${error.status}`).slice(0, 200);
+    }
+    return error instanceof Error ? error.message.slice(0, 200) : '';
   }
 
   private isOfflineError(error: unknown) {
