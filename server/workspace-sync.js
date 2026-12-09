@@ -193,8 +193,11 @@ function createWorkspaceSync(deps) {
           (!Number.isSafeInteger(payload.sortOrder) || payload.sortOrder < 0)) {
         return { ok:false,error:`Invalid ${type} order.` };
       }
-      const duplicate = await get(`SELECT * FROM ${table} WHERE userId = ? AND lower(name) = lower(?)`, [userId,name]);
-      if (duplicate && id && duplicate.id !== id) return { ok:false,error:'That name is already in use.' };
+      // Older libraries can hold two names that differ only in case. Saving
+      // one under its own name (to reorder it, say) mustn't be refused
+      // because the other exists; only a rename onto another name is.
+      const duplicate = await get(`SELECT * FROM ${table} WHERE userId = ? AND lower(name) = lower(?) AND id <> ? ORDER BY name = ? DESC`, [userId,name,id || 0,name]);
+      if (duplicate && id && row.name !== name) return { ok:false,error:'That name is already in use.' };
       if (id) await run(`UPDATE ${table} SET name = ? WHERE id = ? AND userId = ?`, [name,id,userId]);
       else if (duplicate) id=duplicate.id;
       else id=(await run(`INSERT INTO ${table}(userId,name) VALUES(?,?)`, [userId,name])).id;

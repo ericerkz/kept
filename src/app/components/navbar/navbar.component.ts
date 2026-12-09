@@ -565,6 +565,14 @@ export class NavbarComponent implements OnInit {
     this.router.navigateByUrl('/settings')
   }
 
+  // Opens the note a change that won't sync belongs to, in the current notes
+  // view when there is one, as a reminder's Open note does.
+  openSyncErrorNote(noteId: number) {
+    this.closeProfile()
+    const inNotes = /^\/(?:archive|trash|reminders|attachments|shared|binder\/[^/]+|label\/[^/]+)?$/.test(this.router.url.split(/[?#]/, 1)[0])
+    this.router.navigate(inNotes ? [] : ['/'], { queryParams: { note: noteId }, ...(inNotes ? { queryParamsHandling: 'merge' as const } : {}) })
+  }
+
   async saveProfile(displayName: string) {
     try {
       await this.auth.updateProfile(displayName, this.avatarPreview, this.avatarPresetPreview)

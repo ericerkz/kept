@@ -1105,6 +1105,7 @@
     "sync.offline_last": "Offline · ostatnia synchronizacja: {{time}}",
     "sync.offline_not_yet": "Offline · jeszcze nie zsynchronizowano",
     "sync.server_said": "Odpowiedź serwera: {{reason}}",
+    "sync.open_note": "Otwórz notatkę",
     "sync.storage_full": "Pamięć pełna",
     "sync.storage_waiting": "Pamięć pełna · oczekuje: {{count}}",
     "sync.synced": "Zsynchronizowano: {{time}}",

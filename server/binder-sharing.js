@@ -59,8 +59,11 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
     if (binderId===undefined && typeof binderName==='string' && note.ownerUserId===userId) {
       const name=binderName.trim().slice(0,80);
       if (name) {
-        await run('INSERT OR IGNORE INTO binders(userId,name) VALUES(?,?)',[userId,name]);
-        binderId=(await get('SELECT id FROM binders WHERE userId=? AND lower(name)=lower(?)',[userId,name])).id;
+        // Join a binder with the same name in any case rather than adding a second one.
+        const find=()=>get('SELECT id FROM binders WHERE userId=? AND lower(name)=lower(?) ORDER BY name=? DESC LIMIT 1',[userId,name,name]);
+        let existing=await find();
+        if (!existing) { await run('INSERT OR IGNORE INTO binders(userId,name) VALUES(?,?)',[userId,name]); existing=await find(); }
+        binderId=existing.id;
       } else binderId=null;
     }
     if (binderId!==null && (!Number.isSafeInteger(binderId) || binderId<=0 || !await isMember(binderId,userId))) {

@@ -621,8 +621,27 @@ test('a refused change stays queued but no longer stops incoming changes, and it
   assert.ok(h.requests.some(request => request.url === '/api/sync/changes'), 'changes are still pulled');
   assert.deepEqual(applied.map(change => change.resourceSyncId), ['desktop'], 'and applied');
   assert.equal(h.service.lastError$.value, 'Note not accessible.');
+  assert.equal(h.service.lastErrorNoteId$.value, null, 'no link when the note is not on this device');
 
-  // Once the server accepts it, the reason clears.
+  // When the note is here, the status can link to it.
+  const listNotes = h.store.listNotes;
+  h.store.listNotes = async () => [...await listNotes(), { id: 42, syncId: 'stuck', noteTitle: 'Refused edit' }];
+  await h.service.syncNow();
+  assert.equal(h.service.lastErrorNoteId$.value, 42);
+
+  // A refused binder change has no note to link to.
+  h.queued.length = 0;
+  await h.store.enqueue(h.service.partition, 'binder.upsert', 'stuck', { name: 'Toronto apartments' }, h.store.nextStamp());
+  h.respond((method, _url, body) => rx.of(method === 'POST'
+    ? { results: body.mutations.map(entry => ({ operationId: entry.operationId, ok: false, status: 409, error: 'That name is already in use.' })), serverTime: h.clock.now }
+    : { changes: [], cursor: 2, hasMore: false, serverTime: h.clock.now }));
+  await h.service.syncNow();
+  assert.equal(h.service.lastError$.value, 'That name is already in use.');
+  assert.equal(h.service.lastErrorNoteId$.value, null);
+  h.queued.length = 0;
+  await h.store.enqueue(h.service.partition, 'note.upsert', 'stuck', { noteTitle: 'Refused edit' }, h.store.nextStamp());
+
+  // Once the server accepts it, the reason and the link clear.
   h.respond((method, _url, body) => rx.of(method === 'POST'
     ? { results: body.mutations.map(entry => ({ operationId: entry.operationId, ok: true })), serverTime: h.clock.now }
     : { changes: [], cursor: 2, hasMore: false, serverTime: h.clock.now }));
@@ -630,6 +649,7 @@ test('a refused change stays queued but no longer stops incoming changes, and it
   assert.equal(h.service.state$.value, 'saved');
   assert.equal(h.queued.length, 0);
   assert.equal(h.service.lastError$.value, '');
+  assert.equal(h.service.lastErrorNoteId$.value, null);
 });
 
 test('an offline failure while sending still skips the pull', async t => {

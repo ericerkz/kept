@@ -1747,6 +1747,15 @@ function noteExtraFields(payload) {
   return Object.fromEntries(Object.entries(withoutTakeoutSourceFields(payload)).filter(([key]) => !KNOWN_NOTE_FIELDS.has(key)));
 }
 
+// A binder name sent through the API or MCP joins the owner's binder with
+// the same name in any case, so "toronto apartments" can't become a second
+// binder beside "Toronto Apartments". The app only offers existing names.
+async function existingBinderName(userId, name) {
+  if (!name) return name;
+  const binder = await get('SELECT name FROM binders WHERE userId = ? AND lower(name) = lower(?) ORDER BY name = ? DESC LIMIT 1', [userId, name, name]);
+  return binder?.name || name;
+}
+
 function canonicalizeNotePayload(payload) {
   const locked = !!payload.locked && !!payload.lockSalt && !!payload.lockHash;
   const content = sanitizeNoteContent(payload);
@@ -7392,6 +7401,7 @@ app.patch('/api/notes/reorder', requireAuth, databaseRoute(async (req, res) => {
 
 app.post('/api/notes', requireAuth, databaseRoute(async (req, res) => {
   const noteData = canonicalizeNotePayload({ ...req.body, bgColor: req.body.bgColor ?? req.user.defaultNoteColor ?? '' });
+  noteData.binder = await existingBinderName(req.user.id, noteData.binder);
   const encryptionError = await applyNoteEncryption(noteData, { request: req.body });
   if (encryptionError) return res.status(encryptionError.status).json({ error: encryptionError.error });
   const now = new Date().toISOString();
@@ -7480,6 +7490,7 @@ app.put('/api/notes/:id', requireAuth, databaseRoute(async (req, res) => {
     next.lockHash = note.lockHash || '';
   }
   if (await binderSharing.preserveBinder(note.id)) next.binder = note.binder || '';
+  else if (isOwner) next.binder = await existingBinderName(req.user.id, next.binder);
   const encryptionError = await applyNoteEncryption(next, { existing: note, request: req.body || {} });
   if (encryptionError) return res.status(encryptionError.status).json({ error: encryptionError.error });
   const trashedAt = nextTrashedAt(note, next);
@@ -7567,6 +7578,7 @@ app.patch('/api/notes/:id', requireAuth, databaseRoute(async (req, res) => {
     next.lockHash = existing.lockHash || '';
   }
   if (await binderSharing.preserveBinder(existing.id)) next.binder = existing.binder || '';
+  else if (isOwner) next.binder = await existingBinderName(req.user.id, next.binder);
   const encryptionError = await applyNoteEncryption(next, { existing: existing, request: req.body || {} });
   if (encryptionError) return res.status(encryptionError.status).json({ error: encryptionError.error });
   const trashedAt = nextTrashedAt(existing, next);

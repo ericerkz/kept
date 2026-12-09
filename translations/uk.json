@@ -1158,6 +1158,7 @@
     "sync.offline_last": "Офлайн · остання синхронізація {{time}}",
     "sync.offline_not_yet": "Офлайн · ще не синхронізовано",
     "sync.server_said": "Відповідь сервера: {{reason}}",
+    "sync.open_note": "Відкрити нотатку",
     "sync.storage_full": "Сховище заповнене",
     "sync.storage_waiting": "Сховище заповнене · {{count}} в черзі",
     "sync.synced": "Синхронізовано {{time}}",

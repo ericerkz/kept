@@ -1321,6 +1321,8 @@
     .account-sync-action:not(:disabled):hover, .account-sync-action:focus-visible { background: var(--account-action-hover); }
     .account-sync-action:disabled { color: var(--account-subtle); cursor: default; }
     .account-sync-warning { color: var(--account-warning); font: 400 13px/1.5 Roboto, Arial, sans-serif; margin: 10px 0 0; }
+    .account-sync-note { background: transparent; border: 0; border-radius: 4px; color: var(--account-action); cursor: pointer; font: 500 13px/1.5 Roboto, Arial, sans-serif; margin-inline-start: 4px; padding: 0 2px; }
+    .account-sync-note:hover, .account-sync-note:focus-visible { background: var(--account-action-hover); }
     .account-menu-actions { padding: 8px 12px 12px; }
     .account-menu-item { align-items: center; background: transparent; border: 0; border-radius: 8px; color: inherit; cursor: pointer; display: flex; font: 400 16px/1.4 Roboto, Arial, sans-serif; gap: 18px; min-height: 48px; padding: 10px 12px; text-align: left; width: 100%; }
     .account-menu-item .material-symbols-outlined { color: var(--account-muted); font-size: 23px; }

@@ -107,3 +107,57 @@ test('protocol v2 catalog replay, ownership, tombstones, v1 compatibility and re
   await request('/sync/mutations',{protocolVersion:2,mutations:legacyQueue},'POST',400);
  }finally{await fixture.close();}
 });
+
+test('a binder whose name differs from another only in case can still be saved under its own name',async()=>{
+ const fixture=await startFixture();let token;let counter=0;
+ const credentials={username:'owner',displayName:'Owner',password:'test-password-123'};
+ async function request(route,body,method=body?'POST':'GET',status=200){
+  const response=await fetch(fixture.origin+'/api'+route,{method,headers:{...(token?{Authorization:`Bearer ${token}`}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  assert.equal(response.status,status,await response.clone().text());return response.json();
+ }
+ const mutation=(type,syncId,payload)=>({type,syncId,payload,operationId:`case-${++counter}`,lww:{physicalMs:Date.now(),logical:counter,deviceId:'test',operationId:`case-stamp-${counter}`}});
+ const send=async mutations=>(await request('/sync/mutations',{protocolVersion:2,mutations})).results;
+ try{
+  await request('/setup/admin',credentials,'POST',201);token=(await request('/auth/login',credentials)).token;
+  assert.equal((await send([mutation('binder.upsert','upper',{name:'Toronto Apartments'})]))[0].ok,true);
+  // Older servers could create a second binder that differs only in case.
+  const [{id:userId}]=await fixture.sql("SELECT id FROM users WHERE username = 'owner'");
+  await fixture.sql('INSERT INTO binders(userId,name) VALUES(?,?)',[userId,'Toronto apartments']);
+  const lower=(await request('/sync/bootstrap?protocolVersion=2')).binders.find(item=>item.name==='Toronto apartments');
+  assert.ok(lower,'the second binder is published');
+  const reordered=(await send([mutation('binder.upsert',lower.syncId,{name:'Toronto apartments',sortOrder:3})]))[0];
+  assert.equal(reordered.ok,true,reordered.error);assert.equal(reordered.canonical.sortOrder,3);
+  assert.equal((await send([mutation('binder.upsert','upper',{name:'Toronto Apartments',sortOrder:1})]))[0].ok,true);
+  const clash=(await send([mutation('binder.upsert',lower.syncId,{name:'TORONTO APARTMENTS'})]))[0];
+  assert.equal(clash.ok,false);assert.equal(clash.error,'That name is already in use.');
+  const renamed=(await send([mutation('binder.upsert',lower.syncId,{name:'Toronto flats'})]))[0];
+  assert.equal(renamed.ok,true);assert.equal(renamed.canonical.name,'Toronto flats');
+  assert.equal((await send([mutation('binder.upsert','fresh',{name:'toronto apartments'})]))[0].canonical.name,'Toronto Apartments','a new binder with an existing name joins it');
+ }finally{await fixture.close();}
+});
+
+test('notes saved through the API or MCP join a binder whose name differs only in case',async()=>{
+ const fixture=await startFixture();let token;
+ const credentials={username:'owner',displayName:'Owner',password:'test-password-123'};
+ async function request(route,body,method=body?'POST':'GET',status=200){
+  const response=await fetch(fixture.origin+'/api'+route,{method,headers:{...(token?{Authorization:`Bearer ${token}`}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  assert.equal(response.status,status,await response.clone().text());return response.status===204?null:response.json();
+ }
+ const note=(title,binder)=>({noteTitle:title,noteBody:'',labels:[],images:[],checkBoxes:[],isCbox:false,binder});
+ try{
+  await request('/setup/admin',credentials,'POST',201);token=(await request('/auth/login',credentials)).token;
+  const first=await request('/notes',note('First','Toronto Apartments'),'POST',201);
+  await request('/sync/bootstrap?protocolVersion=2');
+  const created=await request('/notes',note('Second','toronto apartments'),'POST',201);
+  assert.equal(created.binder,'Toronto Apartments','a new note joins the existing binder');
+  await request(`/notes/${first.id}`,{binder:'TORONTO APARTMENTS'},'PATCH',204);
+  const patched=await request(`/notes/${first.id}`);
+  assert.equal(patched.binder,'Toronto Apartments','an update joins it too');
+  const third=await request('/notes',note('Third',''),'POST',201);
+  const moved=await request(`/notes/${third.id}/binder`,{binderName:'toronto Apartments'},'PATCH');
+  assert.equal(moved.binder,'Toronto Apartments','and so does moving a note by binder name');
+  const binders=(await request('/sync/bootstrap?protocolVersion=2')).binders.filter(item=>item.name.toLowerCase()==='toronto apartments');
+  assert.deepEqual(binders.map(item=>item.name),['Toronto Apartments'],'no second binder appears');
+  assert.equal((await request('/notes',note('Other','Lisbon'),'POST',201)).binder,'Lisbon','a new name still makes a new binder');
+ }finally{await fixture.close();}
+});

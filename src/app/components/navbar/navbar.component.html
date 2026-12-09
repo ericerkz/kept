@@ -293,7 +293,11 @@
                   } @else if (offlineSync.uploadsRejected$ | async) {
                     <p class="account-sync-warning">{{(offlineSync.uploadRejectedMessage) | uiText}}</p>
                   } @else if ((offlineSync.state$ | async) === 'error' && (offlineSync.lastError$ | async)) {
-                    <p class="account-sync-warning">{{ 'sync.server_said' | translate: { reason: ((offlineSync.lastError$ | async) || '') | uiText } }}</p>
+                    <p class="account-sync-warning">{{ 'sync.server_said' | translate: { reason: ((offlineSync.lastError$ | async) || '') | uiText } }}
+                      @if (offlineSync.lastErrorNoteId$ | async; as noteId) {
+                        <button type="button" class="account-sync-note" (click)="openSyncErrorNote(noteId)">{{ 'sync.open_note' | translate }}</button>
+                      }
+                    </p>
                   }
                 </div>
                 <div class="account-menu-actions">
