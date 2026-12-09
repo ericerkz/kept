@@ -82,3 +82,38 @@ test('queued note saves record the server version they started from', async t =>
   assert.equal((await store.listOutbox(workspace.partition)).find(entry => entry.syncId === 'new-note').base, undefined,
     'a note the server has not seen has no base');
 });
+
+// #231: a reminder edit queued while its note was deleted elsewhere was
+// refused with 404 on every sync and left "1 waiting" for good.
+async function reminderSetup(name) {
+  const store = createStore();
+  const workspace = await store.ensureServerWorkspace(name);
+  await store.reconcile(workspace, { snapshot: {
+    note: [{ id: 5, syncId: 'shared', noteTitle: 'Shared note', labels: [], attachments: [] }],
+    reminder: [{ id: 8, syncId: 'reminder-8', noteId: 5, dueAtUtc: '2026-12-10T09:00:00.000Z', status: 'pending', title: 'Shared note' }]
+  }, cursor: 1 });
+  await store.commitMutation(workspace, 'reminder.upsert', 'reminder-8',
+    { id: 8, syncId: 'reminder-8', noteId: 5, dueAtUtc: '2026-12-10T09:00:00.000Z', status: 'dismissed', title: 'Shared note' });
+  const [entry] = await store.listOutbox(workspace.partition);
+  return { store, workspace, entry };
+}
+
+test('a reminder edit refused because its note is gone leaves the queue', async t => {
+  const { store, workspace, entry } = await reminderSetup('reminder-note-gone');
+  t.after(async () => { (await store.open()).close(); });
+  assert.equal(entry.type, 'reminder.upsert');
+  await store.reconcile(workspace, { sent: [entry],
+    results: [{ operationId: entry.operationId, ok: false, status: 404, error: 'Note not found.' }] });
+  assert.deepEqual(await store.listOutbox(workspace.partition), []);
+  assert.equal((await store.listConflicts(workspace.partition)).length, 1, 'what was dropped is still recorded');
+});
+
+for (const status of [400, 403]) {
+  test(`a reminder edit refused for another reason stays queued (${status})`, async t => {
+    const { store, workspace, entry } = await reminderSetup(`reminder-refused-${status}`);
+    t.after(async () => { (await store.open()).close(); });
+    await store.reconcile(workspace, { sent: [entry], results: [{ operationId: entry.operationId, ok: false, status }] });
+    assert.equal((await store.listOutbox(workspace.partition)).length, 1);
+    assert.equal((await store.listReminders(workspace.partition))[0]?.status, 'dismissed');
+  });
+}

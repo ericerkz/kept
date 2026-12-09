@@ -73,7 +73,10 @@ export interface ResourceChange {
 // incompatible server returns 400/403/404.
 export function isPermanentRejection(outcome: Pick<MutationOutcome, 'ok' | 'status'>, operationType: string): boolean {
   // A view setting for a note that is gone or no longer shared has nowhere to go (#211).
-  return ['note.delete', 'note.view-state'].includes(operationType) && !outcome.ok && [400, 403, 404].includes(Number(outcome.status));
+  if (['note.delete', 'note.view-state'].includes(operationType) && !outcome.ok && [400, 403, 404].includes(Number(outcome.status))) return true;
+  // Neither does a reminder edit: the server only refuses one with 404 when
+  // its note is gone or no longer shared, and the reminder went with it (#231).
+  return operationType === 'reminder.upsert' && !outcome.ok && Number(outcome.status) === 404;
 }
 
 export interface MutationOutcome {
