@@ -56,6 +56,12 @@ type NoteArchiveSwipe = {
 }
 type NoteMeta = { rawBody: string; title: string; bgKey: string; urls: string[]; linkOnly: boolean; textColor: string; displayBody: string; bodySegments: NoteBodySegment[]; hiddenLinkCount: number; visibleUrls: string[]; leadImage?: OverviewImage; leadImages: OverviewImage[]; photoCount: number; imageState: NoteImageI[] }
 type PullRefreshState = 'idle' | 'pulling' | 'ready' | 'refreshing'
+// How many lines each checklist row takes on its card. Measuring means
+// sanitizing the row's HTML, and the grid did that for every visible row on
+// every change detection pass, a large share of each pass on big libraries
+// (#228, #238). Kept per row until its text changes, and held weakly, so an
+// unlocked note's rows aren't kept once its card lets them go.
+const checklistLineCosts = new WeakMap<CheckboxI, { data: CheckboxI['data']; lines: number }>()
 type NoteHistoryEntry = { baseUrl: string; workspaceId: string; generation: string }
 
 const CapacitorApp = registerPlugin<CapacitorAppPlugin>('App');
@@ -308,10 +314,12 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private overviewChecklistLineCost(item: CheckboxI) {
+    const cached = checklistLineCosts.get(item)
+    if (cached && cached.data === item.data) return cached.lines
     const length = this.htmlPlainText(item.data).length
-    if (length <= 34) return 1
-    if (length <= 72) return 2
-    return 3
+    const lines = length <= 34 ? 1 : length <= 72 ? 2 : 3
+    checklistLineCosts.set(item, { data: item.data, lines })
+    return lines
   }
 
   overviewChecklistItems(note: NoteI, listId?: string) {
