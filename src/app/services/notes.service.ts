@@ -163,7 +163,9 @@ export class NotesService {
       await this.prepareNoteImages(notes);
       this.publishNotes(notes);
       this.queueLinkPreviewPreload(notes);
-      notes.forEach(note => this.cacheNoteMedia(note).catch(console.error));
+      // Kept for offline use in the background: downloading every photo on
+      // the page at full size right away held up the previews and the sync (#231).
+      this.offlineSync.keepNoteMediaOffline(notes);
       this.offlineSync.syncNow({ bootstrapIfEmpty: true }).catch(console.error);
     } catch (error) {
       this.loadError = !this.notesList$.value?.length;

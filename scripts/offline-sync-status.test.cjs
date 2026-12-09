@@ -1044,7 +1044,7 @@ test('the first full download waits while data is still arriving, and gives up o
   assert.equal(stalled.service.state$.value, 'offline', 'nothing for 30 seconds: give up');
 });
 
-test('notes from the first full download show before their images are cached, which happens a few at a time', async t => {
+test('notes from the first full download show before their images are cached, which happens a couple at a time once the sync is idle', async t => {
   const h = harness(t);
   h.store.listNotes = async () => [];
   const notes = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, syncId: `note-${i}`, noteTitle: `Photo ${i}`, images: [{ dataUrl: `/api/uploads/images/photo-${i}.jpg` }] }));
@@ -1063,7 +1063,9 @@ test('notes from the first full download show before their images are cached, wh
   await h.clock.advance(10);
   assert.ok(shown >= 1, 'the notes were announced');
   assert.equal(h.service.state$.value, 'saved', 'the sync finished without waiting for images');
-  assert.equal(started.length, 3, 'three images at a time');
+  assert.equal(started.length, 0, 'no image is downloaded while the sync may still need the connection');
+  await h.clock.advance(3000);
+  assert.equal(started.length, 2, 'two images at a time once the sync has been idle for a few seconds');
   assert.ok(!started.includes('/api/uploads/images/photo-0.jpg'), 'an image already kept is not downloaded again');
 });
 
@@ -1083,6 +1085,54 @@ test('images in notes that arrive after the first full sync are kept for offline
       { sequence: 3, resourceType: 'note', resourceSyncId: 'gone', operation: 'delete', payload: null }] }));
   await h.login();
   await h.service.syncNow();
-  await h.clock.advance(10);
+  await h.clock.advance(3010);
   assert.deepEqual(cached.sort(), ['/api/uploads/images/inline.png', '/api/uploads/images/new.png'], 'new images kept; one already kept is skipped');
+});
+
+// #231: downloading every photo on the first page of cards at full size right
+// away held up the previews on screen and the sync. The photos of the notes
+// just shown are now kept first, but only once the sync is idle.
+test('photos of the notes just shown are kept first, once the sync is idle', async t => {
+  const h = harness(t);
+  h.store.listNotes = async () => [];
+  const photo = (id, name) => ({ id, syncId: `note-${id}`, noteTitle: name, images: [{ dataUrl: `/api/uploads/images/${name}.jpg` }] });
+  h.respond((_method, url) => rx.of(url.endsWith('/bootstrap')
+    ? { notes: [photo(1, 'library-a'), photo(2, 'library-b'), photo(3, 'shown')], reminders: [], attachments: [], cursor: 1, serverTime: h.clock.now }
+    : { changes: [], cursor: 1, hasMore: false, serverTime: h.clock.now }));
+  h.auth.canonicalImageUrl = url => url;
+  h.auth.prepareImageUrl = async url => url;
+  const stored = new Set();
+  h.store.getBlob = async (_partition, key) => stored.has(key) ? new Blob(['cached']) : undefined;
+  const cached = [];
+  h.store.cacheMedia = async (_partition, url) => { cached.push(url); stored.add(`media:${url}`); };
+  await h.login();
+  h.service.keepNoteMediaOffline([photo(3, 'shown')]);
+  await h.clock.advance(2000);
+  assert.deepEqual(cached, [], 'nothing is downloaded before the sync has been idle for a few seconds');
+  await h.clock.advance(8000);
+  assert.equal(cached[0], '/api/uploads/images/shown.jpg', 'the photo on screen is kept first');
+  assert.deepEqual(cached.slice(1).sort(), ['/api/uploads/images/library-a.jpg', '/api/uploads/images/library-b.jpg'], 'then the rest of the library, without downloading the first one again');
+});
+
+test('photos wait while a sync is still running', async t => {
+  const h = harness(t);
+  h.auth.canonicalImageUrl = url => url;
+  h.auth.prepareImageUrl = async url => url;
+  h.store.getBlob = async () => undefined;
+  const cached = [];
+  h.store.cacheMedia = async (_partition, url) => { cached.push(url); };
+  // The first request for changes hangs until released; later ones answer at once.
+  let release, held = false;
+  const answer = { changes: [], cursor: 1, hasMore: false, serverTime: h.clock.now };
+  h.respond((_method, url) => !url.includes('/sync/changes') ? rx.of({ notes: [], reminders: [], attachments: [], cursor: 1, serverTime: h.clock.now })
+    : held ? rx.of(answer)
+    : (held = true, new rx.Observable(subscriber => { release = () => { subscriber.next(answer); subscriber.complete(); }; })));
+  await h.login();
+  h.service.keepNoteMediaOffline([{ id: 1, syncId: 'shown', images: [{ dataUrl: '/api/uploads/images/shown.jpg' }] }]);
+  await h.clock.advance(10000);
+  assert.ok(release, 'a sync is still waiting for its changes');
+  assert.deepEqual(cached, [], 'still syncing: the photo waits');
+  release();
+  await h.clock.advance(5000);
+  assert.deepEqual(cached, ['/api/uploads/images/shown.jpg'], 'kept once the sync has been idle');
 });

@@ -57,8 +57,14 @@ export class OfflineSyncService implements OnDestroy {
   // only gives up when no data has arrived for a while.
   private readonly snapshotIdleTimeoutMs = 30000;
   private readonly snapshotMaxMs = 10 * 60_000;
-  private readonly mediaCacheConcurrency = 3;
+  // Photos are kept for offline use in the background, two at a time, once
+  // the sync has been idle for a few seconds. Downloading them sooner, or more
+  // at once, held up the notes and the previews on screen (#231).
+  private readonly mediaCacheConcurrency = 2;
+  private readonly mediaCacheQuietSeconds = 3;
   private mediaCaching?: Promise<void>;
+  private mediaQueue: string[] = [];
+  private mediaPartition = '';
   private degradedUntil = 0;
   private connectionUnavailable = !navigator.onLine;
   private retryTimer?: ReturnType<typeof setTimeout>;
@@ -807,15 +813,14 @@ export class OfflineSyncService implements OnDestroy {
     this.retryTimer = undefined;
   }
 
-  private cacheNoteMediaInBackground(notes: NoteI[], partition: string) {
-    // One run at a time; a newer snapshot starts after the current one.
-    const previous = this.mediaCaching || Promise.resolve();
-    const run = this.mediaCaching = previous.then(() => this.cacheSnapshotMedia(notes, partition)).catch(console.error)
-      .finally(() => { if (this.mediaCaching === run) this.mediaCaching = undefined; });
+  // Photos of the notes just shown go to the front of the queue, so they're
+  // kept before the rest of the library's.
+  keepNoteMediaOffline(notes: NoteI[]) {
+    if (this.currentPartition) this.cacheNoteMediaInBackground(notes, this.currentPartition, true);
   }
 
-  private async cacheSnapshotMedia(notes: NoteI[],partition = this.currentPartition) {
-    if (!this.currentPartition || !navigator.onLine) return;
+  private cacheNoteMediaInBackground(notes: NoteI[], partition: string, first = false) {
+    if (partition !== this.mediaPartition) { this.mediaQueue = []; this.mediaPartition = partition; }
     const urls = new Set<string>();
     for (const note of notes) {
       (note.images || []).forEach(image => {
@@ -825,12 +830,32 @@ export class OfflineSyncService implements OnDestroy {
         if (match[1]) urls.add(match[1]);
       }
     }
-    const queue = [...urls].filter(url => !url.startsWith('data:') && !url.startsWith('blob:'));
-    // A few at a time, skipping images already kept on this device, so a
+    const added = [...urls].filter(url => !url.startsWith('data:') && !url.startsWith('blob:'));
+    const rest = this.mediaQueue.filter(url => !urls.has(url));
+    this.mediaQueue = first ? [...added, ...rest] : [...rest, ...added];
+    // One run at a time; it takes whatever is queued, including photos queued while it runs.
+    this.mediaCaching ||= this.cacheQueuedMedia(partition).catch(console.error)
+      .finally(() => { this.mediaCaching = undefined; if (this.mediaQueue.length && this.mediaPartition === this.currentPartition) this.cacheNoteMediaInBackground([], this.mediaPartition); });
+  }
+
+  private async afterSyncIdle(partition: string) {
+    for (let idle = 0; idle < this.mediaCacheQuietSeconds;) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (this.destroyed || partition !== this.currentPartition) return false;
+      idle = this.running ? 0 : idle + 1;
+    }
+    return true;
+  }
+
+  private async cacheQueuedMedia(partition: string) {
+    if (!await this.afterSyncIdle(partition) || !navigator.onLine) return;
+    // A couple at a time, skipping images already kept on this device, so a
     // repeated full download doesn't fetch the whole photo library again.
     const worker = async () => {
-      for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
-        if (partition !== this.currentPartition || !navigator.onLine) return;
+      for (;;) {
+        if (partition !== this.currentPartition || partition !== this.mediaPartition || !navigator.onLine) return;
+        const url = this.mediaQueue.shift();
+        if (url === undefined) return;
         try {
           const canonical = this.auth.canonicalImageUrl(url);
           if (await this.store.getBlob(partition, `media:${canonical}`)) continue;
