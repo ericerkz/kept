@@ -10,7 +10,7 @@ import { Component, OnInit, ViewChild, ElementRef, ChangeDetectorRef, Input, Hos
 import { Router } from '@angular/router';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-import { noteAppearance, notePatternImage, validNotePattern } from '../../utils/note-appearance';
+import { noteAppearance, noteIllustrationBase, notePatternImage, validNotePattern } from '../../utils/note-appearance';
 import { drawingHasTransparency } from '../../utils/drawing-background';
 import { bgImages, bgColors } from 'src/app/interfaces/tooltip';
 import { SharedService, type WidgetCreateRequest } from 'src/app/services/shared.service';
@@ -250,6 +250,7 @@ export class InputComponent implements OnInit {
   labelMenuError = ''
   pattern: string | null = null
   illustrationBackground = ''
+  illustrationBase = ''
   hasBackgroundImage = false
   isDrawingNote = false
   isDrawingFullscreen = false
@@ -1591,6 +1592,7 @@ export class InputComponent implements OnInit {
     this.hasBackgroundImage = false
     this.pattern = null
     this.illustrationBackground = ''
+    this.illustrationBase = ''
     this.updateTextColor('')
     //
     this.checkBoxes = []
@@ -5492,6 +5494,7 @@ export class InputComponent implements OnInit {
     const value = String(data || '').trim()
     const bgImage = ['', 'none', 'url()', 'url("")', "url('')"].includes(value) ? '' : (value.startsWith('url(') ? value : `url(${value})`)
     this.illustrationBackground = bgImage
+    this.illustrationBase = noteIllustrationBase(bgImage)
     this.noteContainer.nativeElement.style.backgroundImage = bgImage
     this.noteMain.nativeElement.style.backgroundImage = bgImage
     this.hasBackgroundImage = !!bgImage

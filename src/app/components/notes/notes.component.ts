@@ -15,7 +15,7 @@ import Bricks from 'bricks.js'
 import { firstValueFrom, Subscription, filter, first, timeout } from 'rxjs';
 import { SharedService, type WidgetCreateRequest, type WidgetCreateType } from 'src/app/services/shared.service';
 import { createUuid } from 'src/app/utils/uuid';
-import { noteAppearance, notePatternImage, validNotePattern } from '../../utils/note-appearance';
+import { noteAppearance, noteIllustrationBase, notePatternImage, validNotePattern } from '../../utils/note-appearance';
 import { bgColors, bgImages } from 'src/app/interfaces/tooltip';
 import { LabelI } from 'src/app/interfaces/labels';
 import { ActivationEnd, NavigationEnd, Router } from '@angular/router';
@@ -2424,6 +2424,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
   noteHighlight(note: NoteI) { return noteAppearance(note.bgColor, document.body.classList.contains('light-theme'), this.hasRealBgImage(note.bgImage)).highlight; }
   noteBackground(note: NoteI) { return this.hasRealBgImage(note.bgImage) ? note.bgImage : notePatternImage(note.pattern, note.bgColor, document.body.classList.contains('light-theme')); }
+  noteFill(note: NoteI) { return noteIllustrationBase(note.bgImage) || note.bgColor; }
 
   colorMenu = {
     pattern: (id: string | null) => this.Shared.note.db.updateKey({ pattern: validNotePattern(id), ...(id ? { bgImage: '' } : {}) }),
