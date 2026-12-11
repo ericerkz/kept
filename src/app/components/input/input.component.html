@@ -11,6 +11,7 @@
   </div>
   <!--? new note -->
   <div #noteMain class="note-main" [class.detail-bg]="isEditing && hasBackgroundImage"
+    [class.has-note-art]="!!illustrationBase" [style.--note-art-base]="illustrationBase || null"
     [style.--hl]="noteHighlight()" [class.drawing-note]="isDrawingNote" [class.drawing-fullscreen]="isDrawingFullscreen"
     (dragstart)="dragInlineImage($event)" (dragend)="dragEndInlineImage()" (dragover)="dragOverImages($event)"
     (drop)="dropImages($event)" hidden>

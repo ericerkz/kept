@@ -1,5 +1,5 @@
 import tokens from '../../../shared/note-appearance.json';
-import { bgColors, noteColorFamilies } from '../interfaces/tooltip';
+import { bgColors, bgImageBaseColors, bgImages, noteColorFamilies } from '../interfaces/tooltip';
 
 const patternLabels: Record<string, string> = {
   todos: 'patterns.todos',
@@ -84,6 +84,16 @@ function calculateAppearance(colour?: string | null, lightTheme = true, illustra
     patternInk: exact?.patternInk || mix(background, dark(background), dark(background) ? .16 : .11),
     pickerInk: exact?.pickerInk || mix(background, dark(background), dark(background) ? .4 : .3)
   };
+}
+
+const illustrationBases = (Object.keys(bgImages) as (keyof typeof bgImages)[])
+  .filter(key => bgImages[key] && bgImageBaseColors[key]).map(key => [bgImages[key], bgImageBaseColors[key]!] as const);
+
+// Pictures are sized to the note's width and pinned to the bottom, so a taller
+// note fills the space above with the picture's own base colour.
+export function noteIllustrationBase(bgImage?: string | null): string {
+  const value = String(bgImage || '');
+  return value ? illustrationBases.find(([path]) => value.includes(path))?.[1] || '' : '';
 }
 
 export function notePatternImage(pattern: unknown, colour?: string | null, lightTheme = true, motif = false): string {
