@@ -77,7 +77,7 @@ Keep notes on your device with no account or server. Use the native app offline,
 - Customisable appearance, note density, checklist behaviour and shared-note organization
 - Time-based (one-off or recurring) and location-based reminders.
 - Native iOS and Android widgets
-- Apple Watch companion app included with the iOS app, with no separate purchase
+- Apple Watch companion app included with the iOS app
 - Siri note creation without opening Kept on supported iPhones running iOS 27 or later
 - [Save to Kept browser extension](#save-to-kept-browser-extension) for Firefox and Chrome
 - Native sharing - share links, photos, files to kept on iOS or Android and they will automatically make a note with that captured
@@ -220,7 +220,7 @@ Kept remains free to self-host on any platform that supports Docker. Device-only
 - Location reminders with arrival/departure settings, and the ability to save locations
 - Quick share into Kept from the iOS share sheet.
 - On-device Smart Capture using Apple Intelligence.
-- Apple Watch companion app included with the iOS app from version 1.9.10, with no separate purchase. Browse pinned notes, checklists and binders, read notes, and tick off checklist items. Record a thought on your watch to turn it into a text note through your paired iPhone.
+- Apple Watch companion app included with the iOS app from version 1.9.10. Browse pinned notes, checklists and binders, read notes, and tick off checklist items. Record a thought on your watch to turn it into a text note through your paired iPhone.
 - Siri can create notes without opening Kept on supported iPhones running iOS 27 or later. For example: **“Hey Siri, create a note in Kept with a reminder to buy the groceries at 7pm tonight.”** You can also say **“Hey Siri, quick note in Kept”** and dictate the note when prompted.
 - Move device-only notes to a Kept server later.
 
@@ -250,6 +250,67 @@ Kept remains free to self-host on any platform that supports Docker. Device-only
 The Kept web app can also be installed as a PWA on iOS and Android. PWA use requires a Kept server; device-only mode is available in the native apps. For push notifications and reliable mobile installs, serve Kept from a secure `https://` URL. Location-based reminders require the native iOS or Android app.
 
 The short setup guide is on the [Kept website](https://www.keepitkept.xyz/#pwa-mobile).
+
+## Translations
+
+Kept currently supports **English, French (Français), German (Deutsch), Hebrew (עברית), Japanese (日本語), Polish (Polski), Spanish (Español), and Ukrainian (Українська)**. Translation coverage varies by language and platform; messages that haven’t been translated yet use English.
+
+Help translate Kept’s web/in-app UI and native Android/iOS screens together in this repository. New languages and improvements to existing translations are welcome. See the [translation contribution guide](translations/README.md).
+
+## Keyboard shortcuts
+
+<details>
+<summary>Show web keyboard shortcuts</summary>
+
+Use **Ctrl** on Windows/Linux or **⌘** on Mac where both are listed. Shortcuts act on the focused field; selecting or deleting notes does not override normal text editing.
+
+### Notes overview
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl/⌘ + A | Select all notes in the current view or search, when not editing text or inside a dialog. |
+| Delete / Backspace | Move selected notes to Trash on desktop. Does not permanently delete notes already in Trash. |
+| Escape | Clear the selection on desktop, or save and close an open note when no popup is open. |
+| Escape while dragging | Cancel dragging a note into a binder or reordering labels/binders. |
+
+### Note editing
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl/⌘ + Enter | From note text, save the note and start another. Inside a code block, leave the block instead. |
+| Ctrl/⌘ + Z | Undo. |
+| Ctrl/⌘ + Shift + Z | Redo. |
+| Ctrl/⌘ + B / I / U | Apply bold, italic or underline in rich text; these do not format code blocks. |
+| Three backticks (` ``` `) on their own line, then Enter | Insert a code block. |
+
+### Checklists
+
+| Shortcut | Action |
+| --- | --- |
+| Enter | Split the current item at the cursor and create the next row. |
+| Enter in an empty “List item” field | Continue with regular text below the list. |
+| Tab / Shift + Tab | Indent / outdent an item. When completed-item suggestions are visible, Tab first moves to the suggestions. |
+| ↑ / ↓ | Move between checklist rows when the cursor reaches the top or bottom of a row. |
+| Backspace at the start of an item | Join it with the preceding item, preserving the text. |
+| Backspace / Delete in an empty checklist | Remove the list when it has no items, or only one empty item with no unfinished text below it. Undo restores it. |
+| Enter / Space in a checklist menu | Activate the focused action. |
+| Escape in a checklist menu | Close the menu and return focus to its button. |
+
+### Code blocks
+
+| Shortcut | Action |
+| --- | --- |
+| Tab / Shift + Tab | Insert two spaces / remove indentation. |
+| Ctrl/⌘ + Enter or Escape | Leave the code block and continue writing below it. |
+| Backspace in an empty code block | Replace it with an ordinary text line. |
+
+</details>
+
+## OAuth, MCP, And External Access
+
+Kept includes an optional OAuth 2.1 authorization server for third-party apps and integrations. OAuth clients can request read-only or read/write access to the supported Kept API without receiving a user's password or long-lived local MCP token. See [the OAuth integration guide](docs/oauth.md).
+
+Remote MCP is one consumer of that OAuth layer. Local MCP clients can use stdio with a dedicated token; remote clients such as ChatGPT can connect to the Streamable HTTP endpoint at `/mcp`. OAuth app access and local MCP access are independent, off-by-default settings, so either can be enabled or revoked without affecting the other. Locked notes and permanent deletion have separate shared opt-in controls. See [the MCP setup and security guide](docs/mcp.md).
 
 ## Reverse Proxy / HTTPS
 
@@ -450,61 +511,6 @@ Admins can always create accounts directly from User Management. If you'd rather
 
 This works with any SMTP relay — a personal email account's SMTP, or any transactional-email provider's free tier — nothing here is tied to a specific vendor.
 
-## OAuth, MCP, And External Access
-
-Kept includes an optional OAuth 2.1 authorization server for third-party apps and integrations. OAuth clients can request read-only or read/write access to the supported Kept API without receiving a user's password or long-lived local MCP token. See [the OAuth integration guide](docs/oauth.md).
-
-Remote MCP is one consumer of that OAuth layer. Local MCP clients can use stdio with a dedicated token; remote clients such as ChatGPT can connect to the Streamable HTTP endpoint at `/mcp`. OAuth app access and local MCP access are independent, off-by-default settings, so either can be enabled or revoked without affecting the other. Locked notes and permanent deletion have separate shared opt-in controls. See [the MCP setup and security guide](docs/mcp.md).
-
-## Keyboard shortcuts
-
-<details>
-<summary>Show web keyboard shortcuts</summary>
-
-Use **Ctrl** on Windows/Linux or **⌘** on Mac where both are listed. Shortcuts act on the focused field; selecting or deleting notes does not override normal text editing.
-
-### Notes overview
-
-| Shortcut | Action |
-| --- | --- |
-| Ctrl/⌘ + A | Select all notes in the current view or search, when not editing text or inside a dialog. |
-| Delete / Backspace | Move selected notes to Trash on desktop. Does not permanently delete notes already in Trash. |
-| Escape | Clear the selection on desktop, or save and close an open note when no popup is open. |
-| Escape while dragging | Cancel dragging a note into a binder or reordering labels/binders. |
-
-### Note editing
-
-| Shortcut | Action |
-| --- | --- |
-| Ctrl/⌘ + Enter | From note text, save the note and start another. Inside a code block, leave the block instead. |
-| Ctrl/⌘ + Z | Undo. |
-| Ctrl/⌘ + Shift + Z | Redo. |
-| Ctrl/⌘ + B / I / U | Apply bold, italic or underline in rich text; these do not format code blocks. |
-| Three backticks (` ``` `) on their own line, then Enter | Insert a code block. |
-
-### Checklists
-
-| Shortcut | Action |
-| --- | --- |
-| Enter | Split the current item at the cursor and create the next row. |
-| Enter in an empty “List item” field | Continue with regular text below the list. |
-| Tab / Shift + Tab | Indent / outdent an item. When completed-item suggestions are visible, Tab first moves to the suggestions. |
-| ↑ / ↓ | Move between checklist rows when the cursor reaches the top or bottom of a row. |
-| Backspace at the start of an item | Join it with the preceding item, preserving the text. |
-| Backspace / Delete in an empty checklist | Remove the list when it has no items, or only one empty item with no unfinished text below it. Undo restores it. |
-| Enter / Space in a checklist menu | Activate the focused action. |
-| Escape in a checklist menu | Close the menu and return focus to its button. |
-
-### Code blocks
-
-| Shortcut | Action |
-| --- | --- |
-| Tab / Shift + Tab | Insert two spaces / remove indentation. |
-| Ctrl/⌘ + Enter or Escape | Leave the code block and continue writing below it. |
-| Backspace in an empty code block | Replace it with an ordinary text line. |
-
-</details>
-
 ## Development
 
 Kept is an Angular app with a Node/Express backend and SQLite storage.
@@ -522,12 +528,6 @@ Useful scripts:
 - `npm run test:proxy-image:browser` (run `npx playwright install chromium` once first)
 - `npm run api`
 - `npm run client`
-
-## Translations
-
-Kept currently supports **English, French (Français), German (Deutsch), Hebrew (עברית), Japanese (日本語), Polish (Polski), and Ukrainian (Українська)**. Translation coverage varies by language and platform; messages that haven’t been translated yet use English.
-
-Help translate Kept’s web/in-app UI and native Android/iOS screens together in this repository. New languages and improvements to existing translations are welcome. See the [translation contribution guide](translations/README.md).
 
 ## Build It Yourself
 
