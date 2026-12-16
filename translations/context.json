@@ -84,6 +84,18 @@
     "app.could_not_open_device_storage": [
       "src/app/app.component.ts"
     ],
+    "app.dismiss_notification_prompt": [
+      "src/app/app.component.ts"
+    ],
+    "app.enable_notifications": [
+      "src/app/app.component.ts"
+    ],
+    "app.notification_permission_description": [
+      "src/app/app.component.ts"
+    ],
+    "app.notification_permission_prompt": [
+      "src/app/app.component.ts"
+    ],
     "appearance.background": [
       "src/app/components/note-appearance-picker/note-appearance-picker.component.html"
     ],
