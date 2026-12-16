@@ -12,7 +12,7 @@
     "test:image-previews": "node --test server/image-preview.test.js server/sharp-compatibility.test.js",
     "test:image-previews:ui": "node scripts/image-preview-ui-test.mjs",
     "test:note-swipe": "node --test scripts/note-swipe.test.cjs",
-    "test:default-note-color": "node --test scripts/default-note-color.test.cjs server/default-note-color.test.js",
+    "test:default-note-color": "node --test scripts/default-note-color.test.cjs server/default-note-color.test.js server/legacy-note-colour.test.js",
     "test:bulk-trash": "node --test scripts/bulk-trash.test.cjs",
     "test:bulk-archive": "node --test scripts/bulk-archive.test.cjs",
     "test:bulk-archive:ui": "node scripts/bulk-archive-ui-test.mjs",

@@ -30,6 +30,7 @@ const { generateSecret, verifySync, generateURI } = require('otplib');
 const qrcode = require('qrcode');
 const { sanitizeNoteHtml, sanitizeNoteContent, safeUrl } = require('./note-html');
 const { withoutTakeoutSourceFields, cleanImportedMetadata } = require('./takeout-metadata');
+const { noteColour, clearLegacyDefaultColours } = require('./note-colour');
 const { createWorkspaceSync } = require('./workspace-sync');
 const { createBinderSharing } = require('./binder-sharing');
 const { createWorkspaceImport } = require('./workspace-import');
@@ -1254,6 +1255,7 @@ async function init() {
   await browserSessions.init();
   await workspaceSync.init();
   await cleanImportedMetadata({ get, run, withDatabaseTransaction });
+  await clearLegacyDefaultColours({ all, run, getAppSetting, setAppSetting, serverLwwStamp, recordNoteSyncChange });
   if (STORAGE_QUOTA_BYTES) {
     await run('CREATE INDEX IF NOT EXISTS sync_changes_resource_idx ON sync_changes(userId,resourceType,resourceSyncId,sequence)');
     await run(`DELETE FROM sync_changes WHERE sequence NOT IN
@@ -1761,6 +1763,7 @@ function canonicalizeNotePayload(payload) {
   const content = sanitizeNoteContent(payload);
   return {
     ...content,
+    ...(content.bgColor !== undefined ? { bgColor: noteColour(content.bgColor) } : {}),
     extraFields: { ...noteExtraFields(payload), pattern: content.pattern },
     noteBody: canonicalizeNoteHtmlImages(content.noteBody),
     images: canonicalizeNoteImages(content.images),
@@ -2758,7 +2761,7 @@ async function smartCreateNote(userId, action, options = {}) {
 	      userId,
 	      content.noteTitle,
 	      content.noteBody,
-	      String(action.bgColor ?? (await get('SELECT defaultNoteColor FROM users WHERE id = ?', [userId]))?.defaultNoteColor ?? ''),
+	      noteColour(String(action.bgColor ?? (await get('SELECT defaultNoteColor FROM users WHERE id = ?', [userId]))?.defaultNoteColor ?? '')),
 	      JSON.stringify(content.checkBoxes),
       isTodo ? 1 : 0,
       JSON.stringify(labels),
@@ -4448,7 +4451,7 @@ app.patch('/api/users/me/preferences', requireAuth, asyncRoute(async (req, res) 
   if (req.body.defaultNoteColor !== undefined) {
     const color = req.body.defaultNoteColor;
     if (typeof color !== 'string' || (color !== '' && !/^#[0-9a-f]{6}$/i.test(color))) return res.status(400).json({ error: 'Invalid default note colour.' });
-    assignments.push('defaultNoteColor = ?'); params.push(color.toLowerCase());
+    assignments.push('defaultNoteColor = ?'); params.push(noteColour(color.toLowerCase()));
   }
   if (req.body.language !== undefined) {
     const language = normalizeLanguage(req.body.language);

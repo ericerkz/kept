@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { normalizeLanguage } = require('../shared/language-preference');
+const { noteColour } = require('./note-colour');
 
 function createWorkspaceSync(deps) {
   const { run, get, all, appendSyncChange, normalizeLwwStamp, compareLwwStamp, serverLwwStamp,
@@ -140,7 +141,7 @@ function createWorkspaceSync(deps) {
       }
       if (payload.defaultNoteColor !== undefined) {
         if (typeof payload.defaultNoteColor !== 'string' || (payload.defaultNoteColor !== '' && !/^#[0-9a-f]{6}$/i.test(payload.defaultNoteColor))) return { ok:false, error:'Invalid default note colour.' };
-        patch.defaultNoteColor = payload.defaultNoteColor.toLowerCase();
+        patch.defaultNoteColor = noteColour(payload.defaultNoteColor.toLowerCase());
       }
       for (const key of ['theme','followSystemTheme','showPastReminders','inheritSharedLabels','inheritSharedBinders']) if (payload[key] !== undefined) patch[key] = payload[key];
       if ((patch.theme !== undefined && !['light','dark'].includes(patch.theme)) || ['followSystemTheme','showPastReminders','inheritSharedLabels','inheritSharedBinders'].some(key => patch[key] !== undefined && typeof patch[key] !== 'boolean')) return { ok:false, error:'Invalid account preference.' };
