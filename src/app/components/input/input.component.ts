@@ -38,6 +38,7 @@ import { sortChecklistItems } from 'src/app/utils/checklist-sort';
 import { checklistItemHtml, parseChecklistLines, type ChecklistPasteItem } from 'src/app/utils/checklist-paste';
 import { environment } from 'src/environments/environment';
 import { createUuid } from 'src/app/utils/uuid';
+import { noteLink } from 'src/app/utils/note-link';
 import type { LocationPin } from '../location-map-picker/location-map-picker.component';
 
 declare var Snackbar: any;
@@ -3738,6 +3739,16 @@ export class InputComponent implements OnInit {
       if (body) this.onNoteBodyInput(body)
     })
     return remove
+  }
+
+  // A shortcut for people working with notes by ID (an agent, a bug report):
+  // clicking the note's timestamp copies a link to it.
+  async copyNoteLink() {
+    const id = this.currentNoteId() ?? this.noteToEdit.id
+    // Unsynced notes only have a temporary ID, and a local workspace has no server.
+    if (!id || id <= 0 || this.auth.isLocal) return
+    await this.copyLink(noteLink(id))
+    Snackbar.show({ pos: 'bottom-left', text: uiText('common.copied'), duration: 2000 })
   }
 
   private async copyLink(url: string) {

@@ -56,7 +56,7 @@
               <form #form23zSaZ class="form" (submit)="$event.preventDefault()">
                 <div class="input-container">
                   <input #searchInput class="input" autocomplete="off" [attr.placeholder]="'navbar.search_your_notes' | translate" type="text"
-                    [value]="Shared.searchQuery" (input)="updateSearch($event)"
+                    [value]="Shared.searchQuery" (input)="updateSearch($event)" (paste)="pasteSearch($event)"
                     (focus)="onSearchFocus()" (blur)="onSearchBlur()"
                     (keydown)="onSearchKeydown($event)">
                 </div>

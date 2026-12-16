@@ -11,6 +11,8 @@ interface ParsedSearch {
   empty: boolean
   invalidDate: boolean
   textTokens: string[]
+  // #156 finds note 156, wherever it is.
+  noteIds: number[]
 }
 // Elements the note sanitizer removes along with their text.
 const UNSEARCHED_ELEMENTS = 'script, style, template, noscript, noembed, noframes, iframe, svg, math, title, xmp, plaintext, audio, video, head, desc'
@@ -49,6 +51,8 @@ export class NotesToolsPipe implements PipeTransform {
     this.prepareSearch(object)
     if (hiddenSyncId) object = object.filter(note => note.syncId !== hiddenSyncId)
     let notes: NoteI[]
+    const noteIds = this.getParsedSearch(searchQuery).noteIds
+    if (noteIds.length) return this.filterSearch(object.filter(note => note.id != null && noteIds.includes(note.id)), searchQuery)
     const isSearching = !!searchQuery.trim()
     const activeNotes = object.filter(x => x.trashed === false && x.archived === false)
     if (type === 'archived') {
@@ -166,15 +170,18 @@ export class NotesToolsPipe implements PipeTransform {
   }
 
   private parseSearch(query: string): ParsedSearch {
+    const idPattern = /(^|\s)#([1-9]\d*)(?=\s|$)/g
+    const noteIds = [...query.matchAll(idPattern)].map(match => Number(match[2]))
+    query = query.replace(idPattern, '$1')
     const dateSearch = parseDateSearch(query)
     let text = this.normalize(dateSearch.text)
     const dateRange = dateSearch.range
     const operators = this.extractOperators(text)
     text = this.removeOperators(text)
     const finalText = text.trim()
-    const empty = !finalText && !dateRange && !this.hasOperators(operators)
+    const empty = !finalText && !dateRange && !this.hasOperators(operators) && !noteIds.length
     const textTokens = finalText ? finalText.split(/\s+/).filter(Boolean) : []
-    return { text: finalText, dateRange, operators, empty, textTokens, invalidDate: dateSearch.invalid }
+    return { text: finalText, dateRange, operators, empty, textTokens, invalidDate: dateSearch.invalid, noteIds }
   }
 
   private extractOperators(query: string) {

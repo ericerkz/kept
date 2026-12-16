@@ -9,6 +9,7 @@ import { LabelI } from 'src/app/interfaces/labels';
 import { NoteI } from 'src/app/interfaces/notes';
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { describeSyncStatus } from 'src/app/utils/sync-status';
+import { noteLinksAsIds } from 'src/app/utils/note-link';
 
 
 @Component({
@@ -99,6 +100,21 @@ export class NavbarComponent implements OnInit {
 
   updateSearch(event: Event) {
     this.Shared.setSearchQuery((event.target as HTMLInputElement).value)
+  }
+
+  // A pasted link to one of this server's notes becomes its #id, which finds
+  // that note wherever it is.
+  pasteSearch(event: ClipboardEvent) {
+    const pasted = event.clipboardData?.getData('text/plain') || ''
+    const converted = noteLinksAsIds(pasted)
+    if (converted === pasted) return
+    event.preventDefault()
+    const input = event.target as HTMLInputElement
+    input.focus()
+    if (!document.execCommand('insertText', false, converted)) {
+      input.setRangeText(converted, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
   }
 
   clearSearch() {

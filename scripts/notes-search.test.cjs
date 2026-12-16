@@ -238,3 +238,33 @@ test('search reuses note text across reads and notices every edit', () => {
   assert.deepEqual(search([edited], 'plumber'), []);
   assert.deepEqual(search([{ ...edited, noteBody: 'Garden' }], 'kitchen'), []);
 });
+
+test('#id finds that note wherever it is, and other words still narrow it', () => {
+  const notes = [
+    note(156, { noteTitle: 'Trip plan', archived: true }),
+    note(157, { noteTitle: 'Groceries', trashed: true }),
+    note(1560, { noteTitle: 'Trip plan copy' }),
+  ];
+  assert.deepEqual(search(notes, '#156'), [156]);
+  assert.deepEqual(search(notes, '#157'), [157]);
+  assert.deepEqual(search(notes, '#156 #157'), [156, 157]);
+  assert.deepEqual(search(notes, '#156 groceries'), []);
+  assert.deepEqual(search(notes, '#999'), []);
+  // Only a whole #number is an ID.
+  assert.deepEqual(search(notes, 'trip #15x').length, 0);
+});
+
+const linkExports = {};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/utils/note-link.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText, { exports: linkExports, URL, location: { origin: 'https://kept.example.com' }, window: {} });
+
+test('pasted links to this server\'s notes become #id; other links stay', () => {
+  const { noteLinksAsIds, noteLink } = linkExports;
+  assert.equal(noteLink(156), 'https://kept.example.com/?note=156');
+  assert.equal(noteLinksAsIds('https://kept.example.com/?note=156'), '#156');
+  assert.equal(noteLinksAsIds('see https://kept.example.com/binder/Trips?note=42 please'), 'see #42 please');
+  assert.equal(noteLinksAsIds('https://other.example.com/?note=156'), 'https://other.example.com/?note=156');
+  assert.equal(noteLinksAsIds('https://kept.example.com/?note=-3'), 'https://kept.example.com/?note=-3');
+  assert.equal(noteLinksAsIds('https://kept.example.com/settings'), 'https://kept.example.com/settings');
+});

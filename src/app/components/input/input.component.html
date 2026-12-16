@@ -287,7 +287,7 @@
     @if (noteTimestamps; as timestamps) {
       <div class="desktop-note-metadata">
         <span class="desktop-note-timestamp" [attr.tabindex]="timestamps.created ? 0 : null"
-          [attr.aria-describedby]="timestamps.created ? 'note-created-time-' + noteToEdit.id : null">
+          (click)="copyNoteLink()" (keydown.enter)="copyNoteLink()" [attr.aria-describedby]="timestamps.created ? 'note-created-time-' + noteToEdit.id : null">
           <time [attr.datetime]="timestamps.editedIso">{{ 'input.edited_on_datetime' | translate: { datetime: timestamps.edited } }}</time>
           @if (timestamps.created) {
             <span class="created-time-pill" role="tooltip" [id]="'note-created-time-' + noteToEdit.id">
@@ -410,7 +410,7 @@
             <button type="button" class="timestamp-toggle" [attr.aria-expanded]="showCreatedTime"
               [attr.aria-controls]="'mobile-note-created-time-' + noteToEdit.id"
               [attr.aria-label]="((lastEditedTime) || ('input.edited_just_now' | translate)) + '. ' + ('input.show_creation_date' | translate)"
-              (click)="$event.stopPropagation(); showCreatedTime = !showCreatedTime"
+              (click)="$event.stopPropagation(); showCreatedTime = !showCreatedTime; copyNoteLink()"
               (blur)="showCreatedTime = false" (keydown.escape)="$event.stopPropagation(); showCreatedTime = false">
               {{(lastEditedTime) || ('input.edited_just_now' | translate)}}
             </button>
