@@ -421,7 +421,14 @@ export class InputComponent implements OnInit {
       return
     }
 
-    // Otherwise, save and close
+    // Otherwise, save and close once the click is over. Closing here collapsed
+    // the composer while the button was still down, so the notes moved under
+    // the pointer and the click missed the note it was aimed at (#239).
+    document.addEventListener('mouseup', () => setTimeout(() => void this.saveAndCloseComposer(), 0), { once: true })
+  }
+
+  private async saveAndCloseComposer() {
+    if (this.isEditing || this.noteMain.nativeElement.hidden) return
     const saved = await this.saveNote()
     if (saved === false) return
     this.closeNote()

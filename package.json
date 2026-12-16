@@ -62,6 +62,7 @@
     "test:checklist-menu-colors:ui": "node scripts/checklist-menu-colors-test.mjs",
     "test:theme-color:ui": "node scripts/theme-color-test.mjs",
     "test:editor-toolbar-sticky:ui": "node scripts/editor-toolbar-sticky-test.mjs",
+    "test:composer-click-after-save:ui": "node scripts/composer-click-after-save-test.mjs",
     "test:same-account-live-edit:ui": "node scripts/same-account-live-edit-test.mjs",
     "test:note-conflict-copy:ui": "node scripts/note-conflict-copy-test.mjs",
     "test:uuid:http": "node scripts/uuid-http-test.mjs",
