@@ -10,7 +10,7 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/pipes/notes-tools
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true }
 }).outputText, { exports: pipeExports, require(name) {
   if (name.endsWith('/note-search-date')) return require('../shared/note-search-date');
-  if (name === '@angular/core') return { Pipe: () => value => value };
+  if (name === '@angular/core') return { Pipe: () => value => value, Optional: () => () => undefined };
   return {};
 } });
 
@@ -226,3 +226,15 @@ for (const [query, fields] of [
     assert.deepEqual(search([note(1, fields), note(2)], query), [1]);
   });
 }
+
+test('search reuses note text across reads and notices every edit', () => {
+  const first = note(901, { syncId: 'cache-1', noteBody: 'Kitchen renovation quote', checkBoxes: [{ data: 'call plumber' }] });
+  assert.deepEqual(search([first], 'renovation'), [901]);
+  // A fresh read of the library returns new objects with the same text.
+  assert.deepEqual(search([{ ...first }], 'renovaton'), [901], 'a typo still matches a cached note');
+  // Editing a checklist item keeps the item count but must still be found.
+  const edited = { ...first, checkBoxes: [{ data: 'call electrician' }] };
+  assert.deepEqual(search([edited], 'electrician'), [901]);
+  assert.deepEqual(search([edited], 'plumber'), []);
+  assert.deepEqual(search([{ ...edited, noteBody: 'Garden' }], 'kitchen'), []);
+});

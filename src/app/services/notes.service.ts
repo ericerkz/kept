@@ -221,6 +221,10 @@ export class NotesService {
     if (next === this.searchQuery) return;
     this.searchQuery = next;
     if (this.searchReloadTimer) clearTimeout(this.searchReloadTimer);
+    // With the library kept on this device the search filters what is already
+    // shown. Reading every note again on each keystroke only made a large
+    // library lag.
+    if (this.offlineSync.writesLocally && this.hasLoaded) { this.searchReloadTimer = undefined; return; }
     this.searchReloadTimer = setTimeout(() => {
       this.searchReloadTimer = undefined;
       this.load(next).catch(console.error);

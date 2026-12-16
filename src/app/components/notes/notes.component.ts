@@ -64,6 +64,63 @@ type PullRefreshState = 'idle' | 'pulling' | 'ready' | 'refreshing'
 const checklistLineCosts = new WeakMap<CheckboxI, { data: CheckboxI['data']; lines: number }>()
 type NoteHistoryEntry = { baseUrl: string; workspaceId: string; generation: string }
 
+// Characters of text kept in each text block of a card. Ten lines of the
+// widest card (600 px) at the smallest card text hold about 1,000, and even a
+// line of narrow letters fits under 2,000.
+const CARD_TEXT_LIMIT = 2500
+// Shorten a long note's text blocks before the card sanitizes and splits it:
+// sanitizing all of a 280 KB transcript held up showing its card. Checklists,
+// images and code keep their place, and links in the dropped text stay so the
+// card still counts them. Parsing here runs in an inert document.
+function trimLongCardHtml(html: string, limit: number) {
+  if (html.length <= limit) return html
+  const div = createNoteHtmlContainer()
+  div.innerHTML = html
+  let used = 0
+  const dropped: Text[] = []
+  const walker = div.ownerDocument.createTreeWalker(div, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: node => {
+    if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
+    const element = node as Element
+    // A new card block starts here: its text gets its own allowance.
+    if (element.matches('pre.kept-code')) { used = 0; return NodeFilter.FILTER_REJECT }
+    if (element.tagName === 'IMG' || isChecklistAnchor(element)) used = 0
+    return element.closest('a[href]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP
+  } })
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text
+    if (used >= limit) { dropped.push(text); continue }
+    used += text.data.length
+    if (used > limit) text.data = text.data.slice(0, text.data.length - (used - limit)) + '…'
+  }
+  for (const text of dropped) {
+    const links = (text.data.match(/https?:\/\/[^\s"'<>]+/g) || []).join(' ')
+    if (links) { text.data = links; continue }
+    // Remove the emptied paragraphs too: a transcript has thousands of them.
+    let node: Node = text
+    for (;;) {
+      const parent = node.parentNode
+      parent?.removeChild(node)
+      if (!parent || parent === div || parent.hasChildNodes()) break
+      node = parent
+    }
+  }
+  return div.innerHTML
+}
+// Cut an element's text after `limit` characters, dropping everything after it.
+function truncateText(root: Element, limit: number) {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let used = 0
+  let cut: Node | null = null
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text
+    used += text.data.length
+    if (used > limit) { text.data = text.data.slice(0, Math.max(0, text.data.length - (used - limit))) + '…'; cut = text; break }
+  }
+  // Remove what follows the cut text, walking up to the root.
+  for (let node: Node | null = cut; node && node !== root; node = node.parentNode) {
+    while (node.nextSibling) node.parentNode!.removeChild(node.nextSibling)
+  }
+}
 const CapacitorApp = registerPlugin<CapacitorAppPlugin>('App');
 const KeptWidgetIntents = registerPlugin<KeptWidgetIntentsPlugin>('KeptWidgetIntents');
 @Component({
@@ -485,7 +542,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
         return image.id === current.id && image.dataUrl === current.dataUrl && image.name === current.name && image.placement === current.placement
       })) return cached
 
-    const body = this.auth.authenticatedImageHtml(rawBody)
+    const body = this.auth.authenticatedImageHtml(trimLongCardHtml(rawBody, CARD_TEXT_LIMIT))
     const orderedBody = checklistBodyParts(body, checkBoxes, !!note.isCbox)
       .map(part => part.type === 'text' ? part.html : checklistAnchorHtml(part.id)).join('')
     const bodyPreview = this.buildBodySegments(orderedBody, richLinkPreviews, note.isCbox, images)
@@ -574,6 +631,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     let imageIndex = 0
 
     const flushBuffer = () => {
+      // A card shows at most ten lines of each text block. Putting all of a
+      // long note on the card (a 280 KB transcript) made every redraw and
+      // search slow, so keep only what could ever be visible.
+      truncateText(buffer, CARD_TEXT_LIMIT)
       const html = buffer.innerHTML.replace(/^(?:<br\s*\/?>|\s)+|(?:<br\s*\/?>|\s)+$/g, '')
       // Empty paragraphs between adjacent images are layout whitespace, not a
       // reason to split a photo group. Real text/links/checklists always split it.

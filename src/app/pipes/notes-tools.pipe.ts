@@ -1,6 +1,6 @@
 import { parseDateSearch } from '../../../shared/note-search-date';
-import { createNoteHtmlContainer, sanitizeNoteHtml } from '../utils/note-html';
-import { Pipe, PipeTransform } from '@angular/core';
+import { createNoteHtmlContainer } from '../utils/note-html';
+import { NgZone, Optional, Pipe, PipeTransform } from '@angular/core';
 import { NoteI } from '../interfaces/notes';
 import { ReminderService } from '../services/reminder.service';
 import { AuthService } from '../services/auth.service';
@@ -12,6 +12,15 @@ interface ParsedSearch {
   invalidDate: boolean
   textTokens: string[]
 }
+// Elements the note sanitizer removes along with their text.
+const UNSEARCHED_ELEMENTS = 'script, style, template, noscript, noembed, noframes, iframe, svg, math, title, xmp, plaintext, audio, video, head, desc'
+interface HaystackEntry {
+  title: string; body: string; searchText: string; checklist: string; labelKey: string; binder: string; attachmentKey: string
+  haystack: string
+  words?: string[]
+  // Fuzzy results by search word: the page filters several times per keystroke.
+  fuzzy?: Map<string, boolean>
+}
 
 @Pipe({
     name: 'notesTools',
@@ -19,16 +28,25 @@ interface ParsedSearch {
 })
 export class NotesToolsPipe implements PipeTransform {
 
-  constructor(private reminderService: ReminderService, private auth: AuthService) {}
+  constructor(private reminderService: ReminderService, private auth: AuthService, @Optional() private zone?: NgZone) {}
 
   // Per-pipe-instance caches. Pipes are pure, so identical inputs return cached output.
   private lastQuery?: string
   private lastParsed?: ParsedSearch
   private lastParsedDay = ''
-  private noteHaystackCache = new WeakMap<NoteI, { title: string; body: string; searchText: string; cbCount: number; labelKey: string; binder: string; attachmentKey: string; haystack: string }>()
+  // Shared by every instance (the notes page uses several) and keyed by note,
+  // not by object: a fresh read of the library returns new objects, and long
+  // notes cost far more to flatten than to compare (a 280 KB transcript).
+  private static haystacks = new Map<string, HaystackEntry>()
   private static normalizeEl: HTMLDivElement | null = null
 
+  // Notes whose search text is still to be prepared in the background.
+  private static searchQueue = new Set<NoteI>()
+  private static queuedLists = new WeakSet<NoteI[]>()
+  private static searchQueueRunning = false
+
   transform(object: NoteI[], type: string, searchQuery = '', searchScope: 'all' | 'current' = 'all', hiddenSyncId?: string): NoteI[] {
+    this.prepareSearch(object)
     if (hiddenSyncId) object = object.filter(note => note.syncId !== hiddenSyncId)
     let notes: NoteI[]
     const isSearching = !!searchQuery.trim()
@@ -89,6 +107,37 @@ export class NotesToolsPipe implements PipeTransform {
     }
 
     return this.filterSearch(notes, searchQuery)
+  }
+
+  // Build each note's search text while the page is idle, a few notes at a
+  // time, so the first search after loading doesn't pause to do it all.
+  // The page passes several lists (all, pinned, unpinned): one queue serves them.
+  private prepareSearch(notes: NoteI[]) {
+    if (typeof window === 'undefined' || !notes?.length || NotesToolsPipe.queuedLists.has(notes)) return
+    NotesToolsPipe.queuedLists.add(notes)
+    for (const note of notes) NotesToolsPipe.searchQueue.add(note)
+    if (NotesToolsPipe.searchQueueRunning) return
+    NotesToolsPipe.searchQueueRunning = true
+    const idle: (callback: (deadline?: IdleDeadline) => void) => void = window.requestIdleCallback
+      ? callback => window.requestIdleCallback(callback, { timeout: 2000 })
+      : callback => setTimeout(callback, 50)
+    const step = (deadline?: IdleDeadline) => {
+      const until = performance.now() + 8
+      for (const note of NotesToolsPipe.searchQueue) {
+        if (deadline ? deadline.timeRemaining() <= 1 : performance.now() >= until) break
+        NotesToolsPipe.searchQueue.delete(note)
+        this.noteWords(this.getNoteHaystack(note))
+      }
+      if (NotesToolsPipe.searchQueue.size) this.outsideAngular(() => idle(step))
+      else NotesToolsPipe.searchQueueRunning = false
+    }
+    this.outsideAngular(() => idle(step))
+  }
+
+  // Background work must not trigger change detection after every slice.
+  private outsideAngular(work: () => void) {
+    if (this.zone) this.zone.runOutsideAngular(work)
+    else work()
   }
 
   private filterSearch(notes: NoteI[], query: string) {
@@ -221,13 +270,14 @@ export class NotesToolsPipe implements PipeTransform {
     return created >= range.start && created < range.end
   }
 
-  private getNoteHaystack(note: NoteI): string {
+  private getNoteHaystack(note: NoteI): HaystackEntry {
     const title = note.noteTitle || ''
     const body = note.noteBody || ''
     const searchText = note.searchText || ''
-    const cbCount = note.checkBoxes?.length || 0
     const binder = note.binder || ''
-    // Build a cheap key for change-detection of the haystack-relevant fields.
+    // Cheap keys for change-detection of the haystack-relevant fields.
+    let checklist = ''
+    if (note.checkBoxes) for (const cb of note.checkBoxes) checklist += (cb.data ?? '') + '\n'
     let labelKey = ''
     if (note.labels) {
       for (const l of note.labels) if (l.added) labelKey += l.name + '|'
@@ -236,35 +286,49 @@ export class NotesToolsPipe implements PipeTransform {
     if (note.attachments) {
       for (const attachment of note.attachments) attachmentKey += attachment.originalName + '|'
     }
-    const cached = this.noteHaystackCache.get(note)
-    if (cached && cached.title === title && cached.body === body && cached.searchText === searchText && cached.cbCount === cbCount && cached.labelKey === labelKey && cached.binder === binder && cached.attachmentKey === attachmentKey) {
-      return cached.haystack
+    const key = note.syncId ? 's:' + note.syncId : note.id != null ? 'i:' + note.id : ''
+    const cached = key ? NotesToolsPipe.haystacks.get(key) : undefined
+    if (cached && cached.title === title && cached.body === body && cached.searchText === searchText && cached.checklist === checklist && cached.labelKey === labelKey && cached.binder === binder && cached.attachmentKey === attachmentKey) {
+      return cached
     }
-    let raw = title + ' ' + body + ' ' + searchText
-    if (note.checkBoxes) for (const cb of note.checkBoxes) raw += ' ' + (cb.data ?? '')
+    let raw = title + ' ' + body + ' ' + searchText + ' ' + checklist
     if (note.labels) for (const l of note.labels) if (l.added) raw += ' ' + l.name
     if (binder) raw += ' ' + binder
     if (note.attachments) for (const attachment of note.attachments) raw += ' ' + attachment.originalName
-    const haystack = this.normalize(raw)
-    this.noteHaystackCache.set(note, { title, body, searchText, cbCount, labelKey, binder, attachmentKey, haystack })
-    return haystack
+    const entry: HaystackEntry = { title, body, searchText, checklist, labelKey, binder, attachmentKey, haystack: this.normalize(raw) }
+    if (key) {
+      // Notes deleted during a session are few; a bound stops a long-lived tab growing without limit.
+      if (NotesToolsPipe.haystacks.size > 20000) NotesToolsPipe.haystacks.clear()
+      NotesToolsPipe.haystacks.set(key, entry)
+    }
+    return entry
   }
 
   private matchesText(note: NoteI, tokens: string[]) {
-    const haystack = this.getNoteHaystack(note)
+    const entry = this.getNoteHaystack(note)
     for (const token of tokens) {
-      if (!this.fuzzyIncludes(haystack, token)) return false
+      if (!this.fuzzyIncludes(entry, token)) return false
     }
     return true
   }
 
-  private fuzzyIncludes(haystack: string, token: string) {
+  // Each distinct word once: a long transcript repeats most of its words many times.
+  private noteWords(entry: HaystackEntry) {
+    return entry.words ||= [...new Set(entry.haystack.split(' '))].filter(Boolean)
+  }
+
+  private fuzzyIncludes(entry: HaystackEntry, token: string) {
     if (!token) return true
-    if (haystack.includes(token)) return true
+    if (entry.haystack.includes(token)) return true
     if (token.length < 3) return false
 
-    const words = haystack.split(/\s+/).filter(Boolean)
-    return words.some(word => this.closeEnough(word, token))
+    const known = entry.fuzzy?.get(token)
+    if (known !== undefined) return known
+    const found = this.noteWords(entry).some(word => this.closeEnough(word, token))
+    entry.fuzzy ||= new Map()
+    if (entry.fuzzy.size > 200) entry.fuzzy.clear()
+    entry.fuzzy.set(token, found)
+    return found
   }
 
   private closeEnough(word: string, token: string) {
@@ -310,7 +374,11 @@ export class NotesToolsPipe implements PipeTransform {
         div = createNoteHtmlContainer()
         NotesToolsPipe.normalizeEl = div
       }
-      div.innerHTML = sanitizeNoteHtml(raw)
+      // Search only reads the text, in a document that runs no scripts and
+      // loads nothing, so it skips the sanitizer: on long notes that was most
+      // of the cost. Drop what the sanitizer drops with its content.
+      div.innerHTML = raw
+      div.querySelectorAll(UNSEARCHED_ELEMENTS).forEach(element => element.remove())
       plain = div.textContent || (div as any).innerText || ''
     }
     return plain

@@ -54,14 +54,12 @@ const { startFixture } = require('../test-support/session-fixture.cjs');
     await page.waitForFunction(() => document.querySelectorAll('app-notes [data-note-id]').length === 9);
     const search = page.locator('app-navbar input[placeholder]');
     for (const [query, title] of cases) {
-      const beforeSearch = Date.now();
       await search.fill('');
       await search.pressSequentially(query);
       await search.press('Enter');
-      await page.waitForFunction(since => Object.keys(localStorage).some(key =>
-        key.startsWith('kept_last_synced_at:') && Number(localStorage.getItem(key)) > since
-      ), beforeSearch);
-      // Check past async sync/debounce work, then verify the results stay stable.
+      // Searching filters the notes already on this device; it doesn't start a sync.
+      await page.waitForFunction(() => document.querySelectorAll('app-notes [data-note-id]').length === 1);
+      // Check past async debounce work, then verify the results stay stable.
       await page.waitForTimeout(1200);
       assert.equal(await search.inputValue(), query);
       assert.equal(await cards.count(), 1, query);
