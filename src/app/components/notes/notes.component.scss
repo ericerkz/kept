@@ -325,10 +325,11 @@
     border: 1px solid #5f6368;
     border-radius: 8px;
     min-height: 60px;
-    background-position-x: right;
-
-    background-position-y: bottom;
-    background-size: cover;
+    // A picture keeps the card's width and sits at the bottom; a taller card
+    // shows the picture's base colour above it instead of rescaling it.
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    background-size: 100% auto;
 
     &.note-main--link-only {
       box-sizing: border-box;

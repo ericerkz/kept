@@ -134,15 +134,15 @@
   border: 1px solid #5f6368;
   border-radius: 8px;
   background-color: #202124;
-  background-position: right bottom;
+  // A picture keeps the note's width and sits at the bottom, so it doesn't
+  // rescale as the note grows; the space above shows its base colour.
+  background-position: center bottom;
   background-repeat: no-repeat;
-  background-size: cover;
+  background-size: 100% auto;
   position: relative;
 
   &.detail-bg {
     background-color: #fff !important;
-    background-position: center bottom;
-    background-size: cover;
     color: #202124 !important;
     // The detail/edit modal needs to constrain itself to the modal's height
     // and let its own content scroll, so users can reach the bottom of long
@@ -181,10 +181,14 @@
     }
   }
 
+  &.has-note-art {
+    background-color: var(--note-art-base) !important;
+  }
+
   .note-container {
-    background-position-x: right;
-    background-position-y: bottom;
-    background-size: cover;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    background-size: 100% auto;
 
     .note-images {
       display: flex;

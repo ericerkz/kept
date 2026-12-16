@@ -190,6 +190,20 @@
     "meetings": "/assets/images/backgrounds/meetings.svg",
     "budget": "/assets/images/backgrounds/budget.svg"
   },
+  "backgroundBaseColors": {
+    "groceries": "#fff8d9",
+    "tasks": "#eef6ff",
+    "movies": "#f1ecff",
+    "cafes": "#fff2e6",
+    "romantic": "#fff0f6",
+    "gym": "#effbf4",
+    "recipes": "#fff5df",
+    "travel": "#eaf7ff",
+    "study": "#f0f4ff",
+    "ideas": "#fff9dc",
+    "meetings": "#f2f7f0",
+    "budget": "#edf9f5"
+  },
   "backgroundChoices": [
     {
       "key": "zNone",

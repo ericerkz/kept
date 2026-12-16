@@ -17,6 +17,7 @@ try {
   for (const mobile of [false, true]) {
     const base = { noteTitle: `Appearance ${mobile ? 'mobile' : 'desktop'}`, noteBody: '<p>Flying out Thursday the 4th, back late Sunday. Maya has the apartment keys. A long line of text makes the highlight wrap naturally.</p>', bgColor: '#1a4a4a', bgImage: '', pattern: 'travel', labels: [], images: [], checkBoxes: [{ id: 0, data: 'Reserve a table at the tasca by the river', done: false }], isCbox: true, pinned: false, archived: false, trashed: false };
     const note = await api('/notes', 'POST', base, token);
+    const pictured = await api('/notes', 'POST', { ...base, noteTitle: 'Pictured', pattern: null, bgImage: 'url(/assets/images/backgrounds/groceries.svg)' }, token);
     const context = await browser.newContext({ viewport: { width: mobile ? 390 : 1280, height: mobile ? 844 : 980 }, hasTouch: mobile, serviceWorkers: 'block' });
     const page = await context.newPage(); page.setDefaultTimeout(12000);
     const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -30,6 +31,9 @@ try {
     await card.waitFor();
     assert.match(await card.locator('.note-main').evaluate(el => getComputedStyle(el).backgroundImage), /data:image\/svg\+xml/);
     assert.equal(await card.locator('.note-main').evaluate(el => getComputedStyle(el).backgroundSize), '100px 100px');
+    const surface = el => { const s = getComputedStyle(el); return [s.backgroundSize, s.backgroundPosition, s.backgroundRepeat, s.backgroundColor]; };
+    // A picture keeps the note's width at the bottom, above it is the picture's own base colour.
+    assert.deepEqual(await page.locator(`app-notes [data-note-id="${pictured.id}"] .note-main`).evaluate(surface), ['100% auto', '50% 100%', 'no-repeat', 'rgb(255, 248, 217)']);
     if (!mobile) {
       await card.hover(); await card.locator('.icons-container .color').click();
       const overviewPicker = page.locator('app-notes > .colorMenu[data-is-tooltip-open="true"] app-note-appearance-picker');
@@ -88,6 +92,7 @@ try {
     await eventually(async () => assert.notEqual(await picker.locator('[data-pattern="travel"]').evaluate(el => getComputedStyle(el).backgroundImage), beforeTint));
     await picker.locator('[data-bg-image="budget"]').click();
     await eventually(async () => assert.equal(await editor.locator('.has-note-pattern').count(), 0));
+    await eventually(async () => assert.deepEqual(await editor.evaluate(surface), ['100% auto', '50% 100%', 'no-repeat', 'rgb(237, 249, 245)']));
     await picker.locator('[data-pattern="garden"]').click();
     await eventually(async () => assert.equal(await editor.locator('.has-note-pattern').count(), 1));
     await picker.locator('[data-bg-image="zNone"]').click();
