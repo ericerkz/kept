@@ -13,8 +13,10 @@ function load(file, globals = {}) {
     if (name.endsWith('/note-search-date')) return require('../shared/note-search-date');
     if (name === '@angular/core') return {
       ...Object.fromEntries(['Component', 'Injectable', 'Pipe'].map(key => [key, () => value => value])),
-      ...Object.fromEntries(['ViewChild', 'ViewChildren', 'HostListener'].map(key => [key, () => () => {}]))
+      ...Object.fromEntries(['ViewChild', 'ViewChildren', 'HostListener', 'Optional'].map(key => [key, () => () => {}])),
+      inject: () => ({ nativeElement: {} })
     };
+    if (name.endsWith('/note-marquee')) return { NoteMarquee: class { begin() {} stop() {} } };
     if (name === '@capacitor/core') return { registerPlugin: () => ({}) };
     if (name.endsWith('/i18n/messages')) return require('../test-support/i18n.cjs');
     return {};

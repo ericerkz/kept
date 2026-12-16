@@ -8,7 +8,8 @@ import { BinderDropService } from 'src/app/services/binder-drop.service';
 import { NativeWorkspaceService } from 'src/app/services/native-workspace.service';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, sanitizeNoteHtml } from '../../utils/note-html';
 import { CheckboxI, NoteAttachmentI, NoteI, NoteImageI } from './../../interfaces/notes';
-import { AfterViewChecked, ChangeDetectorRef, Component, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ElementRef, ViewChildren, QueryList } from '@angular/core';
+import { AfterViewChecked, ChangeDetectorRef, Component, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ElementRef, ViewChildren, QueryList, inject } from '@angular/core';
+import { NoteMarquee } from 'src/app/utils/note-marquee';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 // @ts-ignore
 import Bricks from 'bricks.js'
@@ -1135,6 +1136,32 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     } catch {
       this.showMessage(uiText('notes.could_not_select_all_notes_please_try_again'))
     }
+  }
+
+  // Desktop drag-to-select: press on empty space around the notes and drag a
+  // box across them. Phones, tablets and the apps keep long-press to select.
+  private readonly hostElement = inject(ElementRef<HTMLElement>)
+  private readonly marquee = new NoteMarquee({
+    canStart: target => this.canStartMarquee(target),
+    selected: () => this.Shared.selectedNoteIds.value,
+    select: ids => this.zone.run(() => this.Shared.selectedNoteIds.next(ids)),
+    clicked: () => { if (this.Shared.selectedNoteIds.value.length) this.zone.run(() => this.Shared.clearNoteSelection()) }
+  })
+
+  @HostListener('document:mousedown', ['$event'])
+  onMarqueeMouseDown(event: MouseEvent) {
+    if (!this.isDesktopKeyboardShortcutView()) return
+    this.zone.runOutsideAngular(() => this.marquee.begin(event))
+  }
+
+  // Only empty space in the column that holds the composer and the notes: never
+  // a note (that drags to reorder), the composer, a control or an open menu.
+  private canStartMarquee(target: Element) {
+    if (this.modalContainer?.nativeElement.style.display === 'block') return false
+    if (document.querySelector('[data-is-tooltip-open="true"]')) return false
+    const area = (this.hostElement.nativeElement as HTMLElement).parentElement
+    if (!area?.contains(target)) return false
+    return !target.closest('.note-container, app-input, app-managed-notice-banner, button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [data-tooltip]')
   }
 
   @HostListener('document:keydown.escape', ['$event'])
@@ -3619,6 +3646,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   ngOnDestroy(): void {
     this.destroyed = true
+    this.marquee.stop()
     window.removeEventListener('online', this.cardImageRecoveryHandler)
     document.removeEventListener('visibilitychange', this.cardImageRecoveryHandler)
     if (this.cardImageRecoveryTimer) clearTimeout(this.cardImageRecoveryTimer)
