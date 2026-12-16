@@ -42,6 +42,12 @@
       "name": "Japanese",
       "nativeName": "日本語",
       "direction": "ltr"
+    },
+    {
+      "code": "es",
+      "name": "Spanish",
+      "nativeName": "Español",
+      "direction": "ltr"
     }
   ]
 }
