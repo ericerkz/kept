@@ -1,4 +1,5 @@
 import { uiText } from 'src/app/i18n/messages';
+import { openSignInPage } from '../utils/sign-in-browser';
 import { OfflineStoreService } from './offline-store.service';
 import { createNoteHtmlContainer, sanitizeNoteHtml } from '../utils/note-html';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -512,7 +513,7 @@ export class AuthService implements OnDestroy {
     const returnUrl = this.nativeOidcReturnUrl();
     if (returnUrl) params.set('return_url', returnUrl);
     const query = params.toString() ? `?${params.toString()}` : '';
-    window.location.assign(`${this.apiUrl}/auth/oidc/start${query}`);
+    return openSignInPage(`${this.apiUrl}/auth/oidc/start${query}`);
   }
 
   async exchangeOidcCode(code: string) {

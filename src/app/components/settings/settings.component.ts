@@ -1,4 +1,5 @@
 import { codeBlocksToMarkdown } from '../../utils/code-blocks';
+import { openSignInPage } from 'src/app/utils/sign-in-browser';
 import { createNoteHtmlContainer, sanitizeNoteHtml } from '../../utils/note-html';
 import { SharedService } from 'src/app/services/shared.service';
 import { uiText } from 'src/app/i18n/messages';
@@ -462,7 +463,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.error = '';
     try {
       const result = await this.authService.startOidcLink();
-      window.location.assign(result.url);
+      // In a Custom Tab this page stays open, so the button must work again if the tab is closed.
+      if (await openSignInPage(result.url)) this.isStartingOidcLink = false;
     } catch (e: any) {
       this.error = e?.error?.error || 'Could not start the single sign-on connection.';
       this.isStartingOidcLink = false;
