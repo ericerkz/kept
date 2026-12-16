@@ -3725,8 +3725,10 @@ async function broadcastPresenceUpdate(noteId) {
   broadcastRealtime(recipients, { type: 'presence-update', noteId, activeEditors });
 }
 
+let realtimeServer = null;
 function setupRealtime() {
   const wss = new WebSocketServer({ server, path: '/api/realtime', maxPayload: 64 * 1024 });
+  realtimeServer = wss;
 
   wss.on('connection', async (socket, req) => {
     // Malformed/oversized frames must not emit an unhandled process error.
@@ -9724,3 +9726,41 @@ init().then(() => {
   console.error(error);
   process.exit(1);
 });
+
+// Docker and Podman stop a container with SIGTERM. Node runs as PID 1 there
+// and ignores the signal unless it is handled, so the runtime used to wait out
+// its timeout and then kill Kept mid-request (#241). Stop taking new work, let
+// requests in progress finish, close the database and exit, well inside
+// Docker's default 10 seconds. A second signal exits at once.
+const SHUTDOWN_GRACE_MS = 5000;
+const SHUTDOWN_DEADLINE_MS = 8000;
+let shuttingDown = false;
+function shutDown(signal) {
+  if (shuttingDown) {
+    console.log(`${signal} received again; exiting now.`);
+    process.exit(0);
+  }
+  shuttingDown = true;
+  console.log(`${signal} received; finishing requests in progress and closing the database.`);
+  setTimeout(() => {
+    console.warn('Shutdown took too long; exiting.');
+    process.exit(0);
+  }, SHUTDOWN_DEADLINE_MS);
+  // Devices reconnect when the server is back, so close their live updates now.
+  for (const client of realtimeServer?.clients || []) client.close(1001, 'Server shutting down');
+  realtimeServer?.close();
+  server.close(() => {
+    db.close(error => {
+      if (error) console.error('Could not close the database cleanly:', error.message);
+      process.exit(0);
+    });
+  });
+  // Idle keep-alive connections would otherwise hold the server open.
+  server.closeIdleConnections?.();
+  setTimeout(() => {
+    for (const client of realtimeServer?.clients || []) client.terminate();
+    server.closeAllConnections?.();
+  }, SHUTDOWN_GRACE_MS).unref?.();
+}
+process.on('SIGTERM', () => shutDown('SIGTERM'));
+process.on('SIGINT', () => shutDown('SIGINT'));
