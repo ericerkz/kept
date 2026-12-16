@@ -497,7 +497,7 @@
       "src/app/components/sidenav/sidenav.component.html"
     ],
     "common.other": [
-      "src/app/components/input/input.component.html"
+      "src/app/components/input/input.component.ts"
     ],
     "common.password": [
       "src/app/components/auth/invite-accept/invite-accept.component.html",
@@ -839,6 +839,9 @@
     ],
     "input.highlighter": [
       "src/app/components/input/input.component.html"
+    ],
+    "input.gym": [
+      "src/app/components/input/input.component.ts"
     ],
     "input.home": [
       "src/app/components/input/input.component.ts"

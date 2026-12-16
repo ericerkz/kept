@@ -235,6 +235,7 @@ export class InputComponent implements OnInit {
   private savedPlaceReturnView: 'choose' | 'manage' = 'choose'
   swipingPlaceId: number | null = null
   readonly savedPlaceTypes: SavedPlaceType[] = ['home', 'work', 'gym', 'other']
+  readonly placeTypeLabels: Record<SavedPlaceType, string> = { home: 'input.home', work: 'input.work', gym: 'input.gym', other: 'common.other' }
   readonly savedPlaceRadii = [100, 250, 500, 1000]
   currentLocation: { latitude: number; longitude: number } | null = null
   currentLocationLoading = false

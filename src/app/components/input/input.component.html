@@ -707,7 +707,7 @@
             @for (type of savedPlaceTypes; track type) {
               <button type="button" [class.active]="addPlaceType === type" (click)="setAddPlaceType(type)">
                 <span class="material-symbols-outlined">{{ placeIcon(type) }}</span>
-                {{ (type === 'other') ? ('common.other' | translate) : ((type | titlecase)) }}
+                {{ placeTypeLabels[type] | translate }}
               </button>
             }
           </div>
