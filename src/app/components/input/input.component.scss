@@ -337,6 +337,21 @@
     background: inherit;
     background-position: var(--top-bar-pattern-x, 0) var(--top-bar-pattern-y, 0);
 
+    // The iOS app moves this bar below the status bar (env(safe-area-inset-top)),
+    // which left a band above it where the note scrolled into view. Extend the
+    // bar up over that band, painted like the bar. Elsewhere the inset is 0.
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 100%;
+      height: env(safe-area-inset-top, 0px);
+      background: inherit;
+      background-position: var(--top-bar-pattern-x, 0) calc(var(--top-bar-pattern-y, 0px) + env(safe-area-inset-top, 0px));
+      pointer-events: none;
+    }
+
     .mobile-icon {
       background: transparent;
       border: 0;
