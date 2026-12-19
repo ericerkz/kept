@@ -3,6 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
 import { Workspace, WorkspacePreferences } from '../interfaces/workspace';
 import { createUuid } from '../utils/uuid';
+import { loadDemoAlbumPhotos } from '../utils/demo-notes';
 import { OfflineStoreService } from './offline-store.service';
 
 @Injectable({ providedIn: 'root' })
@@ -61,7 +62,9 @@ export class WorkspaceService {
     await this.ready;
     const workspace = this.local;
     if (!workspace || workspace.demoNotesSeeded !== false) return;
-    const seeded = await this.store.seedLocalDemoNotes(workspace);
+    // Read before seeding: the library is seeded in one storage transaction,
+    // which can't wait for files to load.
+    const seeded = await this.store.seedLocalDemoNotes(workspace, await loadDemoAlbumPhotos());
     if (seeded && this.local?.id === workspace.id && this.local.generation === workspace.generation &&
         this.local.demoNotesSeeded !== seeded.demoNotesSeeded) this.local$.next(seeded);
   }

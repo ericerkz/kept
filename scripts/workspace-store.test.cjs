@@ -199,14 +199,22 @@ test('an additive schema upgrade preserves an existing outbox, cursor and blob',
 test('fresh local libraries seed once, preserve sample files and can trash all demos together',async()=>{
  const {IDBFactory}=require('fake-indexeddb');const database=new IDBFactory();
  const store=createStore(database),workspace={...local(),demoNotesSeeded:false};await store.saveWorkspace(workspace);
- await Promise.all([store.seedLocalDemoNotes(workspace),store.seedLocalDemoNotes(workspace)]);
+ const photos=['one.webp','two.webp'].map(name=>new File([`photo ${name}`],name,{type:'image/webp'}));
+ await Promise.all([store.seedLocalDemoNotes(workspace,photos),store.seedLocalDemoNotes(workspace,photos)]);
  const demos=await store.listNotes(workspace.partition);
- assert.equal(demos.length,7);assert.equal(demos.every(note=>note.isDemo),true);
+ assert.equal(demos.length,10,'every example note except the link card, which needs a server for its preview');assert.equal(demos.every(note=>note.isDemo),true);
+ assert.equal(demos.some(note=>'demoKey' in note),false,'the demo key is not stored');
+ const shown=[...demos].sort((a,b)=>b.sortOrder-a.sortOrder).map(note=>note.noteTitle);
+ assert.deepEqual([shown[0],shown[2],shown.at(-1)],['Saved Links 🔗','Everything in its place! 🎀','Files Welcome 📎'],'shown in the order listed');
+ const albumNote=demos.find(note=>note.noteTitle.startsWith('Photo Album'));
+ assert.deepEqual(albumNote.images.map(image=>image.name),['one.webp','two.webp']);
+ for(const image of albumNote.images){assert.match(image.dataUrl,/^\/__kept_local_media\//);assert.match(await(await store.getBlob(workspace.partition,`media:${image.dataUrl}`)).text(),/^photo /);}
  assert.equal((await store.getWorkspace(workspace.id)).demoNotesSeeded,true);
  const [label]=await store.listResources('label',workspace.partition);
  assert.equal(demos.find(note=>note.labels.length).labels[0].syncId,label.syncId);
  const [attachment]=await store.listResources('attachment',workspace.partition);
  assert.equal(attachment.originalName,'welcome.txt');
+ assert.equal(demos.find(note=>note.id===attachment.noteId).noteTitle,'Files Welcome 📎','the file goes with its note, wherever that note is in the list');
  assert.match(await(await store.getBlob(workspace.partition,`attachment:${attachment.syncId}`)).text(),/Welcome to Kept!/);
  assert.ok(demos.some(note=>note.images.some(image=>image.id==='drawing')));
  assert.equal((await store.listReminders(workspace.partition)).length,0,'setup does not schedule an alarm or request reminder permission');
@@ -235,10 +243,10 @@ test('fresh local libraries seed once, preserve sample files and can trash all d
  shared.note.id=demos[0].id;await shared.note.db.trash();
  assert.equal(prompted,1);
  const after=await store.listNotes(workspace.partition);
- assert.equal(after.filter(note=>note.isDemo&&note.trashed).length,7);
+ assert.equal(after.filter(note=>note.isDemo&&note.trashed).length,10);
  assert.equal(after.find(note=>note.id===personal.id).trashed,undefined);
  await createStore(database).seedLocalDemoNotes(workspace);
- assert.equal((await store.listNotes(workspace.partition)).length,8,'reopening or trashing demos never reseeds');
+ assert.equal((await store.listNotes(workspace.partition)).length,11,'reopening or trashing demos never reseeds');
 });
 
 test('interrupted demo seeding rolls back notes, files and marker together',async()=>{
@@ -250,7 +258,7 @@ test('interrupted demo seeding rolls back notes, files and marker together',asyn
  assert.equal((await store.listNotes(workspace.partition)).length,0);
  assert.equal((await store.listResources('label',workspace.partition)).length,0);
  assert.equal((await store.listResources('attachment',workspace.partition)).length,0);
- await store.seedLocalDemoNotes(workspace);assert.equal((await store.listNotes(workspace.partition)).length,7);
+ await store.seedLocalDemoNotes(workspace);assert.equal((await store.listNotes(workspace.partition)).length,10);
 });
 
 test('restored, staged, imported, existing and obsolete workspaces never receive demos',async()=>{

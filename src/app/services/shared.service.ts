@@ -1,11 +1,11 @@
 import { uiText, uiPlural } from 'src/app/i18n/messages';
 import { Injectable, NgZone } from '@angular/core';
-import { NoteI, NoteModelI, UpdateKeyI } from '../interfaces/notes';
+import { NoteI, NoteImageI, NoteModelI, UpdateKeyI } from '../interfaces/notes';
 import { NotesService } from './notes.service';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { LabelsService } from './labels.service';
 import { LabelI, LabelModelI } from '../interfaces/labels';
-import { createDemoNotes, demoWelcomeText } from '../utils/demo-notes';
+import { createDemoNotes, demoNoteForSaving, demoWelcomeText, loadDemoAlbumPhotos } from '../utils/demo-notes';
 import { AuthService } from './auth.service';
 import { ReminderService } from './reminder.service';
 import { createPopper, type Instance, type Modifier, type Placement } from '@popperjs/core';
@@ -461,10 +461,11 @@ export class SharedService {
     try {
       let label: LabelI = { name: 'Sweet Thoughts' };
       try { label.id = await this.Labels.add(label); } catch {}
-      for (const [index, note] of createDemoNotes(label).entries()) {
-        const noteId = await this.Notes.add(note);
+      // Newest notes show first, so create them last to first to show them in order.
+      for (const note of createDemoNotes(label, { linkCard: true, albumImages: await this.uploadDemoAlbum() }).reverse()) {
+        const noteId = await this.Notes.add(demoNoteForSaving(note));
         if (!noteId || noteId === -1) continue;
-        if (index === 5) {
+        if (note.demoKey === 'reminder') {
           const tomorrow = new Date();
           tomorrow.setDate(tomorrow.getDate() + 1);
           tomorrow.setHours(9, 0, 0, 0);
@@ -475,7 +476,7 @@ export class SharedService {
             body: 'Kept will handle the whole "remembering-things" stuff with push notifications across all devices.'
           });
         }
-        if (index === 6) {
+        if (note.demoKey === 'files') {
           try {
             await this.Notes.uploadAttachment(noteId, new Blob([demoWelcomeText], { type: 'text/plain' }), 'welcome.txt');
           } catch (error) { console.warn('Could not attach demo welcome.txt', error); }
@@ -486,6 +487,19 @@ export class SharedService {
     } finally {
       this.creatingExamples = false;
     }
+  }
+
+  // Uploaded like photos a person adds. The album note is created even if
+  // some or all of them can't be uploaded.
+  private async uploadDemoAlbum(): Promise<NoteImageI[]> {
+    const photos = await loadDemoAlbumPhotos();
+    const uploaded = await Promise.all(photos.map(file => this.Notes.uploadImage(file).catch(error => {
+      console.warn('Could not add a demo album photo', error);
+      return undefined;
+    })));
+    return uploaded.flatMap((image, index) => image ? [{
+      id: `demo-album-${index + 1}`, dataUrl: this.auth.authenticatedImageUrl(image.url), name: image.name || photos[index].name, placement: 'bottom' as const
+    }] : []);
   }
 
   // ? labell -------------------------------------------------

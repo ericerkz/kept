@@ -9,7 +9,7 @@ import { CheckboxI, NoteAttachmentI, NoteI } from '../interfaces/notes';
 import { ReminderI } from '../interfaces/reminder';
 import type { LocationSavedPlace } from './location-saved-places.service';
 import { createUuid } from '../utils/uuid';
-import { createDemoNotes, demoWelcomeText } from '../utils/demo-notes';
+import { createDemoNotes, demoNoteForSaving, demoWelcomeText } from '../utils/demo-notes';
 import { CatalogItem, isPermanentRejection, MutationOutcome, NativeAction, ResourceChange, ResourceType, RESOURCE_STORES, Workspace } from '../interfaces/workspace';
 import takeoutSourceFields from '../../../shared/takeout-source-fields.json';
 import { noteContentKey } from '../utils/note-conflict';
@@ -482,7 +482,7 @@ export class OfflineStoreService {
   }
 
   /** Seed a new device library and its marker together, including sample media. */
-  async seedLocalDemoNotes(workspace: Workspace) {
+  async seedLocalDemoNotes(workspace: Workspace, albumPhotos: File[] = []) {
     return this.atomic(['workspaces', 'notes', 'labels', 'attachments', 'blobs'], async tx => {
       const metadata = tx.objectStore('workspaces');
       const current = await this.request<Workspace | undefined>(metadata.get(workspace.id));
@@ -495,12 +495,19 @@ export class OfflineStoreService {
       if (current.revision === 0 && existing === 0) {
         const label = { id: current.nextId++, syncId: `label-${createUuid()}`, name: 'Sweet Thoughts', updatedAt: now };
         tx.objectStore('labels').put({ key: this.resourceKey(current.partition, label.syncId), partition: current.partition, syncId: label.syncId, value: label });
-        const demos = createDemoNotes(label);
+        // Kept as this device's own photos, the way adding a photo stores them.
+        const albumImages = albumPhotos.map((photo, index) => {
+          const canonical = `/__kept_local_media/${createUuid()}`;
+          tx.objectStore('blobs').put({ key: `${current.partition}|media:${canonical}`, partition: current.partition, blobKey: `media:${canonical}`, value: photo });
+          return { id: `demo-album-${index + 1}`, dataUrl: canonical, name: photo.name, placement: 'bottom' as const };
+        });
+        const demos = createDemoNotes(label, { albumImages });
+        // Higher sort orders show first, so the notes show in the order listed.
         for (const [index, demo] of demos.entries()) {
           const syncId = `note-${createUuid()}`;
-          const value = { ...demo, id: current.nextId++, syncId, createdAt: now, updatedAt: now, sortOrder: Date.now() + index };
+          const value = { ...demoNoteForSaving(demo), id: current.nextId++, syncId, createdAt: now, updatedAt: now, sortOrder: Date.now() + demos.length - index };
           notes.put({ key: this.resourceKey(current.partition, syncId), partition: current.partition, syncId, value });
-          if (index === demos.length - 1) {
+          if (demo.demoKey === 'files') {
             const attachmentSyncId = `attachment-${createUuid()}`;
             const file = new Blob([demoWelcomeText], { type: 'text/plain' });
             const attachment = { id: current.nextId++, syncId: attachmentSyncId, noteId: value.id,
