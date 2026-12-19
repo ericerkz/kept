@@ -1640,6 +1640,7 @@ export class NotesService {
         }
         const generation = this.offlineSync.generation;
         const identity = `${partition}:${generation || ''}`;
+        const newLibrary = this.cachedLibraryIdentity !== identity;
         const fullRead = this.pendingCachedFullRead || this.cachedLibraryIdentity !== identity ||
           !this.offlineSync.writesLocally || !this.notesList$?.value;
         const ids = [...this.pendingCachedNoteIds];
@@ -1666,7 +1667,9 @@ export class NotesService {
           // rendered content and image URLs instead of hydrating them again.
           if (!fullRead && !contentIds.has(note.syncId || '') && previous) return previous.sortOrder === note.sortOrder
             ? previous : {...previous,sortOrder:note.sortOrder};
-          return this.hydrateOfflineNoteMedia(note);
+          // Only photos already kept on this device: showing the notes must
+          // never wait for downloads. Cards fetch a thumbnail once on screen (#231).
+          return this.hydrateOfflineNoteMedia(note, false);
         }));
         if (!current()) { retry(); continue; }
         if (!fullRead && !ids.length) continue;
@@ -1680,6 +1683,10 @@ export class NotesService {
         this.hasLoaded = true;
         this.cachedLibraryIdentity = identity;
         this.publishNotes(this.withOptimisticNotes(notes));
+        // Queue this library's photos that aren't kept yet, from the top of the
+        // list down. The queue lives in memory, so after the app is closed only
+        // this puts the rest back in line (#231).
+        if (newLibrary) this.offlineSync.keepNoteMediaOffline(notes);
       } while (version !== this.cachedNotesPublishVersion);
     })().finally(() => {
       this.cachedNotesPublish = undefined;
@@ -1776,7 +1783,16 @@ export class NotesService {
     }));
   }
 
-  private async hydrateOfflineNoteMedia(note: NoteI) {
+  // The note an editor opens, with its photos ready to show: any this device
+  // hasn't kept yet are fetched now. The grid shows notes without waiting.
+  async withOfflineMedia(note: NoteI) {
+    if (!this.offlineSync.writesLocally || !this.offlineSync.partition) return note;
+    return this.hydrateOfflineNoteMedia(note);
+  }
+
+  // Photos kept on this device replace their server addresses. With download,
+  // one that isn't kept yet is fetched now; without it, its address stays.
+  private async hydrateOfflineNoteMedia(note: NoteI, download = true) {
     if (!this.offlineSync.partition) return note;
     const replacements = new Map<string, string>();
     for (const url of this.noteImageUrls(note)) {
@@ -1784,7 +1800,7 @@ export class NotesService {
       let offline = await this.offlineStore.offlineMediaUrl(this.offlineSync.partition, canonical);
       // A cached note can arrive before its media cache has been populated.
       // Native renderers must not briefly insert an unauthenticated HTTP URL.
-      if (!this.auth.isLocal && offline === canonical && !this.auth.usesBrowserSession && navigator.onLine) {
+      if (download && !this.auth.isLocal && offline === canonical && !this.auth.usesBrowserSession && navigator.onLine) {
         try { offline = await this.auth.prepareImageUrl(canonical); } catch {}
       }
       if (offline !== canonical) replacements.set(canonical, offline);

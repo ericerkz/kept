@@ -139,6 +139,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   get nativePhoneLayout() {
     return isNativePhonePlatform()
   }
+  private readonly fetchingCardImages = new Set<string>()
   constructor(public Shared: SharedService, private router: Router, public auth: AuthService, public reminderService: ReminderService, private zone: NgZone, public notesService: NotesService, private cd: ChangeDetectorRef, private notesTools: NotesToolsPipe, public noteLock: NoteLockService, public preferences: UserPreferencesService, private offlineSync: OfflineSyncService, private nativeWorkspace: NativeWorkspaceService, private binderDrop: BinderDropService, private encryptedFiles: EncryptedFilesService) { }
 
   get notePreviewTextSizeClass() {
@@ -341,8 +342,16 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     return this.noteMeta(note).hiddenLinkCount
   }
 
+  // A drawing on a card. Until a photo that needs signing in has been fetched,
+  // show nothing rather than a broken image from its bare server address.
   imageSrc(src: string) {
-    return this.auth.authenticatedImageUrl(src)
+    const url = this.auth.authenticatedImageUrl(src)
+    if (!this.auth.needsImageFetch(url)) return url
+    if (!this.fetchingCardImages.has(url)) {
+      this.fetchingCardImages.add(url)
+      void this.auth.prepareImageUrl(src).then(() => this.cd.markForCheck(), () => undefined)
+    }
+    return null
   }
 
   trackBodySegment(index: number, segment: NoteBodySegment) {
@@ -1112,7 +1121,9 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     const source = clickedNote?.getBoundingClientRect()
     this.suppressScrollPagination()
     this.captureModalScrollPosition()
-    this.clickedNoteData = noteData.isCardPreview ? await this.notesService.get(noteData.id!, { merge: false }).catch(() => noteData) : noteData
+    // A card can still show photos by address only; the editor needs them ready.
+    this.clickedNoteData = noteData.isCardPreview ? await this.notesService.get(noteData.id!, { merge: false }).catch(() => noteData)
+      : await this.notesService.withOfflineMedia(noteData).catch(() => noteData)
     if (this.noteLock.isLocked(this.clickedNoteData)) this.clickedNoteData = await this.openLockedNote(this.clickedNoteData)
     const modalContainer = this.modalContainer.nativeElement
     modalContainer.style.display = 'block';

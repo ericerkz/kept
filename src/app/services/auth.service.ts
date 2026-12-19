@@ -387,6 +387,12 @@ export class AuthService implements OnDestroy {
     } finally { URL.revokeObjectURL(source); }
   }
 
+  // True for an address an image element can't load by itself: it needs the
+  // sign-in header, and prepareImageUrl hasn't fetched it yet.
+  needsImageFetch(url: string) {
+    return !this.usesBrowserSession && !/^(blob:|data:)/.test(url) && this.isProtectedMediaUrl(url);
+  }
+
   private isProtectedMediaUrl(value: string) {
     try {
       const target = new URL(value, window.location.origin);

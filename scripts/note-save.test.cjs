@@ -91,7 +91,7 @@ test('indent limits and separate checklist boundaries remain intact; drag previe
 test('overlapping cache notifications coalesce and never publish an older library over newer edits', async () => {
   const gate=deferred(),publications=[];let reads=0;
   const service=Object.create(Notes.prototype);
-  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{partition:'server',generation:'one'},
+  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{keepNoteMediaOffline(){},partition:'server',generation:'one'},
     offlineStore:{listNotes:async()=>++reads===1?gate.promise:[{id:1,noteTitle:'Newest',sortOrder:1}]},
     hydrateOfflineNoteMedia:async note=>note,withOptimisticNotes:notes=>notes,publishNotes:notes=>publications.push(notes)});
   const first=service.publishCachedNotes('');
@@ -105,7 +105,7 @@ test('overlapping cache notifications coalesce and never publish an older librar
 test('an account switch during cache hydration never publishes the previous account', async () => {
   const gate=deferred(),started=deferred(),publications=[];
   const service=Object.create(Notes.prototype);
-  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{partition:'old',generation:'one'},
+  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{keepNoteMediaOffline(){},partition:'old',generation:'one'},
     offlineStore:{listNotes:async partition=>[{id:1,noteTitle:partition}]},
     hydrateOfflineNoteMedia:async note=>{if(note.noteTitle==='old'){started.resolve();await gate.promise;}return note;},
     withOptimisticNotes:notes=>notes,publishNotes:notes=>publications.push(notes)});
@@ -118,7 +118,7 @@ test('an account switch during cache hydration never publishes the previous acco
 test('a cache notification at the end of a publication is not lost while its promise settles',async()=>{
   let reads=0;const publications=[];
   const service=Object.create(Notes.prototype);
-  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{partition:'server',generation:'one'},
+  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{keepNoteMediaOffline(){},partition:'server',generation:'one'},
     offlineStore:{listNotes:async()=>[{id:1,noteTitle:`Read ${++reads}`}]},
     hydrateOfflineNoteMedia:async note=>note,withOptimisticNotes:notes=>notes,
     publishNotes:notes=>{publications.push(notes);if(publications.length===1)queueMicrotask(()=>service.publishCachedNotes(''));}});
@@ -133,7 +133,7 @@ async function fixture(local = false) {
   const original = await store.commitMutation(workspace, 'note.upsert', 'saved-note', { id: 42, noteTitle: 'Title', noteBody: 'Before', images: [], labels: [] });
   const service = Object.create(Notes.prototype);
   // Saves record who made them (lastEditorUserId), as the signed-in app does.
-  Object.assign(service, { auth: { currentUser: { id: 7 } }, offlineStore: store, offlineSync: { writesLocally: true, partition: workspace.partition, generation: workspace.generation,
+  Object.assign(service, { auth: { currentUser: { id: 7 } }, offlineStore: store, offlineSync: { keepNoteMediaOffline() {}, writesLocally: true, partition: workspace.partition, generation: workspace.generation,
     commit: (type, syncId, note) => store.commitMutation(workspace, type, syncId, note) },
     cachedOrLoadedNote: async () => original, canonicalizeNoteMedia: note => note,
     localReminderRefreshQueue: Promise.resolve(), mergeNoteIntoList: note => { service.published = note; },
@@ -229,7 +229,7 @@ test('queued reminder work does not cross a workspace generation change', async 
 test('workspace generation becoming ready during hydration retries without requiring another notification', async () => {
   const service=Object.create(Notes.prototype), publications=[];
   let reads=0;
-  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{partition:'server',generation:undefined},
+  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{keepNoteMediaOffline(){},partition:'server',generation:undefined},
     offlineStore:{listNotes:async()=>{reads++;return [{id:1,noteTitle:'Cached note'}];}},
     hydrateOfflineNoteMedia:async note=>{service.offlineSync.generation='ready-generation';return note;},
     withOptimisticNotes:notes=>notes,publishNotes:notes=>publications.push(notes)});
@@ -240,7 +240,7 @@ test('workspace generation becoming ready during hydration retries without requi
 test('targeted cache refresh hydrates one changed note and preserves the other 999 notes',async()=>{
   const service=Object.create(Notes.prototype),records=new Map();let fullReads=0,hydrates=0;const reads=[];
   for(let i=0;i<1000;i++)records.set(`cached-${i}`,{id:i+1,syncId:`cached-${i}`,noteTitle:`Note ${i}`,pinned:false,sortOrder:i});
-  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{partition:'server',generation:'one',writesLocally:true},notesList$:{value:null},
+  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{keepNoteMediaOffline(){},partition:'server',generation:'one',writesLocally:true},notesList$:{value:null},
     offlineStore:{listNotes:async()=>{fullReads++;return [...records.values()];},getNotesBySyncIds:async(_partition,ids)=>{reads.push([...ids]);return ids.map(id=>records.get(id)).filter(Boolean);}},
     hydrateOfflineNoteMedia:async note=>{hydrates++;return {...note};},withOptimisticNotes:notes=>notes,publishNotes:notes=>service.notesList$.value=notes});
   await service.publishCachedNotes('');const untouched=service.notesList$.value.find(note=>note.id===2);hydrates=0;
@@ -258,7 +258,7 @@ test('targeted cache refresh hydrates one changed note and preserves the other 9
 test('overlapping targeted refreshes retain every changed identity, including deletes and canonical new-note IDs',async()=>{
   const service=Object.create(Notes.prototype),gate=deferred(),started=deferred();let paused=false,fullReads=0;
   const records=new Map([['one',{id:-1,syncId:'one',noteTitle:'Draft'}],['two',{id:2,syncId:'two',noteTitle:'Old'}]]);
-  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{partition:'server',generation:'one',writesLocally:true},notesList$:{value:null},
+  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:{keepNoteMediaOffline(){},partition:'server',generation:'one',writesLocally:true},notesList$:{value:null},
     offlineStore:{listNotes:async()=>{fullReads++;return [...records.values()];},getNotesBySyncIds:async(_partition,ids)=>ids.map(id=>records.get(id)).filter(Boolean)},
     hydrateOfflineNoteMedia:async note=>{if(paused){paused=false;started.resolve();await gate.promise;}return note;},withOptimisticNotes:notes=>notes,publishNotes:notes=>service.notesList$.value=notes});
   await service.publishCachedNotes('');paused=true;
@@ -270,7 +270,7 @@ test('overlapping targeted refreshes retain every changed identity, including de
 
 test('a cached launch resolves its workspace generation before the first read, avoiding a full reload on the next edit',async()=>{
  const service=Object.create(Notes.prototype);let reads=0,ready=false;
- const sync={partition:'server',generation:'',writesLocally:true,workspace:async()=>{ready=true;sync.generation='ready';}};
+ const sync={keepNoteMediaOffline(){},partition:'server',generation:'',writesLocally:true,workspace:async()=>{ready=true;sync.generation='ready';}};
  Object.assign(service,{cachedNotesPublishVersion:0,offlineSync:sync,notesList$:{value:null},
   offlineStore:{listNotes:async()=>{assert.equal(ready,true);reads++;return [{id:1,syncId:'one',pinned:false,noteTitle:'Initial'}];},getNotesBySyncIds:async()=>[{id:1,syncId:'one',pinned:false,noteTitle:'Edited'}]},
   hydrateOfflineNoteMedia:async note=>note,withOptimisticNotes:notes=>notes,publishNotes:notes=>service.notesList$.value=notes});
@@ -284,7 +284,7 @@ test('position-only overview updates keep hydrated images and skip media prepara
   const second={id:2,syncId:'two',sortOrder:9,noteBody:'Other content'};
   const state={value:[first,second]};let hydrations=0;
   Object.assign(service,{notesList$:state,cachedNotesPublishVersion:0,cachedLibraryIdentity:'server:one',
-    offlineSync:{partition:'server',generation:'one',writesLocally:true},
+    offlineSync:{keepNoteMediaOffline(){},partition:'server',generation:'one',writesLocally:true},
     offlineStore:{getNotesBySyncIds:async()=>[{...first,sortOrder:8,noteBody:'<img src="/uploads/canonical.jpg">'}]},
     hydrateOfflineNoteMedia:async note=>{hydrations++;return note;},withOptimisticNotes:notes=>notes,publishNotes:notes=>{state.value=notes;}});
   await service.publishCachedNotes('',{noteSyncIds:['one'],positionsOnly:true});

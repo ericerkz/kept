@@ -11,7 +11,7 @@ const source = ts.transpileModule(fs.readFileSync('src/app/components/notes/note
 function layout({ width, native = true, phone = false, foldable = false, view = 'grid' }) {
   const exports = {}, packs = [], properties = new Map();
   vm.runInNewContext(source, {
-    exports, console, window: { matchMedia: () => ({ matches: false }) },
+    exports, console, performance, window: { matchMedia: () => ({ matches: false }) },
     document: { documentElement: { style: { setProperty: (key, value) => properties.set(key, value) } } },
     getComputedStyle: () => ({ paddingLeft: '10px', paddingRight: '10px' }),
     requestAnimationFrame: callback => callback(),
@@ -25,7 +25,7 @@ function layout({ width, native = true, phone = false, foldable = false, view = 
     }
   });
   const component = Object.create(exports.NotesComponent.prototype);
-  const node = { style: {} };
+  const node = { style: {}, querySelectorAll: () => [] };
   component.Shared = { noteViewType: { value: view } };
   component.mainContainer = { nativeElement: { clientWidth: width } };
   component.noteEl = { toArray: () => [{ nativeElement: node }] };

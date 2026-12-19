@@ -230,7 +230,7 @@
                     <app-note-preview-images [images]="segment.images" (imageRequested)="openPreviewImage(note, $event)"></app-note-preview-images>
                   } @else if (segment.type === 'drawing') {
                     <div class="note-images">
-                      <img [src]="imageSrc(segment.image.dataUrl)" [alt]="segment.image.name" decoding="async"
+                      <img [attr.src]="imageSrc(segment.image.dataUrl)" [alt]="segment.image.name" decoding="async"
                         [attr.data-drawing-background]="drawingPreviewBackground(segment.image)"
                         (contextmenu)="downloadImage(segment.image.dataUrl, segment.image.name, $event)">
                     </div>
