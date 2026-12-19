@@ -28,19 +28,27 @@ function imageSources(value) {
 }
 
 // Code snippets are literal text, even when they contain URLs or HTML examples.
+// Links that show as previews: outside code, and not a link whose preview was
+// removed (class "no-link-preview", see src/app/utils/note-html.ts).
 function urlsOutsideCode(value) {
   const urls = new Set();
   let depth = 0;
+  const plainLinks = [];
   const add = text => {
     for (const match of String(text || '').matchAll(/https?:\/\/[^\s"'<>]+/gi)) urls.add(match[0].replace(/[),.;:!?]+$/, ''));
   };
   const parser = new Parser({
     onopentag(name, attrs) {
-      if (name === 'pre' || name === 'code') depth++;
+      const plain = name === 'a' && /(?:^|\s)no-link-preview(?:\s|$)/.test(attrs.class || '');
+      if (name === 'a') plainLinks.push(plain);
+      if (name === 'pre' || name === 'code' || plain) depth++;
       if (!depth) Object.values(attrs).forEach(add);
     },
     ontext(text) { if (!depth) add(text); },
-    onclosetag(name) { if (name === 'pre' || name === 'code') depth = Math.max(0, depth - 1); }
+    onclosetag(name) {
+      const plain = name === 'a' && plainLinks.pop();
+      if (name === 'pre' || name === 'code' || plain) depth = Math.max(0, depth - 1);
+    }
   }, { decodeEntities: true });
   parser.end(String(value || ''));
   return [...urls].filter(Boolean);

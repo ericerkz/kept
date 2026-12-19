@@ -21,6 +21,10 @@ export function safeNoteUrl(value: unknown, image = false): string {
   } catch { return ''; }
 }
 
+// A link whose preview card was removed. It stays an ordinary link in the
+// note's text: the editor and note cards don't turn it back into a card.
+export const NO_LINK_PREVIEW_CLASS = 'no-link-preview';
+
 // Older saves could concatenate visually separate preview cards. Keep the
 // complete string readable instead of concealing later URLs in one card.
 // A URL in a query or fragment can be intentional (for example a redirect).

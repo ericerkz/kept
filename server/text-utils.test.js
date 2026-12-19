@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { plainText, imageSources, validateEmail, stripTrailingSlashes } = require('./text-utils');
+const { plainText, imageSources, validateEmail, stripTrailingSlashes, urlsOutsideCode } = require('./text-utils');
 
 test('plain-text extraction preserves text and entities while excluding active content', () => {
   assert.equal(plainText('<p>Hello <b>world</b></p> &nbsp; &amp; &#39; &quot;'), 'Hello world & \' "');
@@ -19,6 +19,13 @@ test('image extraction parses attributes and does not mistake text or data-src f
 test('email validation stays compatible for normal addresses and bounds malformed input', () => {
   for (const email of [undefined, '', 'person@example.com', 'first.last+kept@sub.example.internal', ' person@example.com ']) assert.equal(validateEmail(email), true, email);
   for (const email of ['person', 'person@localhost', 'person@@example.com', 'person@.com', 'person@example.', 'person @example.com', 'x'.repeat(255) + '@example.com']) assert.equal(validateEmail(email), false, email);
+});
+
+test('preview links skip code and links whose preview was removed', () => {
+  assert.deepEqual(urlsOutsideCode('See https://a.example/x, <a href="https://b.example">B</a> <code>https://c.example</code>'
+    + ' <a class="no-link-preview" href="https://d.example">https://d.example</a> <a class="x no-link-preview y" href="https://e.example">E</a>'
+    + ' then https://f.example'),
+  ['https://a.example/x', 'https://b.example', 'https://f.example']);
 });
 
 test('trailing URL slashes are removed without changing embedded slashes', () => {

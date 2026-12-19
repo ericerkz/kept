@@ -3,7 +3,7 @@ import { CodeHighlightService } from '../../services/code-highlight.service';
 import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/app/i18n/messages';
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
 import { newChecklistItemId } from '../../../../shared/checklist-merge';
-import { createNoteHtmlContainer, hasJoinedNoteUrls, sanitizeNoteHtml } from '../../utils/note-html';
+import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
 import { checklistBodyParts, serializeChecklistBody, checklistId, DEFAULT_CHECKLIST_ID, type ChecklistBodyPart } from '../../utils/checklist-placement';
 import { NoteI, CheckboxI, NoteImageI, NoteAttachmentI } from '../../interfaces/notes';
 import { Component, OnInit, ViewChild, ElementRef, ChangeDetectorRef, Input, HostBinding, HostListener } from '@angular/core';
@@ -310,6 +310,7 @@ export class InputComponent implements OnInit {
   private pendingCboxFocusPoint?: { id: number, x: number, y: number };
   private pendingCboxFocusRange?: Range;
   private cboxTextTouch?: ChecklistTextTouch;
+  private bodyLinkTouch?: { body: HTMLElement; href: string; identifier: number; x: number; y: number; held: boolean; timer?: ReturnType<typeof setTimeout> };
   private cboxTextHoldTimer?: ReturnType<typeof setTimeout>;
   // Restore editing before native long-press recognition, without focusing.
   private static readonly CBOX_TEXT_HOLD_MS = 300;
@@ -2248,6 +2249,17 @@ export class InputComponent implements OnInit {
 
   onNoteBodyClick(event: Event) {
     const target = event.target as HTMLElement
+    // A click edits the text, links included; Ctrl/Cmd+click opens a link,
+    // as in checklist rows and other editors.
+    const clicked = event.currentTarget as HTMLElement
+    if (event instanceof MouseEvent && (event.ctrlKey || event.metaKey) && clicked.isContentEditable) {
+      const link = this.linkAt(target, clicked)
+      if (link) {
+        event.preventDefault()
+        this.openLink(link)
+        return
+      }
+    }
     const deleteBtn = target.closest('[data-inline-image-tool="delete"]') as HTMLElement | null
     if (!deleteBtn) return
     event.preventDefault()
@@ -2261,6 +2273,50 @@ export class InputComponent implements OnInit {
     const body = this.bodyContaining(event.currentTarget as Node)
     if (body) this.onNoteBodyInput(body)
     this.queueAutosave()
+  }
+
+  // A tap on a link in text that isn't being edited opens it, as in checklist
+  // rows. While editing, a tap places the caret so the link's text can change.
+  bodyTouchStart(event: TouchEvent) {
+    this.cancelBodyLinkTouch()
+    const body = event.currentTarget as HTMLElement
+    if (event.touches.length !== 1 || !body.isContentEditable || document.activeElement === body) return
+    const href = this.linkAt(event.target, body)
+    if (!href) return
+    const touch = event.touches[0]
+    const start = { body, href, identifier: touch.identifier, x: touch.clientX, y: touch.clientY, held: false,
+      timer: undefined as ReturnType<typeof setTimeout> | undefined }
+    // Without editing, the tap can't focus the text and open the keyboard.
+    body.contentEditable = 'false'
+    // A long press belongs to the system's text menu, so editing comes back first.
+    start.timer = setTimeout(() => {
+      start.held = true
+      if (this.bodyLinkTouch === start) body.contentEditable = 'true'
+    }, InputComponent.CBOX_TEXT_HOLD_MS)
+    this.bodyLinkTouch = start
+  }
+
+  bodyTouchMove(event: TouchEvent) {
+    const start = this.bodyLinkTouch
+    const touch = start && Array.from(event.changedTouches).find(touch => touch.identifier === start.identifier)
+    if (touch && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) this.cancelBodyLinkTouch()
+  }
+
+  bodyTouchEnd(event: TouchEvent) {
+    const start = this.bodyLinkTouch
+    if (!start || !Array.from(event.changedTouches).some(touch => touch.identifier === start.identifier)) return
+    this.cancelBodyLinkTouch()
+    if (start.held) return
+    event.preventDefault()
+    this.openLink(start.href)
+  }
+
+  cancelBodyLinkTouch() {
+    const start = this.bodyLinkTouch
+    if (!start) return
+    clearTimeout(start.timer)
+    start.body.contentEditable = 'true'
+    this.bodyLinkTouch = undefined
   }
 
   private moveInlineObjectToDrop(event: DragEvent) {
@@ -2616,11 +2672,11 @@ export class InputComponent implements OnInit {
     }
     // A tap on a link in a row that isn't being edited opens it, as links do
     // elsewhere. While editing the row, a tap still places the caret.
-    const link = !start.wasFocused && this.cboxLinkAt(event.target, el)
+    const link = !start.wasFocused && this.linkAt(event.target, el)
     if (link) {
       event.preventDefault()
       this.pendingCboxFocusPoint = undefined
-      this.openCboxLink(link)
+      this.openLink(link)
       return
     }
 
@@ -2639,13 +2695,15 @@ export class InputComponent implements OnInit {
   // a link instead, like other editors.
   cboxLinkClick(event: MouseEvent, el: HTMLDivElement) {
     if (!(event.ctrlKey || event.metaKey)) return
-    const link = this.cboxLinkAt(event.target, el)
+    const link = this.linkAt(event.target, el)
     if (!link) return
     event.preventDefault()
-    this.openCboxLink(link)
+    this.openLink(link)
   }
 
-  private cboxLinkAt(target: EventTarget | null, el: HTMLDivElement) {
+  // The link under a click or tap in a note's text or a checklist row: the
+  // nearest http(s), mailto or tel link, never one in code.
+  private linkAt(target: EventTarget | null, el: HTMLElement) {
     const node = target as (Node & Partial<Element>) | null
     const element = typeof node?.closest === 'function' ? node as Element : node?.parentElement
     const anchor = element?.closest<HTMLAnchorElement>('a[href]')
@@ -2654,7 +2712,7 @@ export class InputComponent implements OnInit {
     return /^(https?:|mailto:|tel:)/i.test(href) ? href : ''
   }
 
-  private openCboxLink(href: string) {
+  private openLink(href: string) {
     // The native apps hand this to the system browser or the matching app.
     window.open(href, '_blank', 'noopener,noreferrer')
   }
@@ -3410,7 +3468,7 @@ export class InputComponent implements OnInit {
 
   private decorateEditorLinks(div: HTMLElement) {
     div.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
-      if (anchor.closest('.editor-link-preview-slot, pre, code')) return
+      if (anchor.closest(`.editor-link-preview-slot, pre, code, .${NO_LINK_PREVIEW_CLASS}`)) return
       const href = anchor.href || anchor.getAttribute('href') || ''
       if (!/^https?:\/\//i.test(href)) return
       if (hasJoinedNoteUrls(href)) return
@@ -3425,7 +3483,7 @@ export class InputComponent implements OnInit {
     const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT, {
       acceptNode: node => {
         const parent = node.parentElement
-        if (!parent || parent.closest('.editor-hidden-link, .editor-link-preview-slot, pre, code')) return NodeFilter.FILTER_REJECT
+        if (!parent || parent.closest(`.editor-hidden-link, .editor-link-preview-slot, pre, code, .${NO_LINK_PREVIEW_CLASS}`)) return NodeFilter.FILTER_REJECT
         return /https?:\/\/[^\s"'<>]+/.test(node.textContent || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
       }
     })
@@ -3740,12 +3798,28 @@ export class InputComponent implements OnInit {
     remove.addEventListener('click', event => {
       event.preventDefault()
       event.stopPropagation()
-      const slot = remove.closest('.editor-link-preview-slot')
+      const slot = remove.closest<HTMLElement>('.editor-link-preview-slot')
       const body = this.bodyContaining(slot)
-      slot?.remove()
+      // Removing the card keeps the link, as an ordinary link in the text.
+      if (slot) slot.replaceWith(this.linkWithoutPreview(slot))
       if (body) this.onNoteBodyInput(body)
     })
     return remove
+  }
+
+  private linkWithoutPreview(slot: HTMLElement) {
+    const url = slot.dataset['url'] || ''
+    const template = document.createElement('template')
+    template.innerHTML = sanitizeNoteHtml(slot.dataset['originalHtml'] || '')
+    // A link written with its own text keeps that text; a typed URL shows the URL.
+    const original = template.content.firstElementChild
+    const anchor = original instanceof HTMLAnchorElement && template.content.childNodes.length === 1 ? original : document.createElement('a')
+    if (anchor !== original) {
+      anchor.href = url
+      anchor.textContent = url
+    }
+    anchor.classList.add(NO_LINK_PREVIEW_CLASS)
+    return anchor
   }
 
   // A shortcut for people working with notes by ID (an agent, a bug report):
@@ -5794,6 +5868,7 @@ export class InputComponent implements OnInit {
     this.destroyed = true;
     this.clearComposerDraft();
     this.cancelCboxTextTouch();
+    this.cancelBodyLinkTouch();
     document.removeEventListener('visibilitychange', this.visibilitySave)
     window.removeEventListener('pagehide', this.flushAutosave)
     for (const handle of this.backgroundSaveHandles) void handle.remove()

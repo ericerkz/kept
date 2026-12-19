@@ -221,6 +221,7 @@
           <div class="checklist-text-section" [hidden]="!block.showText">
             <div #sectionBody [attr.data-body-after]="block.id" appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(sectionBody)" (keydown)="codeShortcut($event)" (input)="onNoteBodyInput(sectionBody)" (paste)="pasteEvent($event)"
               (focus)="rememberTextHistoryTarget(sectionBody)" (click)="onNoteBodyClick($event)" (contextmenu)="downloadInlineImage($event)"
+              (touchstart)="bodyTouchStart($event)" (touchmove)="bodyTouchMove($event)" (touchend)="bodyTouchEnd($event)" (touchcancel)="cancelBodyLinkTouch()"
               class="note-body note-body-after" dir="auto" contenteditable="true" spellcheck="true" autocomplete="off"
               autocorrect="off" autocapitalize="sentences" inputmode="text"></div>
           </div>
@@ -870,6 +871,7 @@
   }
   <div #noteBody appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(noteBody)" (keydown)="codeShortcut($event)" (input)="onNoteBodyInput(noteBody)" (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteBody)"
     (click)="onNoteBodyClick($event)" (contextmenu)="downloadInlineImage($event)"
+    (touchstart)="bodyTouchStart($event)" (touchmove)="bodyTouchMove($event)" (touchend)="bodyTouchEnd($event)" (touchcancel)="cancelBodyLinkTouch()"
     class="note-body" dir="auto" contenteditable="true" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
   </div>
   @if (showMobileNewNoteStarters()) {

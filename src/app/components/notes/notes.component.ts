@@ -6,7 +6,7 @@ import { checklistAnchorHtml, checklistAnchorId, checklistBodyParts, checklistId
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { BinderDropService } from 'src/app/services/binder-drop.service';
 import { NativeWorkspaceService } from 'src/app/services/native-workspace.service';
-import { createNoteHtmlContainer, hasJoinedNoteUrls, sanitizeNoteHtml } from '../../utils/note-html';
+import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
 import { CheckboxI, NoteAttachmentI, NoteI, NoteImageI } from './../../interfaces/notes';
 import { AfterViewChecked, ChangeDetectorRef, Component, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ElementRef, ViewChildren, QueryList, inject } from '@angular/core';
 import { NoteMarquee } from 'src/app/utils/note-marquee';
@@ -585,7 +585,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     if (richLinkPreviews) {
     div.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
-      if (anchor.closest('pre, code')) return
+      // A link whose preview was removed in the editor stays a link here too.
+      if (anchor.closest(`pre, code, .${NO_LINK_PREVIEW_CLASS}`)) return
       if (anchor.querySelector('img')) return
       const href = anchor.href || anchor.getAttribute('href') || ''
       const text = (anchor.textContent || '').trim()
@@ -598,7 +599,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     })
 
     const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT, {
-      acceptNode: node => node.parentElement?.closest('pre, code') ? NodeFilter.FILTER_REJECT : /https?:\/\/[^\s"'<>]+/.test(node.textContent || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+      acceptNode: node => node.parentElement?.closest(`pre, code, .${NO_LINK_PREVIEW_CLASS}`) ? NodeFilter.FILTER_REJECT : /https?:\/\/[^\s"'<>]+/.test(node.textContent || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
     })
     const textNodes: Text[] = []
     while (walker.nextNode()) textNodes.push(walker.currentNode as Text)
@@ -727,7 +728,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     div.querySelectorAll('app-link-preview, .editor-link-previews, .editor-link-preview-slot, .lp-card').forEach(el => el.remove())
 
     div.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
-      if (anchor.closest('pre, code')) return
+      if (anchor.closest(`pre, code, .${NO_LINK_PREVIEW_CLASS}`)) return
       const href = anchor.href || anchor.getAttribute('href') || ''
       const text = anchor.textContent || ''
       const url = /^https?:\/\//i.test(href) ? href : text.trim()
@@ -735,7 +736,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     })
 
     const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT, {
-      acceptNode: node => node.parentElement?.closest('pre, code') ? NodeFilter.FILTER_REJECT : /https?:\/\/[^\s"'<>]+/.test(node.textContent || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+      acceptNode: node => node.parentElement?.closest(`pre, code, .${NO_LINK_PREVIEW_CLASS}`) ? NodeFilter.FILTER_REJECT : /https?:\/\/[^\s"'<>]+/.test(node.textContent || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
     })
     const textNodes: Text[] = []
     while (walker.nextNode()) textNodes.push(walker.currentNode as Text)
