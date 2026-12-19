@@ -1361,6 +1361,8 @@
     "user_management.value0_is_now_an_administrator": "{{value0}} הוא עכשיו מנהל."
   },
   "android": {
+    "keptwidgetconfigactivity.checklists": "רשימות",
+    "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "יש להקיש על פריט ברשימה כדי לסמן אותו",
     "widget_mode_pinned.pinned_notes": "פתקים מוצמדים"
   },
   "ios": {

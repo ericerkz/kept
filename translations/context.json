@@ -4630,14 +4630,31 @@
     "keptwidgetconfigactivity.by_label": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:113"
     ],
+    "keptwidgetconfigactivity.checklists": [
+      "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetConfigActivity.kt:108",
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:183"
+    ],
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:72"
+    ],
+    "keptwidgetconfigactivity.default": [
+      "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:16"
+    ],
+    "keptwidgetconfigactivity.extra_large": [
+      "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:18"
+    ],
+    "keptwidgetconfigactivity.large": [
+      "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:17"
     ],
     "keptwidgetconfigactivity.most_recent_first": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:153"
     ],
     "keptwidgetconfigactivity.note_creation_buttons": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:170"
+    ],
+    "keptwidgetconfigactivity.note_text_size": [
+      "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetConfigActivity.kt:105",
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:179"
     ],
     "keptwidgetconfigactivity.pinned_first_then_most_recent": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:160"
@@ -4647,6 +4664,9 @@
     ],
     "keptwidgetconfigactivity.sort_order": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:147"
+    ],
+    "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": [
+      "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:50"
     ],
     "keptworkspaceplugin.invalid_request": [
       "java/xyz/keepitkept/app/plugins/KeptWorkspacePlugin.kt:71"
