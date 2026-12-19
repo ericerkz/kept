@@ -69,6 +69,8 @@ type NoteHistoryEntry = { baseUrl: string; workspaceId: string; generation: stri
 // widest card (600 px) at the smallest card text hold about 1,000, and even a
 // line of narrow letters fits under 2,000.
 const CARD_TEXT_LIMIT = 2500
+// Matches the cards' CSS transition, so planned moves feel the same.
+const CARD_LAYOUT_ANIMATION_MS = 300
 // Shorten a long note's text blocks before the card sanitizes and splits it:
 // sanitizing all of a 280 KB transcript held up showing its card. Checklists,
 // images and code keep their place, and links in the dropped text stay so the
@@ -229,6 +231,9 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private lastMasonrySignature = ''
   private masonrySignatureToken = 0
   private masonryQueued = false
+  private packedNoteWidth = 0
+  private cardLayoutAnimationUntil = 0
+  private cardLayoutAnimationTimer?: ReturnType<typeof setTimeout>
   private noteMetaCache = new WeakMap<NoteI, NoteMeta>()
   private reminderLookupCache?: { reminders: any[]; activeByNoteId: Map<number, any>; firedByNoteId: Map<number, any> }
   private trashCountdownCache = new WeakMap<NoteI, { trashedAt: string; bucket: string; value: string }>()
@@ -829,6 +834,9 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   buildMasonry() {
     if (!this.mainContainer || !this.noteEl) return
+    // A pack mid-animation would measure in-between widths; the animation
+    // repacks when it ends instead.
+    if (performance.now() < this.cardLayoutAnimationUntil) return
     let gutter = 10
     const container = this.mainContainer.nativeElement
     const containerStyle = getComputedStyle(container)
@@ -877,15 +885,32 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     // --
     const sizes = [{ columns: numberOfColumns, gutter: gutter }]
     
+    const previousWidth = this.packedNoteWidth
+    const nextWidth = this.noteWidth
     // We must wait for the CSS variable to be applied and the notes to resize
     // before we ask Bricks to pack them, otherwise it uses old widths.
     requestAnimationFrame(() => {
-      this.noteEl.toArray().forEach(el => {
-        const node = el.nativeElement
+      const nodes = this.noteEl.toArray().map(el => el.nativeElement)
+      const cards = nodes.flatMap(node => Array.from(node.querySelectorAll<HTMLElement>(':scope > .note-container')))
+      // When card width changes (e.g. the menu collapses and a tablet grid
+      // gains a column), plan the final layout once at the final width, then
+      // animate each card there. Packing while widths animate re-aims cards
+      // mid-move as their heights change, and on slower tablets they never
+      // settle (#247).
+      const animate = !!previousWidth && previousWidth !== nextWidth && cards.length > 0
+        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const startTransforms = cards.map(card => card.style.transform)
+      if (animate) cards.forEach(card => {
+        card.getAnimations().forEach(animation => animation.cancel())
+        card.style.transition = 'none'
+      })
+      nodes.forEach(node => {
         node.style.width = centerLandscapePhoneGrid ? masonryWidth : ''
         node.style.marginInline = centerLandscapePhoneGrid ? 'auto' : ''
         brikcs(node)
       })
+      this.packedNoteWidth = nextWidth
+      if (animate) this.animateCardsToLayout(cards, startTransforms, previousWidth, nextWidth)
     })
 
     function brikcs(node: HTMLDivElement) {
@@ -897,6 +922,25 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       if (this.Shared.noteViewType.value === 'list') el.nativeElement.style.maxWidth = masonryWidth
       else el.nativeElement.style.maxWidth = ''
     })
+  }
+
+  // Cards are already at their packed size and place; move each one there,
+  // once, from where it was, width and position together.
+  private animateCardsToLayout(cards: HTMLElement[], startTransforms: string[], fromWidth: number, toWidth: number) {
+    cards.forEach((card, index) => {
+      const endTransform = card.style.transform
+      card.animate([
+        { transform: startTransforms[index] || endTransform, width: `${fromWidth}px` },
+        { transform: endTransform, width: `${toWidth}px` }
+      ], { duration: CARD_LAYOUT_ANIMATION_MS, easing: 'ease' })
+    })
+    this.cardLayoutAnimationUntil = performance.now() + CARD_LAYOUT_ANIMATION_MS
+    clearTimeout(this.cardLayoutAnimationTimer)
+    this.cardLayoutAnimationTimer = setTimeout(() => {
+      cards.forEach(card => card.style.transition = '')
+      // Pick up anything that changed while the cards were moving.
+      this.scheduleBuildMasonry(true)
+    }, CARD_LAYOUT_ANIMATION_MS + 20)
   }
 
   scheduleBuildMasonry(force = false) {
@@ -2303,6 +2347,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private animateNoteRects(previousRects: Map<number, DOMRect>, draggedId: number) {
+    // With reduced motion, the other cards go straight to their new places.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     // Run after Angular CD + the masonry rAF have repositioned the cards.
     // bricks.js uses inline `transform: translate3d(...)` for layout, so we use
     // `composite: 'add'` to layer our delta on top of its position rather than
@@ -3487,6 +3533,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     if ('ResizeObserver' in window) {
       this.noteCardResizeObserver = new ResizeObserver(entries => {
         if (!entries.some(entry => entry.contentRect.height > 0)) return
+        // Heights change while card widths animate; that is not new content.
+        if (performance.now() < this.cardLayoutAnimationUntil) return
         this.scheduleBuildMasonry(true)
       })
       this.observeRenderedNoteCards()
@@ -3660,6 +3708,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.widgetAppResumeHandle?.remove()
     this.loadMoreObserver?.disconnect()
     this.noteCardResizeObserver?.disconnect()
+    clearTimeout(this.cardLayoutAnimationTimer)
     this.observedNoteCards.clear()
     if (this.keptAppReadyRetry) clearTimeout(this.keptAppReadyRetry)
     if (this.pendingWidgetOpenTimer) clearTimeout(this.pendingWidgetOpenTimer)

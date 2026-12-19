@@ -204,6 +204,7 @@
 .note-container {
   width: var(--note-width);
   transition: all 0.3s;
+  @media (prefers-reduced-motion: reduce) { transition: none; }
   position: relative;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
