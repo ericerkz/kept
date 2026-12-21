@@ -1,5 +1,6 @@
 import { uiText } from 'src/app/i18n/messages';
 import { openSignInPage } from '../utils/sign-in-browser';
+import { setupToken } from '../utils/setup-token';
 import { OfflineStoreService } from './offline-store.service';
 import { createNoteHtmlContainer, sanitizeNoteHtml } from '../utils/note-html';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -445,7 +446,7 @@ export class AuthService implements OnDestroy {
       payload.totpSecret = totpSecret;
       payload.totpToken = totpToken;
     }
-    return await firstValueFrom(this.http.post<{ user: UserI, backupCodes: string[] | null }>(`${this.apiUrl}/setup/admin`, payload));
+    return await firstValueFrom(this.http.post<{ user: UserI, backupCodes: string[] | null }>(`${this.apiUrl}/setup/admin`, payload, { headers: this.setupHeaders() }));
   }
 
   async createManagedUser(username: string, displayName: string, password: string, role: UserRole, email?: string) {
@@ -872,7 +873,13 @@ export class AuthService implements OnDestroy {
   async restoreFromBackup(file: File) {
     const formData = new FormData();
     formData.append('backup', file);
-    return await firstValueFrom(this.http.post<{ success: boolean }>(`${this.apiUrl}/setup/restore`, formData));
+    return await firstValueFrom(this.http.post<{ success: boolean }>(`${this.apiUrl}/setup/restore`, formData, { headers: this.setupHeaders() }));
+  }
+
+  // The setup token from a provider's setup link, if the app was opened with one.
+  private setupHeaders() {
+    const token = setupToken();
+    return token ? new HttpHeaders({ 'X-Kept-Setup-Token': token }) : undefined;
   }
 
 

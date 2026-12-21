@@ -4,7 +4,9 @@ import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
 import { AppModule } from './app/app.module';
 import { environment } from './environments/environment';
 import { installSnackbar } from './app/utils/snackbar';
+import { captureSetupToken } from './app/utils/setup-token';
 
+captureSetupToken();
 installSnackbar();
 
 if (environment.production) {
