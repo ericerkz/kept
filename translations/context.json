@@ -1800,6 +1800,9 @@
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": [
       "src/app/services/native-workspace.service.ts"
     ],
+    "native_workspace.this_note_is_view_only": [
+      "src/app/services/native-workspace.service.ts"
+    ],
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": [
       "src/app/services/native-workspace.service.ts"
     ],

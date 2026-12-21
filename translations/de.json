@@ -516,6 +516,7 @@
     "native_workspace.the_queued_reminder_does_not_have_an_available_unlocked_note": "Für die vorgemerkte Erinnerung ist keine verfügbare, entsperrte Notiz vorhanden.",
     "native_workspace.the_reminder_is_no_longer_available": "Die Erinnerung ist nicht mehr verfügbar.",
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": "Diese Änderung muss anhand der aktuellen Notiz erneut überprüft werden.",
+    "native_workspace.this_note_is_view_only": "Diese Notiz kann nur angesehen werden.",
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": "Entsperre die Notiz in Kept, bevor du eine vorgemerkte strukturelle Änderung anwendest.",
     "native_workspace.unsupported_native_action": "Nicht unterstützte native Aktion.",
     "native_workspace.update_the_native_kept_app_to_use_local_reminders": "Aktualisiere die native Kept-App, um lokale Erinnerungen zu verwenden.",

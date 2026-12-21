@@ -541,6 +541,7 @@
     "native_workspace.the_queued_reminder_does_not_have_an_available_unlocked_note": "The queued reminder does not have an available unlocked note.",
     "native_workspace.the_reminder_is_no_longer_available": "The reminder is no longer available.",
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": "This change must be reviewed against the current note.",
+    "native_workspace.this_note_is_view_only": "This note is view only.",
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": "Unlock the note in Kept before applying a queued structural edit.",
     "native_workspace.unsupported_native_action": "Unsupported native action.",
     "native_workspace.update_the_native_kept_app_to_use_local_reminders": "Update the native Kept app to use local reminders.",

@@ -15,6 +15,7 @@ function harness(platform = 'android', imageRuntime = {}) {
   if(name==='@noble/hashes/sha2.js')return{sha256:value=>require('node:crypto').createHash('sha256').update(value).digest()};
   if(name==='@noble/hashes/utils.js')return{bytesToHex:value=>Buffer.from(value).toString('hex')};
   if(name.endsWith('/uuid')||name.endsWith('/attachments'))return{};
+  if(name.endsWith('/interfaces/workspace'))return{VIEW_ONLY_ERROR:'This note is view only.'};
   throw Error(`Unexpected native-workspace dependency: ${name}`);
  }});
  const workspace={id:'device',partition:'local:device',generation:'first',status:'active',revision:10};
@@ -248,4 +249,50 @@ test('native cache bursts publish once and explicit/lifecycle flushes bypass the
  await new Promise(resolve=>setTimeout(resolve,130));assert.equal(flushes,2,'cancelled timer must not publish twice');
  h.sync.cacheChanged$.next();h.document.visibilityState='hidden';h.document.dispatchEvent(new Event('visibilitychange'));
  await h.native.flushOperation;assert.equal(flushes,3,'backgrounding flushes pending work without waiting for the timer');
+});
+
+// A note shared with this person as view only (#138): changes from the phone
+// apps (a watch or widget tick, Siri, an older app) are refused before the
+// local copy changes, dropped from the queue rather than kept for recovery,
+// and reported like a change the server refused. Viewers can still pin.
+function viewOnlyHarness() {
+ const h=harness();
+ const note={id:7,syncId:'shared',noteTitle:'Groceries',noteBody:'',isCbox:true,viewOnly:true,pinned:false,
+  checkBoxes:[{id:1,data:'Milk',done:false},{id:2,data:'Eggs',done:false}]};
+ h.store.getNoteBySyncId=async(partition,syncId)=>syncId==='shared'?JSON.parse(JSON.stringify(note)):undefined;
+ h.commits=[];h.sync.commit=async(type,id,value)=>{h.commits.push({type,id,value});};
+ h.action=(kind,payload,extra={})=>({actionId:`${kind}-${Math.random()}`,workspaceId:h.workspace.id,generation:h.workspace.generation,
+  sequence:1,kind,targetSyncId:'shared',payload,...extra});
+ return h;
+}
+test('phone changes to a view-only note are refused before the local copy changes',async()=>{
+ const h=viewOnlyHarness();
+ await assert.rejects(h.native.applyAction(h.workspace,h.action('checklist.set',{checkboxId:1,done:true})),{name:'KeptViewOnlyChange',message:'This note is view only.'});
+ const added=[{id:1,data:'Milk',done:false},{id:2,data:'Eggs',done:false},{id:3,data:'Bread',done:false}];
+ await assert.rejects(h.native.applyAction(h.workspace,h.action('note.upsert',{checkBoxes:added,isCbox:true},{baseRevision:h.workspace.revision})),{name:'KeptViewOnlyChange'});
+ await assert.rejects(h.native.applyAction(h.workspace,h.action('note.upsert',{noteBody:'Changed'},{baseRevision:h.workspace.revision})),{name:'KeptViewOnlyChange'});
+ assert.deepEqual(h.commits,[],'nothing reached the local copy');
+ // A viewer can pin, and a tick or a list that changes nothing is no change.
+ await h.native.applyAction(h.workspace,h.action('note.upsert',{pinned:true},{baseRevision:h.workspace.revision}));
+ await h.native.applyAction(h.workspace,h.action('note.upsert',{pinned:true,checkBoxes:[{id:1,data:'Milk'},{id:2,data:'Eggs'}]},{baseRevision:h.workspace.revision}));
+ await h.native.applyAction(h.workspace,h.action('checklist.set',{checkboxId:2,done:false}));
+ assert.deepEqual(h.commits.map(commit=>[commit.type,commit.value.pinned]),[['note.upsert',true],['note.upsert',true],['note.upsert',false]]);
+});
+test('a refused view-only change is dropped from the queue with a notice, not kept for recovery',async()=>{
+ const h=viewOnlyHarness();
+ const tick=h.action('checklist.set',{checkboxId:1,done:true});
+ const calls={acknowledged:[],quarantined:[],conflicts:[],shown:[]};
+ h.window.Snackbar={show:options=>calls.shown.push(options.text)};
+ h.native.capabilities$.next({version:1,workspaceSnapshots:true,durableActions:true});
+ let listed=false;
+ Object.assign(h.native.plugin,{listActions:async()=>{const actions=listed?[]:[tick];listed=true;return{actions};},
+  acknowledgeActions:async({actionIds})=>calls.acknowledged.push(...actionIds),
+  quarantineActions:async({actionIds})=>calls.quarantined.push(...actionIds)});
+ h.store.hasReceipt=async()=>false;
+ h.store.recordConflict=async(partition,actionId)=>calls.conflicts.push(actionId);
+ await h.native.flush();
+ assert.deepEqual(calls.acknowledged,[tick.actionId]);
+ assert.deepEqual([calls.quarantined,calls.conflicts,h.commits],[[],[],[]]);
+ assert.equal(calls.shown.length,1);
+ assert.match(calls.shown[0],/This note is view only/);
 });

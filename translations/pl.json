@@ -532,6 +532,7 @@
     "native_workspace.the_queued_reminder_does_not_have_an_available_unlocked_note": "Przypomnienie z kolejki nie ma dostępnej, odblokowanej notatki.",
     "native_workspace.the_reminder_is_no_longer_available": "Przypomnienie nie jest już dostępne.",
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": "Tę zmianę należy zweryfikować względem bieżącej notatki.",
+    "native_workspace.this_note_is_view_only": "Ta notatka jest tylko do wyświetlania.",
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": "Odblokuj notatkę w Kept przed zastosowaniem oczekującej w kolejce zmiany strukturalnej.",
     "native_workspace.unsupported_native_action": "Nieobsługiwana akcja natywna.",
     "native_workspace.update_the_native_kept_app_to_use_local_reminders": "Zaktualizuj natywną aplikację Kept, aby używać lokalnych przypomnień.",

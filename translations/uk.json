@@ -568,6 +568,7 @@
     "native_workspace.the_queued_reminder_does_not_have_an_available_unlocked_note": "Нагадування з черги не має доступної розблокованої нотатки.",
     "native_workspace.the_reminder_is_no_longer_available": "Нагадування більше недоступне.",
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": "Цю зміну потрібно звірити з поточною нотаткою.",
+    "native_workspace.this_note_is_view_only": "Ця нотатка лише для перегляду.",
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": "Розблокуйте нотатку в Kept, перш ніж застосовувати структурне редагування з черги.",
     "native_workspace.unsupported_native_action": "Непідтримувана нативна дія.",
     "native_workspace.update_the_native_kept_app_to_use_local_reminders": "Оновіть нативний застосунок Kept, щоб використовувати локальні нагадування.",

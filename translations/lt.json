@@ -571,6 +571,7 @@
     "native_workspace.the_queued_reminder_does_not_have_an_available_unlocked_note": "Eilėje laukiantis priminimas neturi pasiekiamo atrakinto užrašo.",
     "native_workspace.the_reminder_is_no_longer_available": "Priminimas nebegalimas.",
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": "Šį pakeitimą reikia peržiūrėti atsižvelgiant į dabartinį užrašą.",
+    "native_workspace.this_note_is_view_only": "Šis užrašas skirtas tik peržiūrai.",
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": "Prieš pritaikydami eilėje laukiantį struktūrinį pakeitimą, atrakinkite užrašą programėlėje Kept.",
     "native_workspace.unsupported_native_action": "Nepalaikomas vietinis veiksmas.",
     "native_workspace.update_the_native_kept_app_to_use_local_reminders": "Atnaujinkite Kept programėlę, kad galėtumėte naudoti vietinius priminimus.",

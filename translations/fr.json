@@ -553,6 +553,7 @@
     "native_workspace.the_queued_reminder_does_not_have_an_available_unlocked_note": "Le rappel en file d’attente ne dispose pas d’une note déverrouillée disponible.",
     "native_workspace.the_reminder_is_no_longer_available": "Le rappel n’est plus disponible.",
     "native_workspace.this_change_must_be_reviewed_against_the_current_note": "Cette modification doit être examinée par rapport à la note actuelle.",
+    "native_workspace.this_note_is_view_only": "Cette note est en lecture seule.",
     "native_workspace.unlock_the_note_in_kept_before_applying_a_queued_structural_edit": "Déverrouillez la note dans Kept avant d’appliquer une modification structurelle en file d’attente.",
     "native_workspace.unsupported_native_action": "Action native non prise en charge.",
     "native_workspace.update_the_native_kept_app_to_use_local_reminders": "Mettez à jour l’application native Kept pour utiliser les rappels locaux.",

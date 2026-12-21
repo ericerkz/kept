@@ -7,13 +7,27 @@ import { createUuid } from '../utils/uuid';
 import { Injectable, NgZone } from '@angular/core';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { NativeAction, NativeCapabilities, Workspace } from '../interfaces/workspace';
+import { NativeAction, NativeCapabilities, VIEW_ONLY_ERROR, Workspace } from '../interfaces/workspace';
 import { ReminderI } from '../interfaces/reminder';
 import { NoteI } from '../interfaces/notes';
 import { createNoteHtmlContainer, sanitizeNoteHtml } from '../utils/note-html';
 import { AuthService } from './auth.service';
 import { OfflineStoreService } from './offline-store.service';
 import { OfflineSyncService } from './offline-sync.service';
+
+// A change from the phone apps (a watch or widget tick, Siri, an older app)
+// to a note shared with this person as view only (#138). The server would
+// refuse it, so it is refused here before the local copy changes, and dropped
+// rather than kept for recovery: it can never be saved.
+class ViewOnlyNativeChange extends Error {
+  override name = 'KeptViewOnlyChange';
+}
+
+// What a viewer can't change, as the server checks it (viewerChangesContent).
+const VIEW_ONLY_CONTENT_FIELDS = ['noteTitle', 'noteBody', 'bgColor', 'bgImage', 'checkBoxes', 'images', 'isCbox', 'trashed'] as const;
+function changesViewOnlyContent(previous: Partial<NoteI>, next: Partial<NoteI>) {
+  return VIEW_ONLY_CONTENT_FIELDS.some(field => next[field] !== undefined && JSON.stringify(next[field] ?? null) !== JSON.stringify(previous[field] ?? null));
+}
 
 const EXACT_ALARM_WARNING = 'Android exact-alarm permission is off. Reminder delivery may be delayed. Enable precise reminders in Android settings.';
 
@@ -113,6 +127,8 @@ export class NativeWorkspaceService {
       if (!this.plugin || !this.capabilities$.value?.durableActions || !this.sync.partition) return;
       const workspace = await this.sync.workspace();
       await this.ensureActive(workspace);
+      let refusedViewOnly = 0;
+      try {
       while (true) {
       const { actions } = await this.plugin.listActions({ limit: 100, workspaceId: workspace.id });
       for (const action of [...actions].sort((a, b) => a.sequence - b.sequence)) {
@@ -129,6 +145,11 @@ export class NativeWorkspaceService {
           }
         } catch (error) {
           if (this.sync.partition !== workspace.partition) return;
+          if (error instanceof ViewOnlyNativeChange) {
+            await this.plugin.acknowledgeActions({ actionIds: [action.actionId] });
+            refusedViewOnly++;
+            continue;
+          }
           const name = error instanceof Error || error instanceof DOMException ? error.name : '';
           const message = error instanceof Error || error instanceof DOMException ? error.message : '';
           if (['QuotaExceededError','AbortError','UnknownError','InvalidStateError','NotFoundError','VersionError','KeptPermissionRequired'].includes(name) || /local write|indexeddb|database|storage/i.test(message)) throw error;
@@ -140,7 +161,15 @@ export class NativeWorkspaceService {
       }
       if (actions.length < 100 || !actions.some(action=>action.workspaceId === workspace.id)) break;
       }
+      } finally { if (refusedViewOnly) this.announceViewOnlyRefusal(refusedViewOnly); }
       await this.publish(workspace);
+  }
+
+  // The same notice as a change the server refused (offline_sync.change_refused).
+  private announceViewOnlyRefusal(count: number) {
+    const reason = uiText('native_workspace.this_note_is_view_only');
+    const text = count === 1 ? uiText('offline_sync.change_refused', { reason }) : uiText('offline_sync.changes_refused', { count, reason });
+    try { (window as any).Snackbar?.show({ pos: 'bottom-left', text, duration: 8000 }); } catch {}
   }
 
   private async applyAction(workspace: Workspace, action: NativeAction) {
@@ -185,21 +214,26 @@ export class NativeWorkspaceService {
         if (!previous) throw new Error('The checklist no longer exists.');
         const checkbox = previous.checkBoxes?.find(item => item.id === payload.checkboxId);
         if (!checkbox || typeof payload.done !== 'boolean') throw new Error('A queued checklist edit no longer matches the note.');
+        if (previous.viewOnly && checkbox.done !== payload.done) throw new ViewOnlyNativeChange(VIEW_ONLY_ERROR);
         await this.sync.commit('note.upsert', action.targetSyncId, { ...previous,
           checkBoxes: previous.checkBoxes!.map(item => item.id === payload.checkboxId ? { ...item, done: payload.done } : item) }, { action });
         return;
       }
       if (previous && action.baseRevision !== workspace.revision) throw new Error('A queued note edit conflicts with newer edits.');
-      const note: Partial<NoteI> = { pinned: false, bgColor: '', bgImage: '', isCbox: false, labels: [], archived: false, trashed: false, ...previous };
+      const defaults: Partial<NoteI> = { pinned: false, bgColor: '', bgImage: '', isCbox: false, labels: [], archived: false, trashed: false };
+      const note: Partial<NoteI> = { ...defaults, ...previous };
       for (const field of ['noteTitle', 'noteBody', 'bgColor', 'bgImage', 'pinned', 'archived', 'trashed', 'binder', 'isCbox'] as const) if (payload[field] !== undefined) (note as any)[field] = payload[field];
       note.noteTitle = sanitizeNoteHtml(String(note.noteTitle || ''));
       note.noteBody = sanitizeNoteHtml(String(note.noteBody || ''));
-      if (payload.checkBoxes) note.checkBoxes = payload.checkBoxes.map((item: any) => ({ id: Number(item.id),
+      const normalizeBoxes = (items: any[]) => items.map((item: any) => ({ id: Number(item.id),
         ...(typeof item.listId === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(item.listId) ? { listId: item.listId }
           : previous?.checkBoxes?.find(row => row.id === Number(item.id))?.listId
             ? { listId: previous.checkBoxes.find(row => row.id === Number(item.id))!.listId } : {}),
         done: item.done === true, data: sanitizeNoteHtml(String(item.data || '')), indentLevel: Math.min(4, Math.max(0, Number(item.indentLevel || 0))) }));
+      if (payload.checkBoxes) note.checkBoxes = normalizeBoxes(payload.checkBoxes);
       if (images.length) note.images = [...(note.images || []), ...images];
+      if (previous?.viewOnly && (attachments.length || changesViewOnlyContent({ ...defaults, ...previous,
+        ...(payload.checkBoxes ? { checkBoxes: normalizeBoxes(previous.checkBoxes || []) } : {}) }, note))) throw new ViewOnlyNativeChange(VIEW_ONLY_ERROR);
       await this.sync.commit('note.upsert', action.targetSyncId, note, { action, blobs, attachments });
       return;
     }
