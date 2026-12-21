@@ -56,8 +56,15 @@ interface AndroidSmartCaptureStatus {
     baseModelName?: string;
     reasonUnavailable?: string;
     statusCode?: string;
+    structuredOutput?: boolean;
   };
   localModel?: AndroidLocalModelStatus;
+  lastRun?: {
+    provider: AndroidSmartCaptureProvider;
+    baseModelName?: string;
+    structuredOutput?: boolean;
+    at?: string;
+  } | null;
 }
 
 interface SmartCaptureResult {
@@ -804,7 +811,12 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       const status = await KeptSmartCapture.getStatus();
       this.androidSmartCaptureStatus = status;
-      if (this.androidLocalModelInstalled(status)) {
+      if (this.androidNanoAvailable(status)) {
+        // Gemini Nano is built into the phone, so the Gemma download isn't needed.
+        this.smartCaptureAvailable = true;
+        this.smartCaptureProvider = 'gemini-nano';
+        this.showGemmaFallbackInstallPrompt = false;
+      } else if (this.androidLocalModelInstalled(status)) {
         this.smartCaptureAvailable = true;
         this.smartCaptureProvider = 'local-model';
         this.showGemmaFallbackInstallPrompt = false;
@@ -832,7 +844,7 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private androidNanoAvailable(status: AndroidSmartCaptureStatus | any): boolean {
-    return false;
+    return status?.available === true && this.androidStatusProvider(status) === 'gemini-nano';
   }
 
   private androidLocalModelInstalled(status: AndroidSmartCaptureStatus | any): boolean {
