@@ -42,11 +42,28 @@ body.light-theme .main {
   color: #202124;
 }
 
-.H:hover {
-  outline: none !important;
-  border-radius: 50% !important;
-  background-color: rgba(232, 234, 237, 0.08) !important;
-  cursor: pointer !important;
+// The round hover highlight on icon buttons. Touch screens keep :hover after a
+// tap until you tap elsewhere, so there it only shows while the finger is down.
+@media (hover: hover) {
+  .H:hover {
+    outline: none !important;
+    border-radius: 50% !important;
+    background-color: rgba(232, 234, 237, 0.08) !important;
+    cursor: pointer !important;
+  }
+  body.light-theme .H:hover {
+    background-color: rgba(60, 64, 67, 0.08) !important;
+  }
+}
+@media (hover: none) {
+  .H:active {
+    outline: none !important;
+    border-radius: 50% !important;
+    background-color: rgba(232, 234, 237, 0.08) !important;
+  }
+  body.light-theme .H:active {
+    background-color: rgba(60, 64, 67, 0.08) !important;
+  }
 }
 
 body.light-theme {
@@ -59,9 +76,6 @@ body.light-theme .main {
   color: #202124;
 }
 
-body.light-theme .H:hover {
-  background-color: rgba(60, 64, 67, 0.08) !important;
-}
 
 .tp-ui-modal[data-theme="basic"] {
   --tp-bg: #2d2e30;
@@ -257,9 +271,6 @@ body.light-theme .main {
   color: #202124;
 }
 
-body.light-theme .H:hover {
-  background-color: rgba(60, 64, 67, 0.08) !important;
-}
 
 body.light-theme *::-webkit-scrollbar-thumb {
   background-color: rgba(60, 64, 67, .3);
