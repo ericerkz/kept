@@ -456,6 +456,7 @@
     "main.could_not_run_smart_capture_plan": "Не вдалося виконати план Smart Capture.",
     "main.could_not_start_smart_capture_voice_input": "Не вдалося розпочати голосове введення Smart Capture.",
     "main.could_not_validate_smart_capture_plan": "Не вдалося перевірити план Smart Capture.",
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": "Не вдалося придумати пункти для цього списку. Спробуйте перелічити їх.",
     "main.dismiss": "Відхилити",
     "main.dismiss_sync_invitation": "Відхилити запрошення до синхронізації",
     "main.don_t_remind_me": "Не нагадувати",

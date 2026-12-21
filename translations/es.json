@@ -446,6 +446,7 @@
     "main.could_not_run_smart_capture_plan": "No se ha podido ejecutar el plan de la Captura inteligente.",
     "main.could_not_start_smart_capture_voice_input": "No se ha podido iniciar la entrada de voz de la Captura inteligente.",
     "main.could_not_validate_smart_capture_plan": "No se ha podido validar el plan de la Captura inteligente.",
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": "No se pudieron crear elementos para esa lista. Prueba a decirlos tú.",
     "main.dismiss": "Descartar",
     "main.dismiss_sync_invitation": "Descartar invitación a sincronizar",
     "main.don_t_remind_me": "No recordármelo",

@@ -1470,6 +1470,9 @@
     "main.could_not_validate_smart_capture_plan": [
       "src/app/components/main/main.component.ts"
     ],
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": [
+      "src/app/components/main/main.component.ts"
+    ],
     "main.dismiss": [
       "src/app/components/main/main.component.html",
       "src/app/components/reminder/reminder-notification.component.html"

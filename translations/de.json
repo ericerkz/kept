@@ -408,6 +408,7 @@
     "main.could_not_run_smart_capture_plan": "Der Smart-Capture-Plan konnte nicht ausgeführt werden.",
     "main.could_not_start_smart_capture_voice_input": "Die Spracheingabe für Smart Capture konnte nicht gestartet werden.",
     "main.could_not_validate_smart_capture_plan": "Der Smart-Capture-Plan konnte nicht überprüft werden.",
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": "Für diese Liste konnten keine Punkte erstellt werden. Nenne sie einfach selbst.",
     "main.dismiss": "Ausblenden",
     "main.dismiss_sync_invitation": "Synchronisierungseinladung ausblenden",
     "main.don_t_remind_me": "Nicht mehr erinnern",

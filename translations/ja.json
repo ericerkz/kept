@@ -433,6 +433,7 @@
     "main.could_not_run_smart_capture_plan": "スマートキャプチャの計画を実行できませんでした。",
     "main.could_not_start_smart_capture_voice_input": "スマートキャプチャの音声入力を開始できませんでした。",
     "main.could_not_validate_smart_capture_plan": "スマートキャプチャの計画を検証できませんでした。",
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": "このリストの項目を作成できませんでした。項目を自分で挙げてみてください。",
     "main.dismiss": "閉じる",
     "main.dismiss_sync_invitation": "同期の案内を閉じる",
     "main.don_t_remind_me": "今後表示しない",

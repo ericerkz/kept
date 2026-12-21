@@ -660,7 +660,10 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       await this.receiveSmartCapture({ transcript: command, actionPlan: result?.actionPlan });
     } catch (error: any) {
-      this.smartCaptureError = error?.message || 'Could not prepare the Smart Capture proposal.';
+      // The Android plugin rejects with a code for errors meant for the user, so they can be translated.
+      this.smartCaptureError = error?.code === 'smart_capture_no_items'
+        ? uiText('main.couldn_t_come_up_with_items_for_that_list_try_listing_them')
+        : error?.message || uiText('main.could_not_prepare_the_smart_capture_proposal');
     } finally {
       this.smartCaptureLoading = false;
     }

@@ -424,6 +424,7 @@
     "main.could_not_run_smart_capture_plan": "Nie można uruchomić planu Smart Capture.",
     "main.could_not_start_smart_capture_voice_input": "Nie można uruchomić wprowadzania głosowego Smart Capture.",
     "main.could_not_validate_smart_capture_plan": "Nie można zweryfikować planu Smart Capture.",
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": "Nie udało się wymyślić elementów tej listy. Spróbuj je wymienić.",
     "main.dismiss": "Odrzuć",
     "main.dismiss_sync_invitation": "Odrzuć zaproszenie do synchronizacji",
     "main.don_t_remind_me": "Nie przypominaj mi",

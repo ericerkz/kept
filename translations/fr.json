@@ -443,6 +443,7 @@
     "main.could_not_run_smart_capture_plan": "Impossible d’exécuter le plan de capture intelligente.",
     "main.could_not_start_smart_capture_voice_input": "Impossible de démarrer la saisie vocale de la capture intelligente.",
     "main.could_not_validate_smart_capture_plan": "Impossible de valider le plan de capture intelligente.",
+    "main.couldn_t_come_up_with_items_for_that_list_try_listing_them": "Impossible de trouver des éléments pour cette liste. Essayez de les énumérer.",
     "main.dismiss": "Ignorer",
     "main.dismiss_sync_invitation": "Ignorer l’invitation de synchronisation",
     "main.don_t_remind_me": "Ne plus me le rappeler",
