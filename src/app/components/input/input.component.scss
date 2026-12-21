@@ -1760,8 +1760,10 @@
     align-items: center;
     align-self: flex-start;
     background: rgba(95, 99, 104, 0.12);
+    // Follows the note's ink, so it stays readable on dark note colours.
+    background: color-mix(in srgb, currentColor 14%, transparent);
     border-radius: 999px;
-    color: #5f6368;
+    color: var(--note-ink, #5f6368);
     display: inline-flex;
     font: 500 12px/1 Roboto, Arial, sans-serif;
     gap: 4px;
@@ -1772,6 +1774,5 @@
 }
 
 :host-context(body:not(.light-theme)) .view-only-pill {
-  background: rgba(232, 234, 237, 0.12);
-  color: #bdc1c6;
+  color: var(--note-ink, #bdc1c6);
 }
