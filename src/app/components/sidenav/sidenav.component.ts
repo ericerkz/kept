@@ -26,7 +26,12 @@ export class NavComponent implements OnInit, OnDestroy {
   @ViewChild("binderInput") binderInput !: ElementRef<HTMLInputElement>
   @ViewChild("binderError") binderError !: ElementRef<HTMLInputElement>
 
-  isMobileOpen = false;
+  private mobileOpen = false;
+  get isMobileOpen() { return this.mobileOpen; }
+  set isMobileOpen(open: boolean) {
+    this.mobileOpen = open;
+    if (this.Shared.drawerMenuOpen.value !== open) this.Shared.drawerMenuOpen.next(open);
+  }
   get nativePhoneDrawer() {
     return isNativePhonePlatform();
   }

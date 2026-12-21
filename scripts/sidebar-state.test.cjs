@@ -27,7 +27,7 @@ function open({ storage = new Map(), phone = false, width = 820, blocked = false
       return {};
     }
   });
-  const shared = { initPwa() {}, closeSideBar: new Subject(), closeSideBarIfOpen: new Subject(), sideBarCollapsed: new BehaviorSubject(false) };
+  const shared = { initPwa() {}, closeSideBar: new Subject(), closeSideBarIfOpen: new Subject(), sideBarCollapsed: new BehaviorSubject(false), drawerMenuOpen: new BehaviorSubject(false) };
   const component = new exports.NavComponent(shared, {}, { currentUser: { id: 1 } });
   component.ngOnInit();
   return { component, shared, sidebar };
@@ -51,7 +51,10 @@ test('transient phone drawers always start closed and preserve the docked prefer
     const drawer = open({ storage, ...options });
     assert.equal(drawer.shared.sideBarCollapsed.value, true);
     drawer.component.collapseSideBar();assert.equal(drawer.component.isMobileOpen, true);
+    // The navbar's menu button shows as pressed while the drawer is open.
+    assert.equal(drawer.shared.drawerMenuOpen.value, true);
     drawer.component.onNavItemClick();assert.equal(drawer.component.isMobileOpen, false);
+    assert.equal(drawer.shared.drawerMenuOpen.value, false);
     assert.equal(storage.get('kept_sidebar_collapsed'), 'false');
     assert.equal(open({ storage }).shared.sideBarCollapsed.value, false);
   }
@@ -60,6 +63,7 @@ test('transient phone drawers always start closed and preserve the docked prefer
 test('unavailable storage leaves sidebar controls working', () => {
   const sidebar = open({ blocked: true });
   sidebar.component.collapseSideBar();assert.equal(sidebar.shared.sideBarCollapsed.value, true);
+  assert.equal(sidebar.shared.drawerMenuOpen.value, false, 'a docked sidebar never counts as the phone drawer');
   sidebar.component.collapseSideBar();assert.equal(sidebar.shared.sideBarCollapsed.value, false);
 });
 

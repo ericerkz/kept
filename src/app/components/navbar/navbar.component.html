@@ -30,7 +30,7 @@
   } @else {
     <div class="navbar" [class.search-expanded]="searchExpanded">
     <div class="first-col">
-      <div class="pic-container H" (click)="closeSideBar()">
+      <div class="pic-container H" [class.menu-open]="Shared.drawerMenuOpen | async" (click)="closeSideBar()">
         <img src="./assets/images/svg/menu.svg" class="menu-icon" [attr.alt]="'navbar.menu' | translate">
       </div>
       <div class="keep-img" (click)="onLogoClick($event)" style="cursor: pointer; position: relative;">

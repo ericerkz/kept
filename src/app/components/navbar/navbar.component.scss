@@ -38,6 +38,12 @@
           margin-bottom: 12px;
         }
 
+        // Pressed while the phone menu is open; back to normal once it closes.
+        &.menu-open {
+          background-color: rgba(232, 234, 237, 0.08);
+          border-radius: 50%;
+        }
+
         @media (max-width: 599px) {
           width: 40px;
           height: 40px;
@@ -1459,4 +1465,8 @@
 @keyframes rpgFadeIn {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+:host-context(body.light-theme) .navbar .first-col .pic-container.menu-open {
+  background-color: rgba(60, 64, 67, 0.08);
 }

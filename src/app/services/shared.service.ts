@@ -113,6 +113,8 @@ export class SharedService {
   closeSideBar = new Subject<boolean>()
   closeSideBarIfOpen = new Subject<boolean>()
   sideBarCollapsed = new BehaviorSubject<boolean>(false)
+  // The phone drawer is open; the navbar's menu button shows as pressed while it is.
+  drawerMenuOpen = new BehaviorSubject<boolean>(false)
   openMobileComposer = new Subject<boolean>()
   widgetCreateRequested = new Subject<WidgetCreateRequest>()
   widgetComposerOpened = new Subject<WidgetCreateRequest>()
