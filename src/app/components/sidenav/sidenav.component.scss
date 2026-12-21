@@ -161,6 +161,13 @@
         padding: 8px 0;
       }
 
+      // The display above outranks the general [hidden] rule, so a section
+      // collapsed in the narrow menu stayed open.
+      .sidenav-labels[hidden],
+      .sidenav-binders[hidden] {
+        display: none;
+      }
+
       .sidenav-labels .item.is-label,
       .sidenav-binders .item.is-binder {
         background: #f1f3f4;
