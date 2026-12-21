@@ -848,7 +848,8 @@ app-navbar .user-pic-container:hover::after {
 
 .icons-container .icons>div,
 .icons-container .icons>button.undo,
-.pin-icon {
+.pin-icon,
+.access-mark {
   appearance: none;
   border: 0;
   background-image: none !important;
@@ -861,7 +862,8 @@ app-navbar .user-pic-container:hover::after {
 
 .icons-container .icons>div::after,
 .icons-container .icons>button.undo::after,
-.pin-icon::after {
+.pin-icon::after,
+.access-mark::after {
   background-color: #5f6368;
   content: "";
   height: 18px;
@@ -874,7 +876,8 @@ app-navbar .user-pic-container:hover::after {
 
 .icons-container .icons>div:hover,
 .icons-container .icons>button.undo:hover,
-.pin-icon:hover {
+.pin-icon:hover,
+.access-mark:hover {
   opacity: 0.87 !important;
 }
 
@@ -967,6 +970,17 @@ body:not(.light-theme) app-input .text-format-trigger:not(:disabled) {
 .pin-icon.pinned::after {
   -webkit-mask: url(/assets/images/svg/pin-pinned.svg) center / contain no-repeat;
   mask: url(/assets/images/svg/pin-pinned.svg) center / contain no-repeat;
+}
+
+// The note's View only and Can edit marks (#138), drawn like the pin.
+.access-mark.view-only::after {
+  -webkit-mask: url(/assets/images/svg/view-only.svg) center / contain no-repeat;
+  mask: url(/assets/images/svg/view-only.svg) center / contain no-repeat;
+}
+
+.access-mark.can-edit::after {
+  -webkit-mask: url(/assets/images/svg/can-edit.svg) center / contain no-repeat;
+  mask: url(/assets/images/svg/can-edit.svg) center / contain no-repeat;
 }
 
 body.light-theme [data-tooltip="true"] {
@@ -3619,7 +3633,7 @@ body [data-note-ink] {
 
   .icons-container .icons > div::after,
   .icons-container .icons > button.undo::after,
-  .pin-icon::after { background-color: var(--note-ink) !important; }
+  .pin-icon::after, .access-mark::after { background-color: var(--note-ink) !important; }
 
   .icons-container .icons > .alarm-active::after {
     background-color: var(--note-ink) !important;

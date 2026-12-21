@@ -140,7 +140,7 @@
         [attr.data-note-ink]="note.bgColor || hasRealBgImage(note.bgImage) ? noteTextColor(note) : null"
         [style.--note-ink]="note.bgColor || hasRealBgImage(note.bgImage) ? noteTextColor(note) : null" [class.selected]="Shared.isNoteSelected(note.id)"
         [class.note-dragging]="draggedNoteId === note.id" [class.sync-conflict]="note.syncConflict"
-        [attr.data-note-id]="note.id"
+        [attr.data-note-id]="note.id" [class.has-access-mark]="!!noteAccessMark(note)"
         [draggable]="canReorderNote(note)"
         (dragstart)="noteDragStart(note,$event)"
         (dragover)="noteDragOver(note,notes,$event)"
@@ -164,8 +164,8 @@
           [class.note-main--image-cover]="noteCoverImages(note).length && !lockedHidden"
           [class.note-main--untitled]="!noteHasTitle && !noteIsLinkOnly" [class.has-note-pattern]="!!note.pattern && !hasRealBgImage(note.bgImage)"
           [ngStyle]="{'background-color':noteFill(note),'border-color':note.bgColor,'background-image' : noteBackground(note), '--hl': noteHighlight(note), 'color': noteTextColor(note)}">
-          @if (note.ownerUserId && auth.currentUser?.id && note.ownerUserId !== auth.currentUser?.id) {
-            <div class="shared-indicator H pop" [attr.data-pop]="('accessibility.shared_by' | translate: { name: (note.ownerDisplayName || note.ownerUsername || ('notes.another_user' | translate)) }) + (note.viewOnly ? ' · ' + ('input.view_only' | translate) : '')">
+          @if (note.ownerUserId && auth.currentUser?.id && note.ownerUserId !== auth.currentUser?.id && !inViewOnlyBinder()) {
+            <div class="shared-indicator H pop" [attr.data-pop]="'accessibility.shared_by' | translate: { name: (note.ownerDisplayName || note.ownerUsername || ('notes.another_user' | translate)) }">
               @if (note.ownerAvatarDataUrl) {
                 <img [src]="note.ownerAvatarDataUrl" [attr.alt]="'notes.owner_avatar' | translate">
               } @else {
@@ -175,11 +175,6 @@
               }
                @if (note.ownerOnline) {
                 <div class="mini-glyph online"></div>
-              }
-              @if (note.viewOnly) {
-                <div class="mini-glyph view-only" role="img" [attr.aria-label]="'input.view_only' | translate">
-                  <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                </div>
               }
             </div>
           }
@@ -374,6 +369,14 @@
       <div class="check-icon" (click)="toggleSelection(note,$event)">
   <svg viewBox="0 0 18 18"><path d="m6.61 11.89l-3.11-3.11-1.06 1.06 4.17 4.16 8.95-8.95-1.06-1.05z"/></svg>
 </div>
+      @let accessMark = noteAccessMark(note);
+      @if (accessMark) {
+        @let accessLabel = accessMark === 'view' ? ('notes.view_only_shared_by_name' | translate: { name: (note.ownerDisplayName || note.ownerUsername || ('notes.another_user' | translate)) }) : ('notes.you_can_edit_this_note' | translate);
+        <!-- View only, or the one note you can edit in a view-only binder (#138). -->
+        <div class="access-mark H pop" [class.view-only]="accessMark === 'view'" [class.can-edit]="accessMark === 'edit'"
+          role="img" [attr.aria-label]="accessLabel" [attr.data-pop]="accessLabel"
+          (touchstart)="startAccessMarkPress($event)" (touchend)="endAccessMarkPress()" (touchmove)="endAccessMarkPress()" (touchcancel)="endAccessMarkPress()"></div>
+      }
       <div (click)="togglePin(note.id!,note.pinned)" [class.pinned]="note.pinned" class="pin-icon H pop"
       [attr.data-pop]="!note.pinned ? ('accessibility.pin_note' | translate):('accessibility.unpin_note' | translate) "></div>
     </div>

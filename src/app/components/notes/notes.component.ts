@@ -303,6 +303,37 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     return this.noteMeta(note).textColor
   }
 
+  // View only and Can edit marks by the pin (#138). In mixed views a shared
+  // note you can only read gets the book; in a view-only binder, where every
+  // note is read only, the one you can edit gets the pencil. Notes that match
+  // their context get nothing.
+  inViewOnlyBinder() {
+    const binderId = Number(this.currentPage.sharedBinderId)
+    return !!binderId && this.Shared.sharedBinders.some(binder => binder.id === binderId && binder.viewOnly)
+  }
+
+  noteAccessMark(note: NoteI): 'view' | 'edit' | null {
+    if (!note.ownerUserId || note.ownerUserId === this.auth.currentUser?.id) return null
+    if (this.inViewOnlyBinder()) return note.viewOnly ? null : 'edit'
+    return note.viewOnly ? 'view' : null
+  }
+
+  // Touch screens have no hover, so holding the mark shows its tooltip.
+  private accessMarkPressTimer?: number
+  startAccessMarkPress(event: TouchEvent) {
+    const mark = event.currentTarget as HTMLElement
+    this.endAccessMarkPress()
+    this.accessMarkPressTimer = window.setTimeout(() => {
+      mark.classList.add('pop-shown')
+      window.setTimeout(() => mark.classList.remove('pop-shown'), 1800)
+    }, 450)
+  }
+
+  endAccessMarkPress() {
+    if (this.accessMarkPressTimer) window.clearTimeout(this.accessMarkPressTimer)
+    this.accessMarkPressTimer = undefined
+  }
+
   noteDisplayBody(note: NoteI) {
     return this.noteMeta(note).displayBody
   }
@@ -1614,7 +1645,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private codeTouchTracking = false
   private noteArchiveSwipe?: NoteArchiveSwipe
   private pendingSwipeArchives = new Set<number>()
-  private readonly noteTouchControl = 'button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="checkbox"], .reminder-chip, .reminder-picker, .check-icon, .cbox-icon, .cbox-cancel-icon, .pin-icon, .icons-container, .cancel-icon'
+  private readonly noteTouchControl = 'button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="checkbox"], .reminder-chip, .reminder-picker, .check-icon, .cbox-icon, .cbox-cancel-icon, .pin-icon, .icons-container, .cancel-icon, .access-mark'
   pullRefreshState: PullRefreshState = 'idle'
   pullRefreshDistance = 0
   private readonly pullRefreshThreshold = 118

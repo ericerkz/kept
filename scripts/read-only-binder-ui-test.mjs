@@ -108,7 +108,11 @@ try {
     await page.locator('.view-only-binder').waitFor();
     assert.equal(await page.locator('app-input.desktop-placeholder-input').count(), 0, 'no Take a note bar in the binder');
     const card = page.locator(`app-notes [data-note-id="${recipe.id}"]`);
-    await card.locator('.mini-glyph.view-only').waitFor();
+    await card.waitFor();
+    // Every note here is read only and the owner's, so the banner says it once:
+    // no book on the cards, and no owner avatars.
+    assert.equal(await card.locator('.access-mark').count(), 0, 'no book in a view-only binder');
+    assert.equal(await card.locator('.shared-indicator').count(), 0, 'no owner avatar in a view-only binder');
     await card.click();
     await page.locator('app-input.view-only .view-only-pill').waitFor();
     assert.equal(await page.locator('app-input.view-only .note-body[contenteditable]').first().getAttribute('contenteditable'), 'false');
@@ -159,6 +163,16 @@ try {
     await kids.getByRole('radio', { name: 'Edit' }).click();
     await until(async () => (await kidsViewOnly()) === false, 'Edit for this note is saved');
     await until(async () => await kids.getByRole('radio', { name: 'Edit' }).getAttribute('aria-checked') === 'true', 'the row shows Edit');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  // In the view-only binder, that one note shows the Kept pencil on its avatar.
+  {
+    const { context, page, errors } = await signIn('kids-user', desktop);
+    await page.goto(`${fixture.origin}/shared-binder/${binder.id}`);
+    const card = page.locator(`app-notes [data-note-id="${recipe.id}"]`);
+    await card.locator('.access-mark.can-edit').waitFor();
+    assert.equal(await card.locator('.access-mark.can-edit').getAttribute('aria-label'), 'You can edit this note');
     assert.deepEqual(errors, []);
     await context.close();
   }

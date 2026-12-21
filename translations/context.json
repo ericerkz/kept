@@ -1205,8 +1205,7 @@
       "src/app/components/notes/notes.component.html"
     ],
     "input.view_only": [
-      "src/app/components/input/input.component.html",
-      "src/app/components/notes/notes.component.html"
+      "src/app/components/input/input.component.html"
     ],
     "input.when_i_arrive": [
       "src/app/components/input/input.component.html"
@@ -2234,11 +2233,17 @@
     "notes.value0_more": [
       "src/app/components/notes/notes.component.html"
     ],
+    "notes.view_only_shared_by_name": [
+      "src/app/components/notes/notes.component.html"
+    ],
     "notes.warn": [
       "src/app/components/notes/notes.component.html"
     ],
     "notes.would_you_like_to_delete_the_rest_of_the_demo_notes_too": [
       "src/app/services/shared.service.ts"
+    ],
+    "notes.you_can_edit_this_note": [
+      "src/app/components/notes/notes.component.html"
     ],
     "offline_smart_capture.at_least_one_action_is_required": [
       "src/app/services/offline-smart-capture.service.ts"

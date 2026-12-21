@@ -389,15 +389,16 @@
 
     .shared-indicator {
 
+      // A 22px avatar in a 2px white ring, on the card's top-left corner.
       position: absolute;
-      top: -13px;
-      left: -16px;
+      top: -11px;
+      left: -14px;
       z-index: 10;
-      width: 30px;
-      height: 30px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
-      border: 1px solid #5f6368;
-      background-color: transparent; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      border: 2px solid #fff;
+      background-color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -441,20 +442,8 @@
           opacity: 0.9;
         }
 
-        // Shared with you as view only (#138).
-        &.view-only {
-          background: #fff;
-          border-color: #5f6368;
-          // Bottom left: the online dot takes the bottom right.
-          bottom: -4px;
-          color: #3c4043;
-          height: 16px;
-          left: -5px;
-          right: auto;
-          width: 16px;
-          .material-symbols-outlined { font-size: 11px; opacity: 1; }
-        }
       }
+
     }
   }
 
@@ -1395,6 +1384,33 @@
   .material-symbols-outlined { font-size: 16px; flex-shrink: 0; }
   &:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
 }
+// View only and Can edit marks (#138): an 18px icon 4px left of the pin,
+// styled with it in styles.scss so it shares its colour and opacity.
+.note-container > .access-mark {
+  height: 28px;
+  position: absolute;
+  right: 39px;
+  top: 10px;
+  width: 28px;
+  z-index: 1;
+}
+.note-container.has-access-mark .note-main .title { padding-right: 22px; }
+.note-container > .access-mark.pop-shown::before {
+  content: attr(data-pop);
+  position: absolute;
+  width: max-content;
+  right: 0;
+  top: 34px;
+  background-color: rgb(0 0 0 / 61%);
+  color: #fff;
+  padding: 3px 9px;
+  font-size: 15px;
+  font-family: 'Google Sans', Roboto, "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif;
+  border-radius: 5px;
+  z-index: 10000;
+}
+
+.note-container:has(.note-main--image-cover) > .access-mark,
 .note-container:has(.note-main--image-cover) > .pin-icon {
   // Keep the existing pin legible on photos and in both themes.
   background-color: rgb(255 255 255 / 88%);

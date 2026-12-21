@@ -112,7 +112,9 @@ try {
   {
     const { context, page, errors } = await open('Jo', desktop);
     const card = page.locator('app-notes .note-container').filter({ hasText: 'Her list' }).first();
-    await card.locator('.mini-glyph.view-only').waitFor();
+    // In a mixed view a note you can only read has the book next to its pin.
+    await card.locator('.access-mark.view-only').waitFor();
+    assert.equal(await card.locator('.access-mark.view-only').getAttribute('aria-label'), 'View only · shared by Owner');
     const milk = card.locator('.overview-cbox-row').filter({ hasText: 'Milk' }).locator('.cbox-icon');
     const box = await milk.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
