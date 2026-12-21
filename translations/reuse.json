@@ -113,6 +113,7 @@
     "watch.load_more": "shared/notes.load_more",
     "watch.pinned_notes": "android/widget_mode_pinned.pinned_notes",
     "watch.saved": "shared/input.quick_add_saved",
+    "watch.view_only": "shared/input.view_only",
     "widgets.binders": "shared/common.binders",
     "widgets.by_binder": "android/keptwidgetconfigactivity.by_binder",
     "widgets.by_label": "android/keptwidgetconfigactivity.by_label",

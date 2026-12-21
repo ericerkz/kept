@@ -5963,6 +5963,9 @@
     "watch.stop": [
       "KeptWatch Watch App/RecordView.swift:33"
     ],
+    "watch.view_only": [
+      "KeptWatch Watch App/NotesViews.swift:172"
+    ],
     "watch.voice_failed": [
       "KeptWatch Watch App/HomeView.swift:70"
     ],
