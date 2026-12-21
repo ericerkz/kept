@@ -46,6 +46,8 @@ export class NavComponent implements OnInit, OnDestroy {
   private readonly sidebarStateKey = 'kept_sidebar_collapsed';
   private subscriptions: Subscription[] = [];
   sharingOpen = false;
+  // The Edit binders dialog already dims the page, so sharing opened over it doesn't add a second layer.
+  binderModalOpen = false;
   sharingBusy = false;
   sharingSaving = false;
   sharingError = '';
@@ -188,6 +190,7 @@ export class NavComponent implements OnInit, OnDestroy {
   openBinderModal() {
     this.binderEditError = '';
     this.binderModalContainer.nativeElement.style.display = 'block';
+    this.binderModalOpen = true;
     void this.refreshSharingPreviews();
     document.addEventListener('mousedown', this.binderMouseDownEvent)
   }
@@ -195,6 +198,7 @@ export class NavComponent implements OnInit, OnDestroy {
   hideBinderModal() {
     ++this.previewRequest;
     this.binderModalContainer.nativeElement.style.display = 'none'
+    this.binderModalOpen = false;
     document.removeEventListener('mousedown', this.binderMouseDownEvent)
   }
 

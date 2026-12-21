@@ -23,6 +23,7 @@
     "test:read-only-sharing": "node --test server/read-only-sharing.test.js src/app/interfaces/workspace-rejection.test.ts",
     "test:read-only-sharing:ui": "node scripts/read-only-sharing-ui-test.mjs && node scripts/read-only-binder-ui-test.mjs",
     "test:sidebar-sections:ui": "node scripts/sidebar-sections-ui-test.mjs",
+    "test:binder-sharing-backdrop:ui": "node scripts/binder-sharing-backdrop-ui-test.mjs",
     "test:session-renewal": "node --test server/session-renewal.test.js server/browser-session.test.js",
     "test:default-note-color": "node --test scripts/default-note-color.test.cjs server/default-note-color.test.js server/legacy-note-colour.test.js",
     "test:bulk-trash": "node --test scripts/bulk-trash.test.cjs",

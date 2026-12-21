@@ -268,7 +268,7 @@
 </div>
 
 @if (sharingOpen) {
-  <div class="binder-sharing-backdrop" (click)="closeBinderSharing()">
+  <div class="binder-sharing-backdrop" [class.over-dialog]="binderModalOpen" (click)="closeBinderSharing()">
     <section class="binder-sharing-dialog" role="dialog" aria-modal="true" aria-labelledby="binder-sharing-title"
       (click)="$event.stopPropagation()" (keydown)="onSharingKeydown($event)" tabindex="-1">
       <h2 id="binder-sharing-title">{{ (sharingInfo && !sharingInfo.canManage ? 'binder_sharing.people' : 'binder_sharing.share') | translate: { name: sharingInfo?.binder?.name || '' } }}</h2>

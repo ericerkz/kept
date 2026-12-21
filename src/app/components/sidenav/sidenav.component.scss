@@ -1431,6 +1431,7 @@
   position: fixed;
   z-index: 3500;
 }
+.binder-sharing-backdrop.over-dialog { background: transparent; }
 .binder-sharing-dialog {
   background: #202124;
   border: 1px solid #5f6368;
