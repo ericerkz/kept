@@ -204,6 +204,7 @@ test('older cached account preferences settle after normalization instead of con
     if (name === '@angular/core') return { Injectable: () => target => target };
     if (name === '@angular/common/http' || name === '@capacitor/core' || name.endsWith('/note-html')) return {};
     if (name.endsWith('/sign-in-browser')) return { openSignInPage: async () => false };
+    if (name.endsWith('/setup-token')) return { setupToken: () => null };
     if (name === 'rxjs') return rx;
     if (name.endsWith('/environment')) return { environment: { apiUrl: '/api' } };
     throw new Error(`Unexpected auth dependency: ${name}`);

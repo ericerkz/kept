@@ -19,6 +19,7 @@ function load(file, {native = false, available = false} = {}) {
     if (name.endsWith('/environment')) return { environment: { apiUrl: '/api' } };
     if (name.endsWith('/note-html')) return {};
     if (name.endsWith('/sign-in-browser')) return { openSignInPage: async () => false };
+    if (name.endsWith('/setup-token')) return { setupToken: () => null };
     throw new Error(`Unexpected dependency: ${name}`);
   } });
   return exports;
