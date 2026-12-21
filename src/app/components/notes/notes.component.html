@@ -541,7 +541,7 @@
                 @let cboxPreview = overviewChecklistPreview(overviewChecklistItems(note, listId));
                 @for (cb of cboxPreview.items; track cb.id) {
                   <div class="cbox-container overview-cbox-row">
-                    <div (touchstart)="$event.stopPropagation()" (touchend)="toggleOverviewCheckbox(note, cb, $event)"
+                    <div (touchstart)="overviewCheckboxTouchStart($event)" (touchend)="toggleOverviewCheckbox(note, cb, $event)"
                     (mousedown)="$event.stopPropagation()" (mouseup)="toggleOverviewCheckbox(note, cb, $event)" (click)="$event.stopPropagation()" [class.done]="cb.done"
                     [style.--overview-cbox-indent.px]="checkboxIndentPx(cb)"
                     class="cbox-icon"></div>
@@ -551,7 +551,7 @@
                         <div class="overview-cbox-content" [innerHTML]="cb.data"></div>
                       </div>
                     </div>
-                    <div (touchstart)="$event.stopPropagation()" (touchend)="removeOverviewCheckbox(note, cb, $event)"
+                    <div (touchstart)="overviewCheckboxTouchStart($event)" (touchend)="removeOverviewCheckbox(note, cb, $event)"
                     (mousedown)="$event.stopPropagation()" (mouseup)="removeOverviewCheckbox(note, cb, $event)" (click)="$event.stopPropagation()"
                       class="cbox-cancel-icon min H">
                     </div>

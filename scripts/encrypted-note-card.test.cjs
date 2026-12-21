@@ -52,7 +52,7 @@ function harness({ hidden = false, openable = true, globals } = {}) {
     cd: { markForCheck() { log.redraws++ } },
     showMessage: message => log.messages.push(message),
     scheduleBuildMasonry() {},
-    ignoreSyntheticOverviewCheckboxMouse: () => false,
+    ignoreOverviewCheckboxEvent: () => false,
     buildBodySegments(html, richLinkPreviews) { log.segments.push({ html, richLinkPreviews }); return { segments: [], urls: [] } },
     noteLock: {
       isEncrypted: note => note.lockHash === 'e2e',

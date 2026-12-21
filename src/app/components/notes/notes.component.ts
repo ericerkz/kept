@@ -33,6 +33,7 @@ import { EncryptedFilesService, type LockChange } from 'src/app/services/encrypt
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
 import { descendantIndexes, normalizeIndentLevel, normalizeIndentLevels } from 'src/app/utils/checkbox-indent';
+import { beginTouchTap, endedAsTap } from 'src/app/utils/touch-tap';
 import type { InputComponent } from '../input/input.component';
 
 declare var Snackbar: any;
@@ -1535,7 +1536,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   async toggleOverviewCheckbox(note: NoteI, cb: CheckboxI, event: Event) {
     event.stopPropagation()
     event.preventDefault()
-    if (this.ignoreSyntheticOverviewCheckboxMouse(event)) return
+    if (this.ignoreOverviewCheckboxEvent(event)) return
     if (this.noteLock.isEncrypted(note)) return this.changeEncryptedOverviewChecklist(note, checkBoxes => this.toggleChecklistItemWithChildren(checkBoxes, cb.id))
     if (note.isCardPreview && note.id) note = await this.notesService.get(note.id).catch(() => note)
     this.toggleChecklistItemWithChildren(note.checkBoxes || [], cb.id)
@@ -1546,7 +1547,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   async removeOverviewCheckbox(note: NoteI, cb: CheckboxI, event: Event) {
     event.stopPropagation()
     event.preventDefault()
-    if (this.ignoreSyntheticOverviewCheckboxMouse(event)) return
+    if (this.ignoreOverviewCheckboxEvent(event)) return
     if (this.noteLock.isEncrypted(note)) return this.changeEncryptedOverviewChecklist(note, checkBoxes => {
       const index = checkBoxes.findIndex(x => x.id === cb.id)
       if (index >= 0) checkBoxes.splice(index, 1)
@@ -1558,10 +1559,17 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.scheduleBuildMasonry(true)
   }
 
-  private ignoreSyntheticOverviewCheckboxMouse(event: Event) {
+  overviewCheckboxTouchStart(event: TouchEvent) {
+    event.stopPropagation()
+    beginTouchTap(event)
+  }
+
+  // Skips the mouse events a phone sends after a tap, and the end of a scroll
+  // that started on a card's checkbox or delete button.
+  private ignoreOverviewCheckboxEvent(event: Event) {
     if (event.type === 'touchend') {
       this.lastOverviewCheckboxTouchAt = Date.now()
-      return false
+      return !endedAsTap(event as TouchEvent)
     }
     return event.type.startsWith('mouse') && Date.now() - this.lastOverviewCheckboxTouchAt < 500
   }

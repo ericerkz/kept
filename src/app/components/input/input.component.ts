@@ -39,6 +39,7 @@ import { checklistItemHtml, parseChecklistLines, type ChecklistPasteItem } from 
 import { environment } from 'src/environments/environment';
 import { createUuid } from 'src/app/utils/uuid';
 import { noteLink } from 'src/app/utils/note-link';
+import { beginTouchTap, endedAsTap } from 'src/app/utils/touch-tap';
 import type { LocationPin } from '../location-map-picker/location-map-picker.component';
 
 declare var Snackbar: any;
@@ -5060,11 +5061,17 @@ export class InputComponent implements OnInit {
     return actions
   }
 
+  cboxTouchTapStart(event: TouchEvent) {
+    beginTouchTap(event)
+  }
+
   toggleCboxDone(id: number, event?: Event) {
     event?.preventDefault()
     event?.stopPropagation()
     if (event?.type === 'touchend') {
       this.lastCboxTouchToggleAt = Date.now()
+      // A scroll that started on the checkbox leaves it as it was.
+      if (!endedAsTap(event as TouchEvent)) return
     } else if (Date.now() - this.lastCboxTouchToggleAt < 700) {
       return
     }
