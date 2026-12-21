@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from './auth.service';
+import type { UserI } from '../interfaces/users';
 
 export type NotePreviewTextSize = 'compact' | 'default' | 'large' | 'extra-large' | 'huge';
 export const NOTE_PREVIEW_TEXT_SIZES: readonly NotePreviewTextSize[] = ['compact', 'default', 'large', 'extra-large', 'huge'];
@@ -26,9 +27,16 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   defaultNoteColor: '',
 };
 
+// Saved on the account when the server supports it (newer servers send them
+// with the account). Older servers, and device-only workspaces, keep them on
+// the device as before.
+const ACCOUNT_DISPLAY_KEYS = ['useTwentyFourHourTime', 'moveCompletedChecklistItemsToBottom'] as const;
+type AccountDisplayPreferences = Pick<UserPreferences, typeof ACCOUNT_DISPLAY_KEYS[number]>;
+
 @Injectable({ providedIn: 'root' })
 export class UserPreferencesService {
   private readonly storageKey = 'kept_user_preferences';
+  private readonly copiedToAccountKey = 'kept_display_preferences_copied_to_account';
   readonly preferences$ = new BehaviorSubject<UserPreferences>(this.load());
   private loadedServerPreferenceToken = '';
 
@@ -40,7 +48,8 @@ export class UserPreferencesService {
         this.apply({ showPastReminders: false, defaultNoteColor: '' });
         return;
       }
-      this.apply({ showPastReminders: user.showPastReminders === true, defaultNoteColor: user.defaultNoteColor || '' });
+      const copied = this.copyDeviceChoicesToAccount(user);
+      this.apply({ showPastReminders: user.showPastReminders === true, defaultNoteColor: user.defaultNoteColor || '', ...this.accountDisplay(user), ...copied });
       if (user.token === this.loadedServerPreferenceToken) return;
       this.loadedServerPreferenceToken = user.token;
       this.auth.loadAccountPreferences().catch(() => {});
@@ -53,6 +62,40 @@ export class UserPreferencesService {
 
   update(patch: Partial<UserPreferences>) {
     this.apply(patch);
+  }
+
+  async updateAccountDisplay(patch: Partial<AccountDisplayPreferences>) {
+    const previous = Object.fromEntries(Object.keys(patch).map(key => [key, (this.value as any)[key]])) as Partial<AccountDisplayPreferences>;
+    this.apply(patch);
+    if (this.auth.isLocal || !this.accountHasDisplay(this.auth.currentUser)) return;
+    try { await this.auth.updateAccountPreferences(patch); }
+    catch (error) { this.apply(previous); throw error; }
+  }
+
+  private accountHasDisplay(user: Partial<UserI> | null | undefined) {
+    return !!user && ACCOUNT_DISPLAY_KEYS.every(key => typeof user[key] === 'boolean');
+  }
+
+  private accountDisplay(user: Partial<UserI>): Partial<AccountDisplayPreferences> {
+    return this.accountHasDisplay(user) ? Object.fromEntries(ACCOUNT_DISPLAY_KEYS.map(key => [key, user[key]])) : {};
+  }
+
+  // Once per device, the first time its server keeps these on the account:
+  // a choice made on this device before then is copied up if the account
+  // still has the default. After that the account decides. Marked per device,
+  // so a second person signing in on a shared device gets their own choices.
+  private copyDeviceChoicesToAccount(user: Partial<UserI>): Partial<AccountDisplayPreferences> {
+    if (!this.accountHasDisplay(user)) return {};
+    try {
+      if (localStorage.getItem(this.copiedToAccountKey)) return {};
+      localStorage.setItem(this.copiedToAccountKey, '1');
+    } catch { return {}; }
+    const patch: Partial<AccountDisplayPreferences> = {};
+    for (const key of ACCOUNT_DISPLAY_KEYS) {
+      if (this.value[key] !== DEFAULT_PREFERENCES[key] && user[key] === DEFAULT_PREFERENCES[key]) patch[key] = this.value[key];
+    }
+    if (Object.keys(patch).length) this.auth.updateAccountPreferences(patch).catch(() => {});
+    return patch;
   }
 
   async updateShowPastReminders(enabled: boolean) {

@@ -705,6 +705,13 @@ async function init() {
   if (!userColumns.some(column => column.name === 'showPastReminders')) {
     await run(`ALTER TABLE users ADD COLUMN showPastReminders INTEGER NOT NULL DEFAULT 0`);
   }
+  // Display choices that used to be saved per device follow the account.
+  if (!userColumns.some(column => column.name === 'useTwentyFourHourTime')) {
+    await run(`ALTER TABLE users ADD COLUMN useTwentyFourHourTime INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!userColumns.some(column => column.name === 'moveCompletedChecklistItemsToBottom')) {
+    await run(`ALTER TABLE users ADD COLUMN moveCompletedChecklistItemsToBottom INTEGER NOT NULL DEFAULT 1`);
+  }
   if (!userColumns.some(column => column.name === 'language')) {
     await run(`ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'system'`);
   }
@@ -1317,6 +1324,8 @@ function publicUser(user) {
     avatarDataUrl: user.avatarDataUrl || '',
     avatarPreset: user.avatarPreset || 'cat',
     showPastReminders: !!user.showPastReminders,
+    useTwentyFourHourTime: !!user.useTwentyFourHourTime,
+    moveCompletedChecklistItemsToBottom: user.moveCompletedChecklistItemsToBottom !== 0,
     inheritSharedLabels: user.inheritSharedLabels !== 0,
     inheritSharedBinders: user.inheritSharedBinders !== 0,
     totpEnabled: !!user.totpEnabled,
@@ -4492,7 +4501,7 @@ app.patch('/api/users/me/preferences', requireAuth, asyncRoute(async (req, res) 
     assignments.push('showPastReminders = ?');
     params.push(req.body.showPastReminders ? 1 : 0);
   }
-  for (const field of ['inheritSharedLabels', 'inheritSharedBinders']) {
+  for (const field of ['inheritSharedLabels', 'inheritSharedBinders', 'useTwentyFourHourTime', 'moveCompletedChecklistItemsToBottom']) {
     if (req.body[field] === undefined) continue;
     if (typeof req.body[field] !== 'boolean') return res.status(400).json({ error: `${field} must be a boolean.` });
     assignments.push(`${field} = ?`); params.push(Number(req.body[field]));

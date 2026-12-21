@@ -141,8 +141,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
   notificationPermission: NotificationPermission | 'unsupported' = 'unsupported';
   notificationPromptDismissed = false;
   isSavingThemePreference = false;
-  useTwentyFourHourTime = false;
-  moveCompletedChecklistItemsToBottom = true;
   richLinkPreviews = true;
   showPastReminders = false;
   savingSharedOrganization = false;
@@ -322,9 +320,21 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.success = uiText('settings.notification_prompt_restored');
   }
 
+  // Saved on the account where the server supports it.
+  get useTwentyFourHourTime() { return this.preferences.value.useTwentyFourHourTime; }
+  get moveCompletedChecklistItemsToBottom() { return this.preferences.value.moveCompletedChecklistItemsToBottom; }
+
   toggleTwentyFourHourTime(event: Event) {
-    this.useTwentyFourHourTime = (event.target as HTMLInputElement).checked;
-    this.preferences.update({ useTwentyFourHourTime: this.useTwentyFourHourTime });
+    return this.saveAccountDisplay('useTwentyFourHourTime', event);
+  }
+
+  private async saveAccountDisplay(key: 'useTwentyFourHourTime' | 'moveCompletedChecklistItemsToBottom', event: Event) {
+    const input = event.target as HTMLInputElement;
+    try { await this.preferences.updateAccountDisplay({ [key]: input.checked }); }
+    catch {
+      input.checked = this.preferences.value[key];
+      this.error = uiText('settings.could_not_save_settings');
+    }
   }
 
   async toggleFollowSystemTheme(event: Event) {
@@ -341,8 +351,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   toggleMoveCompletedChecklistItems(event: Event) {
-    this.moveCompletedChecklistItemsToBottom = (event.target as HTMLInputElement).checked;
-    this.preferences.update({ moveCompletedChecklistItemsToBottom: this.moveCompletedChecklistItemsToBottom });
+    return this.saveAccountDisplay('moveCompletedChecklistItemsToBottom', event);
   }
 
   get tickChecklistFromOverview() { return this.preferences.value.tickChecklistFromOverview; }
@@ -403,8 +412,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   private refreshDisplayPreferences() {
     const value = this.preferences.value;
-    this.useTwentyFourHourTime = value.useTwentyFourHourTime;
-    this.moveCompletedChecklistItemsToBottom = value.moveCompletedChecklistItemsToBottom;
     this.richLinkPreviews = value.richLinkPreviews;
     this.showPastReminders = value.showPastReminders;
     this.notePreviewTextSize = value.notePreviewTextSize;

@@ -569,6 +569,9 @@ export class AuthService implements OnDestroy {
       avatarDataUrl: result.user.avatarDataUrl || '',
       avatarPreset: result.user.avatarPreset || 'cat',
       showPastReminders: result.user.showPastReminders === true,
+      // Left out by servers that keep these on each device.
+      useTwentyFourHourTime: result.user.useTwentyFourHourTime,
+      moveCompletedChecklistItemsToBottom: result.user.moveCompletedChecklistItemsToBottom,
       inheritSharedLabels: result.user.inheritSharedLabels !== false,
       inheritSharedBinders: result.user.inheritSharedBinders !== false,
       totpEnabled: result.user.totpEnabled,
@@ -611,7 +614,7 @@ export class AuthService implements OnDestroy {
     return user;
   }
 
-  async updateAccountPreferences(patch: { theme?: UserTheme; defaultNoteColor?: string; followSystemTheme?: boolean; showPastReminders?: boolean; inheritSharedLabels?: boolean; inheritSharedBinders?: boolean; language?: string }) {
+  async updateAccountPreferences(patch: { theme?: UserTheme; defaultNoteColor?: string; followSystemTheme?: boolean; showPastReminders?: boolean; useTwentyFourHourTime?: boolean; moveCompletedChecklistItemsToBottom?: boolean; inheritSharedLabels?: boolean; inheritSharedBinders?: boolean; language?: string }) {
     if (this.isLocal) return this.workspace.updatePreferences(patch);
     if (this.currentUser) {
       const workspace = await this.offlineStore.ensureServerWorkspace(this.offlineStore.partition(this.currentUser.id));
@@ -693,7 +696,7 @@ export class AuthService implements OnDestroy {
 
   applyWorkspacePreferences(preferences: Partial<UserI>) {
     if (!this.currentUser) return;
-    if (['theme','defaultNoteColor','followSystemTheme','showPastReminders','inheritSharedLabels','inheritSharedBinders','language','languagePreferencesSupported'].every(key => (this.currentUser as any)[key] === (preferences as any)[key])) return;
+    if (['theme','defaultNoteColor','followSystemTheme','showPastReminders','useTwentyFourHourTime','moveCompletedChecklistItemsToBottom','inheritSharedLabels','inheritSharedBinders','language','languagePreferencesSupported'].every(key => (this.currentUser as any)[key] === (preferences as any)[key])) return;
     this.mergeAccountPreferences({...this.currentUser,...preferences,
       ...(preferences.language !== undefined ? { languagePreferencesSupported: true } : {}) });
   }
@@ -710,12 +713,14 @@ export class AuthService implements OnDestroy {
       followSystemTheme: user.followSystemTheme ?? current.followSystemTheme ?? false,
       inheritSharedLabels: user.inheritSharedLabels ?? current.inheritSharedLabels ?? true,
       inheritSharedBinders: user.inheritSharedBinders ?? current.inheritSharedBinders ?? true,
+      useTwentyFourHourTime: user.useTwentyFourHourTime ?? current.useTwentyFourHourTime,
+      moveCompletedChecklistItemsToBottom: user.moveCompletedChecklistItemsToBottom ?? current.moveCompletedChecklistItemsToBottom,
       showPastReminders: user.showPastReminders === true
     };
     // Older cached preferences can omit newer fields. Compare the effective
     // settings after defaults are applied, or each sync re-emits the session
     // and starts another sync even though nothing has actually changed.
-    if (['theme','defaultNoteColor','followSystemTheme','showPastReminders','inheritSharedLabels','inheritSharedBinders','language','languagePreferencesSupported']
+    if (['theme','defaultNoteColor','followSystemTheme','showPastReminders','useTwentyFourHourTime','moveCompletedChecklistItemsToBottom','inheritSharedLabels','inheritSharedBinders','language','languagePreferencesSupported']
       .every(key => (session as any)[key] === (current as any)[key])) return;
     localStorage.setItem(this.sessionKey, JSON.stringify(session));
     this.currentUser$.next(session);

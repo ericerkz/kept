@@ -18,6 +18,8 @@
     "test:setup-token:ui": "node scripts/setup-token-ui-test.mjs",
     "test:checklist-scroll-touch:ui": "node scripts/checklist-scroll-touch-ui-test.mjs",
     "test:overview-tick-setting:ui": "node scripts/overview-tick-setting-ui-test.mjs",
+    "test:account-display-preferences": "node --test scripts/account-display-preferences.test.cjs server/display-preferences.test.js",
+    "test:account-display-preferences:ui": "node scripts/account-display-preferences-ui-test.mjs",
     "test:default-note-color": "node --test scripts/default-note-color.test.cjs server/default-note-color.test.js server/legacy-note-colour.test.js",
     "test:bulk-trash": "node --test scripts/bulk-trash.test.cjs",
     "test:bulk-archive": "node --test scripts/bulk-archive.test.cjs",

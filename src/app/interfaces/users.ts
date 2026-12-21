@@ -16,6 +16,8 @@ export interface UserI {
     inheritSharedLabels?: boolean
     inheritSharedBinders?: boolean
     showPastReminders?: boolean
+    useTwentyFourHourTime?: boolean
+    moveCompletedChecklistItemsToBottom?: boolean
     totpEnabled?: boolean
     hasBackupCodes?: boolean
     email?: string
@@ -40,6 +42,8 @@ export interface AuthSessionI {
     inheritSharedLabels?: boolean
     inheritSharedBinders?: boolean
     showPastReminders?: boolean
+    useTwentyFourHourTime?: boolean
+    moveCompletedChecklistItemsToBottom?: boolean
     totpEnabled?: boolean
     hasBackupCodes?: boolean
     demoNotesCreatedAt?: string | null
