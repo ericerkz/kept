@@ -52,9 +52,10 @@ services:
       # Set to "1" only when you actually need to perform a restore, then unset.
       # - KEPT_ALLOW_RESTORE=1
 
-      # Session lifetime in days (default 30). Lower = more re-auth, more
-      # damage-control if a token is stolen.
-      # - KEPT_SESSION_TTL_DAYS=30
+      # Days a sign-in lasts without being used (default 90). Each use starts
+      # the count again. Lower = more re-auth, more damage-control if a token
+      # is stolen.
+      # - KEPT_SESSION_TTL_DAYS=90
 
       # ── CORS (cross-origin requests) ─────────────────────────────────────
       # Browser sessions use HttpOnly cookies; same-origin access needs no CORS.

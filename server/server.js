@@ -1410,11 +1410,15 @@ function randomAvatarPreset() {
   return presets[Math.floor(Math.random() * presets.length)];
 }
 
-const SESSION_TTL_DAYS = Number(process.env.KEPT_SESSION_TTL_DAYS || 30);
+// A session ends after this many days without being used. Each use moves the
+// end date forward, at most once a day per session so requests don't all write.
+const SESSION_TTL_DAYS = Number(process.env.KEPT_SESSION_TTL_DAYS || 90);
+const SESSION_TTL_MS = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
+const SESSION_RENEW_AFTER_MS = Math.min(24 * 60 * 60 * 1000, SESSION_TTL_MS / 2);
 async function createSession(user) {
   const token = randomHex(32);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
   await run(
     'INSERT INTO sessions (token, userId, createdAt, expiresAt) VALUES (?, ?, ?, ?)',
     [token, user.id, now.toISOString(), expiresAt]
@@ -1424,7 +1428,7 @@ async function createSession(user) {
 
 const browserSessions = createBrowserSessions({
   dataDir, run, get, resolveSessionFromToken, createSession, publicUser,
-  ttlMs: SESSION_TTL_DAYS * 24 * 60 * 60 * 1000
+  ttlMs: SESSION_TTL_MS, renewAfterMs: SESSION_RENEW_AFTER_MS
 });
 
 const binderSharing = createBinderSharing({ run,get,all,appendSyncChange,serverLwwStamp,compareLwwStamp,broadcastRealtime,moveNoteToTopForUsers,recordAttachmentSyncChange,recordReminderSyncChange });
@@ -3373,13 +3377,22 @@ function clearTotpFailures(userId) { totpFailures.delete(userId); }
 
 async function resolveSessionFromToken(token) {
   if (!token) return null;
-  return await get(
+  const now = Date.now();
+  const session = await get(
     `SELECT users.*, sessions.expiresAt AS sessionExpiresAt FROM sessions
      JOIN users ON users.id = sessions.userId
      WHERE sessions.token = ? AND users.enabled = 1
        AND (sessions.expiresAt IS NULL OR sessions.expiresAt > ?)`,
-    [token, new Date().toISOString()]
+    [token, new Date(now).toISOString()]
   );
+  const expires = Date.parse(session?.sessionExpiresAt || '');
+  // Renew a session that's been used, and bring one in if the server's
+  // session length was shortened since it was last renewed.
+  if (Number.isFinite(expires) && (expires < now + SESSION_TTL_MS - SESSION_RENEW_AFTER_MS || expires > now + SESSION_TTL_MS)) {
+    session.sessionExpiresAt = new Date(now + SESSION_TTL_MS).toISOString();
+    await run('UPDATE sessions SET expiresAt = ? WHERE token = ?', [session.sessionExpiresAt, token]);
+  }
+  return session;
 }
 
 function mcpTokenHash(token) {

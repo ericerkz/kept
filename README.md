@@ -463,7 +463,7 @@ Useful environment variables are documented in `docker-compose.yml`. The common 
 - `KEPT_OIDC_NAME`: label shown on the sign-in button. Defaults to `Single sign-on`.
 - `KEPT_OIDC_SCOPES`: scopes requested from the provider. Defaults to `openid profile email`.
 - `KEPT_DISABLE_PASSWORD_LOGIN`: set to `1` to require configured OIDC sign-in after linking an enabled administrator and your users. Off by default.
-- `KEPT_SESSION_TTL_DAYS`: login session lifetime. Defaults to 30 days.
+- `KEPT_SESSION_TTL_DAYS`: how many days a sign-in lasts without being used. Each use starts the count again. Defaults to 90 days.
 - `KEPT_CORS_ALLOW_ALL` / `KEPT_CORS_ORIGINS`: CORS behavior for remote clients and native shells. Native app WebView origins are allowed automatically when using `KEPT_CORS_ORIGINS`.
 - `KEPT_CALDAV_ALLOWED_PRIVATE_ORIGINS`: optional comma-separated origins for trusted CalDAV services on private networks, for example `http://calendar:5232,https://calendar.home:8443`.
 - `KEPT_PUSH_ALLOWED_PRIVATE_ORIGINS`: optional comma-separated HTTPS origins for custom private web-push services. Standard browser push providers need no exception.

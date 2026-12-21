@@ -8,7 +8,7 @@ const { csrfSync } = require('csrf-sync');
 // Browser credentials stay in an HttpOnly cookie. The existing sessions table
 // remains the source of truth for expiry, logout, password resets and disabling
 // accounts; native/API clients continue to use their existing bearer tokens.
-function createBrowserSessions({ dataDir, run, get, resolveSessionFromToken, createSession, publicUser, ttlMs }) {
+function createBrowserSessions({ dataDir, run, get, resolveSessionFromToken, createSession, publicUser, ttlMs, renewAfterMs = 0 }) {
   const name = 'kept.browser';
   const secretPath = path.join(dataDir, 'browser-session-secret');
   try { fs.writeFileSync(secretPath, crypto.randomBytes(48).toString('hex'), { flag: 'wx', mode: 0o600 }); }
@@ -24,13 +24,20 @@ function createBrowserSessions({ dataDir, run, get, resolveSessionFromToken, cre
       run('INSERT OR REPLACE INTO browser_sessions (sid, data, expiresAt) VALUES (?, ?, ?)',
         [sid, JSON.stringify(value), expiresAt]).then(() => callback?.(), callback);
     }
+    // Called on each request with a session that hasn't changed. Only write
+    // when the stored end date is more than renewAfterMs behind.
+    touch(sid, value, callback) {
+      const expiresAt = new Date(value.cookie.expires).getTime();
+      run('UPDATE browser_sessions SET data = ?, expiresAt = ? WHERE sid = ? AND (expiresAt < ? OR expiresAt > ?)',
+        [JSON.stringify(value), expiresAt, sid, expiresAt - renewAfterMs, expiresAt]).then(() => callback?.(), callback);
+    }
     destroy(sid, callback) {
       run('DELETE FROM browser_sessions WHERE sid = ?', [sid]).then(() => callback?.(), callback);
     }
   }
   const middleware = session({
     name, secret: fs.readFileSync(secretPath, 'utf8'), store: new SqliteStore(),
-    resave: false, saveUninitialized: false,
+    resave: false, saveUninitialized: false, rolling: true,
     cookie: { httpOnly: true, secure: 'auto', sameSite: 'lax', path: '/', maxAge: ttlMs }
   });
   const { generateToken, csrfSynchronisedProtection: protect } = csrfSync();
