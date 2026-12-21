@@ -37,7 +37,7 @@
             @if (viewOnlyBinder(); as binder) {
               <!-- A binder shared with you as view only (#138): nothing can be added to it here. -->
               <div class="view-only-binder" role="status">
-                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                <span class="material-symbols-outlined view-only-icon" aria-hidden="true"></span>
                 <span>{{ 'binder_sharing.view_only_banner' | translate: { owner: (binder.ownerDisplayName || binder.ownerUsername || '') } }}</span>
               </div>
             } @else {

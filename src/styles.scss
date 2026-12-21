@@ -974,6 +974,18 @@ body:not(.light-theme) app-input .text-format-trigger:not(:disabled) {
   mask: url(/assets/images/svg/pin-pinned.svg) center / contain no-repeat;
 }
 
+// The view-only book (#138) wherever an icon says View only. It sits in a
+// Material Symbols slot, so it takes that slot's size and colour.
+.material-symbols-outlined.view-only-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  -webkit-mask: url(/assets/images/svg/view-only.svg) center / contain no-repeat;
+  mask: url(/assets/images/svg/view-only.svg) center / contain no-repeat;
+}
+
 // The note's View only and Can edit marks (#138), drawn like the pin.
 .access-mark.view-only::after {
   -webkit-mask: url(/assets/images/svg/view-only.svg) center / contain no-repeat;

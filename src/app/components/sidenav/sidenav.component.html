@@ -54,7 +54,7 @@
         <span class="material-pic material-symbols-outlined binder-row-icon" aria-hidden="true">folder_shared</span>
         <span class="text"><span>{{binder.name}}</span><small>{{binder.ownerDisplayName || binder.ownerUsername}}</small></span>
         @if (binder.viewOnly) {
-          <span class="material-symbols-outlined binder-view-only" role="img" [attr.aria-label]="'input.view_only' | translate" [attr.title]="'input.view_only' | translate">visibility</span>
+          <span class="material-symbols-outlined view-only-icon binder-view-only" role="img" [attr.aria-label]="'input.view_only' | translate" [attr.title]="'input.view_only' | translate"></span>
         }
         <span class="label-abbr" aria-hidden="true">{{compactLabel(binder.name)}}</span>
         <button type="button" class="binder-people-button" [attr.aria-label]="'binder_sharing.people' | translate: { name: binder.name }"
@@ -291,7 +291,7 @@
             </button>
             <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="memberAccess(person.id) === 'view'"
               [class.selected]="memberAccess(person.id) === 'view'" (click)="setMemberAccess(person.id, 'view', $event)">
-              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+              <span class="material-symbols-outlined view-only-icon" aria-hidden="true"></span>
               <span class="access-option-text"><strong>{{ 'input.view' | translate }}</strong><small>{{ 'binder_sharing.can_see_notes_but_not_change_them' | translate }}</small></span>
               @if (memberAccess(person.id) === 'view') { <span class="material-symbols-outlined" aria-hidden="true">check</span> }
             </button>
