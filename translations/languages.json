@@ -48,6 +48,12 @@
       "name": "Spanish",
       "nativeName": "Español",
       "direction": "ltr"
+    },
+    {
+      "code": "lt",
+      "name": "Lithuanian",
+      "nativeName": "Lietuvių",
+      "direction": "ltr"
     }
   ]
 }
