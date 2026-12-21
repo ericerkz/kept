@@ -57,6 +57,17 @@ test('two different items created with the same ID are both kept; the same item 
   assert.deepEqual(texts(resent.checkBoxes), ['Milk', 'Apples']);
 });
 
+test('autosaves of a new item, queued together, leave one item with the final text (#251)', () => {
+  const base = [row(1, 'Milk')];
+  const id = MIN_RANDOM_ID + 12345;
+  let stored = base;
+  for (const text of ['Negotiate', 'Negotiate car', 'Negotiate car deal']) {
+    stored = mergeChecklists(stored, [row(1, 'Milk'), row(id, text)], base).checkBoxes;
+  }
+  assert.deepEqual(texts(stored), ['Milk', 'Negotiate car deal']);
+  assert.equal(stored[1].id, id);
+});
+
 test('an older save still adds its new items and removes the ones it deleted', () => {
   const base = [row(1, 'Milk'), row(2, 'Bread')];
   const stored = [row(1, 'Milk', { done: true }), row(2, 'Bread'), row(3, 'Banana')];

@@ -8,6 +8,8 @@
 // - items deleted on either side are removed;
 // - for items both kept, each field (text, ticked, indent, list) takes the
 //   side that changed it, or the winning side when both did.
+// - an item new since the base that both sides have is one item, unless it has
+//   an old-style small ID with different text there (see below).
 // The server applies this to saves, and the apps use it to show items added
 // elsewhere while their own edit is still waiting to sync.
 
@@ -73,9 +75,14 @@ function mergeChecklists(current, incoming, base, { incomingWins = true, random 
     if (B.has(id)) continue;
     const stored = C.get(id);
     if (!stored) merged.set(id, item);
-    else if (same(stored.data, item.data)) merged.set(id, incomingWins ? { ...stored, ...item } : stored); // the same item, sent again
+    // The same item, sent again or edited since. Saves waiting to sync
+    // all carry the base of the first one, so each later autosave of an item
+    // typed then arrives with the text so far (#251). Random IDs don't clash,
+    // so a matching one is the same item.
+    else if (same(stored.data, item.data) || id >= MIN_RANDOM_ID) merged.set(id, incomingWins ? { ...stored, ...item } : stored);
     else {
-      // Two different items were created with the same ID: keep both.
+      // Older apps number new items "highest + 1", so two of them adding an
+      // item at once can pick the same ID for different items: keep both.
       const fresh = newChecklistItemId(taken, random);
       taken.add(fresh);
       renamed.set(id, fresh);
