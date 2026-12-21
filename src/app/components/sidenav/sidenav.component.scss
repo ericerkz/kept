@@ -604,6 +604,9 @@
     transition-delay: 0s;
   }
 
+  // Edit binders or Edit labels dims the page itself; don't add a second layer.
+  &.is-open.under-dialog { background: transparent; }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }

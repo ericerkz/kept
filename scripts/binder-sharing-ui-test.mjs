@@ -45,7 +45,8 @@ try {
       const created=page.getByRole('dialog');
       await created.locator('label').filter({hasText:'Recipient'}).waitFor();
       await created.getByRole('button',{name:'Cancel',exact:true}).click();
-      await page.getByRole('button',{name:'Edit binders',exact:true}).click();
+      // Cancel goes back to Edit binders, which stays open under the sharing dialog.
+      await page.getByPlaceholder('Create new binder').waitFor();
     }
     await page.getByRole('button',{name:/^(Share|People in) Gifts$/}).click();
     const dialog=page.getByRole('dialog');await dialog.getByText('People with Edit can add their own notes', {exact:false}).waitFor();

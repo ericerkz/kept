@@ -1,4 +1,4 @@
-<div class="sidebar-backdrop" [class.is-open]="isMobileOpen" aria-hidden="true" (click)="collapseSideBar()"></div>
+<div class="sidebar-backdrop" [class.is-open]="isMobileOpen" [class.under-dialog]="binderModalOpen || labelModalOpen" aria-hidden="true" (click)="collapseSideBar()"></div>
 <div sideBar class="main-sidebar" [class.native-phone-drawer]="nativePhoneDrawer" [inert]="drawerClosed">
   <div class="sidenav-top">
     <div routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }" class="item" routerLink="/" (click)="onNavItemClick()">

@@ -53,6 +53,8 @@ export class NavComponent implements OnInit, OnDestroy {
   sharingOpen = false;
   // The Edit binders dialog already dims the page, so sharing opened over it doesn't add a second layer.
   binderModalOpen = false;
+  // Edit labels is open. With either editor open, the phone drawer's dimming steps aside.
+  labelModalOpen = false;
   sharingBusy = false;
   sharingSaving = false;
   sharingError = '';
@@ -81,12 +83,14 @@ export class NavComponent implements OnInit, OnDestroy {
   openModal() {
     this.labelEditError = '';
     this.modalContainer.nativeElement.style.display = 'block';
+    this.labelModalOpen = true;
     void this.refreshLabelCounts();
     document.addEventListener('mousedown', this.mouseDownEvent)
   }
   hideModal() {
     ++this.labelCountsRequest;
     this.modalContainer.nativeElement.style.display = 'none'
+    this.labelModalOpen = false;
     document.removeEventListener('mousedown', this.mouseDownEvent)
   }
   mouseDownEvent = (event: Event) => {
@@ -209,6 +213,8 @@ export class NavComponent implements OnInit, OnDestroy {
 
   binderMouseDownEvent = (event: Event) => {
     let modalEl = this.binderModal.nativeElement
+    // The sharing dialog opens over Edit binders; using it isn't a click outside.
+    if ((event.target as Element | null)?.closest?.('.binder-sharing-backdrop')) return
     if (!(modalEl as any).contains(event.target)) {
       this.hideBinderModal()
     }
