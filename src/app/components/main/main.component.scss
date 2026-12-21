@@ -40,8 +40,10 @@
   // and the notes leave room for it themselves (45px top margin). Clear the
   // toolbar here too, and pull the notes back up so the gap stays 16px. The
   // notes column's empty top then lies under the invitation: keep the
-  // invitation above it, or it would take the taps.
-  .main-section.native-phone-layout .device-sync-invite {
+  // invitation above it, or it would take the taps. The view-only binder
+  // banner sits in the same place (#138).
+  .main-section.native-phone-layout .device-sync-invite,
+  .main-section.native-phone-layout .view-only-binder {
     margin: 72px auto -29px;
     position: relative;
     z-index: 1;
