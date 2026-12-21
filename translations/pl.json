@@ -1395,6 +1395,7 @@
     "keptwidgetconfigactivity.by_label": "Według etykiety",
     "keptwidgetconfigactivity.checklists": "Listy kontrolne",
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": "Wybierz, co wyświetla ten widżet i jak wygląda.",
+    "keptwidgetconfigactivity.manual_order": "Kolejność ręczna",
     "keptwidgetconfigactivity.most_recent_first": "Najnowsze na górze",
     "keptwidgetconfigactivity.note_creation_buttons": "Przyciski tworzenia notatek",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Najpierw przypięte, potem najnowsze",

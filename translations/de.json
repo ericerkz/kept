@@ -1379,6 +1379,7 @@
     "keptwidgetconfigactivity.by_label": "Nach Label",
     "keptwidgetconfigactivity.checklists": "Checklisten",
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": "Wähle aus, was dieses Widget anzeigt und wie es aussieht.",
+    "keptwidgetconfigactivity.manual_order": "Manuelle Reihenfolge",
     "keptwidgetconfigactivity.most_recent_first": "Neueste zuerst",
     "keptwidgetconfigactivity.note_creation_buttons": "Schaltflächen zum Erstellen von Notizen",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Angeheftete zuerst, danach die neuesten",

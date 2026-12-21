@@ -1446,6 +1446,7 @@
     "keptwidgetconfigactivity.by_label": "ラベル別",
     "keptwidgetconfigactivity.checklists": "チェックリスト",
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": "このウィジェットに表示する内容と外観を選んでください。",
+    "keptwidgetconfigactivity.manual_order": "手動の並び順",
     "keptwidgetconfigactivity.most_recent_first": "新しい順",
     "keptwidgetconfigactivity.note_creation_buttons": "メモ作成ボタン",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "固定したメモを先頭にして新しい順",

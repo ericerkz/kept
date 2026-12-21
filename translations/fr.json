@@ -1458,6 +1458,7 @@
     "keptwidgetconfigactivity.by_label": "Par libellé",
     "keptwidgetconfigactivity.checklists": "Listes de contrôle",
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": "Choisissez ce que ce widget affiche et son apparence.",
+    "keptwidgetconfigactivity.manual_order": "Ordre manuel",
     "keptwidgetconfigactivity.most_recent_first": "Plus récentes en premier",
     "keptwidgetconfigactivity.note_creation_buttons": "Boutons de création de note",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Épinglées en premier, puis plus récentes",

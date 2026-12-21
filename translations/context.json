@@ -4304,7 +4304,7 @@
       "java/xyz/keepitkept/app/workspace/ServerSignInDialog.kt:305"
     ],
     "common.save": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:188"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:195"
     ],
     "common.sign_in": [
       "java/xyz/keepitkept/app/workspace/ServerSignInDialog.kt:362",
@@ -4628,20 +4628,20 @@
       "java/xyz/keepitkept/app/plugins/KeptWebBridgePlugin.kt:149"
     ],
     "keptwidgetconfigactivity.add_widget": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:188"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:195"
     ],
     "keptwidgetconfigactivity.by_binder": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:128"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:129"
     ],
     "keptwidgetconfigactivity.by_label": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:113"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:114"
     ],
     "keptwidgetconfigactivity.checklists": [
       "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetConfigActivity.kt:108",
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:183"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:182"
     ],
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:72"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:73"
     ],
     "keptwidgetconfigactivity.default": [
       "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:16"
@@ -4652,24 +4652,27 @@
     "keptwidgetconfigactivity.large": [
       "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:17"
     ],
+    "keptwidgetconfigactivity.manual_order": [
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:155"
+    ],
     "keptwidgetconfigactivity.most_recent_first": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:153"
     ],
     "keptwidgetconfigactivity.note_creation_buttons": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:170"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:169"
     ],
     "keptwidgetconfigactivity.note_text_size": [
       "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetConfigActivity.kt:105",
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:179"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:178"
     ],
     "keptwidgetconfigactivity.pinned_first_then_most_recent": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:160"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:154"
     ],
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:172"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:171"
     ],
     "keptwidgetconfigactivity.sort_order": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:147"
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:148"
     ],
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": [
       "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:50"
@@ -4993,11 +4996,11 @@
       "java/xyz/keepitkept/app/widget/KeptWidgetRemoteViewsService.kt:67"
     ],
     "widget_mode_pinned.pinned_notes": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:98",
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:99",
       "java/xyz/keepitkept/app/widget/KeptWidgetProvider.kt:39"
     ],
     "widget_mode_recent.recent_notes": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:91",
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:92",
       "java/xyz/keepitkept/app/widget/KeptWidgetProvider.kt:40",
       "java/xyz/keepitkept/app/widget/KeptWidgetProvider.kt:45",
       "res/layout/widget_kept.xml#widget_mode_recent__recent_notes",
@@ -5022,7 +5025,7 @@
       "res/layout/widget_kept.xml#widget_refresh_description__refresh"
     ],
     "widget_settings_description.widget_settings": [
-      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:65",
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:66",
       "java/xyz/keepitkept/app/widget/KeptWidgetProvider.kt:50",
       "res/layout/widget_kept.xml#widget_settings_description__widget_settings"
     ],

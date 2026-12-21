@@ -1480,6 +1480,7 @@
     "keptwidgetconfigactivity.by_label": "За міткою",
     "keptwidgetconfigactivity.checklists": "Списки",
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": "Виберіть, що показує цей віджет і який він має вигляд.",
+    "keptwidgetconfigactivity.manual_order": "Ручний порядок",
     "keptwidgetconfigactivity.most_recent_first": "Спочатку найновіші",
     "keptwidgetconfigactivity.note_creation_buttons": "Кнопки створення нотаток",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Спочатку закріплені, потім найновіші",

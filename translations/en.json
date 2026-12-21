@@ -1446,6 +1446,7 @@
     "keptwidgetconfigactivity.by_label": "By label",
     "keptwidgetconfigactivity.checklists": "Checklists",
     "keptwidgetconfigactivity.choose_what_this_widget_shows_and_how_it_looks": "Choose what this widget shows and how it looks.",
+    "keptwidgetconfigactivity.manual_order": "Manual order",
     "keptwidgetconfigactivity.most_recent_first": "Most recent first",
     "keptwidgetconfigactivity.note_creation_buttons": "Note creation buttons",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Pinned first, then most recent",
