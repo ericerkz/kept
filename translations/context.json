@@ -87,7 +87,13 @@
     "app.dismiss_notification_prompt": [
       "src/app/app.component.ts"
     ],
+    "app.dismiss_paused_server_notice": [
+      "src/app/app.component.ts"
+    ],
     "app.enable_notifications": [
+      "src/app/app.component.ts"
+    ],
+    "app.manage_account": [
       "src/app/app.component.ts"
     ],
     "app.notification_permission_description": [
@@ -1357,9 +1363,6 @@
     "login.create_one": [
       "src/app/components/auth/login/login.component.html"
     ],
-    "login.dismiss_paused_server_notice": [
-      "src/app/app.component.ts"
-    ],
     "login.don_t_have_an_account": [
       "src/app/components/auth/login/login.component.html"
     ],
@@ -1368,9 +1371,6 @@
     ],
     "login.loading_sign_in_options": [
       "src/app/components/auth/login/login.component.html"
-    ],
-    "login.manage_account": [
-      "src/app/app.component.ts"
     ],
     "login.new_here_continue_with_value0_to_create_your_account": [
       "src/app/components/auth/login/login.component.html"
@@ -1394,6 +1394,7 @@
       "src/app/components/auth/login/login.component.html"
     ],
     "login.this_server_s_kept_cloud_plan_has_ended_so_it_s_paused": [
+      "src/app/app.component.ts",
       "src/app/components/auth/login/login.component.ts"
     ],
     "login.too_many_sign_in_attempts_please_try_again_later": [
