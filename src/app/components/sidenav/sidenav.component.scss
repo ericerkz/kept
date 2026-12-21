@@ -1386,6 +1386,9 @@
 }
 
 :host-context(.light-theme) .label-modal-main .label-list .catalog-drag-handle { color: #3c4043; }
+// The rename pencil is a white image: light theme darkens it in the list rows
+// too, not only in the new-name row at the top.
+:host-context(.light-theme) .label-modal-main .label-list .labels-container .pen-icon { filter: invert(1); }
 
 .main-sidebar.binder-drop-active .item.is-binder {
   outline: 1px dashed rgba(138, 180, 248, 0.5);
