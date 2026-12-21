@@ -8,6 +8,8 @@ export const NOTE_PREVIEW_TEXT_SIZES: readonly NotePreviewTextSize[] = ['compact
 export interface UserPreferences {
   useTwentyFourHourTime: boolean;
   moveCompletedChecklistItemsToBottom: boolean;
+  // Saved per device: someone may want ticking from cards on a desktop but not on a phone (#254).
+  tickChecklistFromOverview: boolean;
   richLinkPreviews: boolean;
   notePreviewTextSize: NotePreviewTextSize;
   showPastReminders: boolean;
@@ -17,6 +19,7 @@ export interface UserPreferences {
 const DEFAULT_PREFERENCES: UserPreferences = {
   useTwentyFourHourTime: false,
   moveCompletedChecklistItemsToBottom: true,
+  tickChecklistFromOverview: true,
   richLinkPreviews: true,
   notePreviewTextSize: 'default',
   showPastReminders: false,
@@ -81,6 +84,7 @@ export class UserPreferencesService {
       return {
         useTwentyFourHourTime: parsed.useTwentyFourHourTime === true,
         moveCompletedChecklistItemsToBottom: parsed.moveCompletedChecklistItemsToBottom !== false,
+        tickChecklistFromOverview: parsed.tickChecklistFromOverview !== false,
         richLinkPreviews: parsed.richLinkPreviews !== false,
         notePreviewTextSize: this.normalizeNotePreviewTextSize(parsed.notePreviewTextSize),
         showPastReminders: parsed.showPastReminders === true,

@@ -512,6 +512,17 @@
 
         <div class="preference-row">
           <div class="preference-info">
+            <span class="preference-label">{{ 'settings.tick_checklist_items_from_the_notes_overview' | translate }}</span>
+            <span class="preference-desc">{{ 'settings.turn_off_to_open_the_note_instead_when_you_tap_a_checkbox_applies' | translate }}</span>
+          </div>
+          <label class="toggle-label">
+            <input type="checkbox" [checked]="tickChecklistFromOverview" (change)="toggleTickChecklistFromOverview($event)">
+            <span class="toggle-text">{{(tickChecklistFromOverview) ? ('common.enabled' | translate) : ('common.disabled' | translate)}}</span>
+          </label>
+        </div>
+
+        <div class="preference-row">
+          <div class="preference-info">
             <span class="preference-label">{{ 'settings.rich_link_previews' | translate }}</span>
             <span class="preference-desc">{{ 'settings.turn_off_to_show_links_as_plain_text_instead_of_preview_cards' | translate }}</span>
           </div>

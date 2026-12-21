@@ -543,6 +543,7 @@
                   <div class="cbox-container overview-cbox-row">
                     <div (touchstart)="overviewCheckboxTouchStart($event)" (touchend)="toggleOverviewCheckbox(note, cb, $event)"
                     (mousedown)="$event.stopPropagation()" (mouseup)="toggleOverviewCheckbox(note, cb, $event)" (click)="$event.stopPropagation()" [class.done]="cb.done"
+                    [class.overview-cbox-static]="preferences.value.tickChecklistFromOverview === false"
                     [style.--overview-cbox-indent.px]="checkboxIndentPx(cb)"
                     class="cbox-icon"></div>
                     <div class="cbox-note-container min overview-cbox-note-container">

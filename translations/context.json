@@ -3320,6 +3320,9 @@
     "settings.this_server_requires_single_sign_on_with_value0_keep_your_account": [
       "src/app/components/settings/settings.component.html"
     ],
+    "settings.tick_checklist_items_from_the_notes_overview": [
+      "src/app/components/settings/settings.component.html"
+    ],
     "settings.to_complete_authorization": [
       "src/app/components/settings/settings.component.html"
     ],
@@ -3339,6 +3342,9 @@
       "src/app/components/settings/settings.component.html"
     ],
     "settings.turn_off_to_label_notes_shared_with_you_yourself_your_choices_won": [
+      "src/app/components/settings/settings.component.html"
+    ],
+    "settings.turn_off_to_open_the_note_instead_when_you_tap_a_checkbox_applies": [
       "src/app/components/settings/settings.component.html"
     ],
     "settings.turn_off_to_place_notes_shared_with_you_in_your_own_binders_your_": [

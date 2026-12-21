@@ -1534,6 +1534,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async toggleOverviewCheckbox(note: NoteI, cb: CheckboxI, event: Event) {
+    if (this.preferences.value.tickChecklistFromOverview === false) return
     event.stopPropagation()
     event.preventDefault()
     if (this.ignoreOverviewCheckboxEvent(event)) return

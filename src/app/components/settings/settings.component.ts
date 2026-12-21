@@ -345,6 +345,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.preferences.update({ moveCompletedChecklistItemsToBottom: this.moveCompletedChecklistItemsToBottom });
   }
 
+  get tickChecklistFromOverview() { return this.preferences.value.tickChecklistFromOverview; }
+
+  toggleTickChecklistFromOverview(event: Event) {
+    this.preferences.update({ tickChecklistFromOverview: (event.target as HTMLInputElement).checked });
+  }
+
   toggleRichLinkPreviews(event: Event) {
     this.richLinkPreviews = (event.target as HTMLInputElement).checked;
     this.preferences.update({ richLinkPreviews: this.richLinkPreviews });

@@ -639,6 +639,12 @@
       margin-inline-start: min(var(--overview-cbox-indent, 0px), max(0px, calc(100% - 104px)));
       margin-top: 2px;
     }
+
+    // Ticking from the overview is turned off on this device (#254): the box
+    // only shows the item's state, and a tap on it opens the note.
+    .cbox-icon.overview-cbox-static {
+      pointer-events: none;
+    }
   }
 
   .overview-cbox-note-container {
