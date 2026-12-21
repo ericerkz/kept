@@ -484,6 +484,7 @@
     "main.smart_action": "Acción inteligente",
     "main.smart_capture": "Captura inteligente",
     "main.smart_capture_did_not_return_an_action_plan": "La Captura inteligente no ha devuelto ningún plan de acción.",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "La Captura inteligente aún se está preparando en este teléfono. Vuelve a intentarlo en unos minutos.",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "La Captura inteligente está esperando al complemento de planificación de iOS.",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "La Captura inteligente está esperando al complemento de captura de voz.",
     "main.smart_capture_local_model": "Modelo local de Captura inteligente",

@@ -481,6 +481,7 @@
     "main.smart_action": "פעולה חכמה",
     "main.smart_capture": "Smart Capture",
     "main.smart_capture_did_not_return_an_action_plan": "Smart Capture לא החזיר תוכנית פעולה.",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "Smart Capture עדיין בהכנה בטלפון הזה. כדאי לנסות שוב בעוד כמה דקות.",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "Smart Capture ממתין לתוסף התכנון של iOS.",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "Smart Capture ממתין לתוסף הקלטת הקול.",
     "main.smart_capture_local_model": "המודל המקומי של Smart Capture",

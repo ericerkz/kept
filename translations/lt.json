@@ -497,6 +497,7 @@
     "main.smart_action": "Išmanusis veiksmas",
     "main.smart_capture": "Išmanusis įrašymas",
     "main.smart_capture_did_not_return_an_action_plan": "Išmanusis įrašymas negrąžino veiksmų plano.",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "Išmanusis įrašymas šiame telefone dar ruošiamas. Bandykite dar kartą po kelių minučių.",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "Išmanusis įrašymas laukia iOS planavimo papildinio.",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "Išmanusis įrašymas laukia balso įrašymo papildinio.",
     "main.smart_capture_local_model": "Išmaniojo įrašymo vietinis modelis",

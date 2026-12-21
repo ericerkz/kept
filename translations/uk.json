@@ -494,6 +494,7 @@
     "main.smart_action": "Розумна дія",
     "main.smart_capture": "Smart Capture",
     "main.smart_capture_did_not_return_an_action_plan": "Smart Capture не повернув план дій.",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "Smart Capture ще готується на цьому телефоні. Спробуйте ще раз за кілька хвилин.",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "Smart Capture очікує на плагін планування для iOS.",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "Smart Capture очікує на плагін голосового захоплення.",
     "main.smart_capture_local_model": "Локальна модель Smart Capture",

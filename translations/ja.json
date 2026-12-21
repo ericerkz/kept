@@ -471,6 +471,7 @@
     "main.smart_action": "スマート操作",
     "main.smart_capture": "スマートキャプチャ",
     "main.smart_capture_did_not_return_an_action_plan": "スマートキャプチャから操作計画が返されませんでした。",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "このスマートフォンではスマートキャプチャの準備がまだ完了していません。数分後にもう一度お試しください。",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "スマートキャプチャはiOSの計画用プラグインを待っています。",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "スマートキャプチャは音声入力プラグインを待機中です。",
     "main.smart_capture_local_model": "スマートキャプチャのローカルモデル",

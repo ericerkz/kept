@@ -471,6 +471,7 @@
     "main.smart_action": "Smart action",
     "main.smart_capture": "Smart Capture",
     "main.smart_capture_did_not_return_an_action_plan": "Smart Capture did not return an action plan.",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "Smart Capture is still getting ready on this phone. Try again in a few minutes.",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "Smart Capture is waiting for the iOS planning plugin.",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "Smart Capture is waiting for the voice capture plugin.",
     "main.smart_capture_local_model": "Smart Capture local model",

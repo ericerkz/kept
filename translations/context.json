@@ -1590,6 +1590,9 @@
     "main.smart_capture_did_not_return_an_action_plan": [
       "src/app/components/main/main.component.ts"
     ],
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": [
+      "src/app/components/main/main.component.ts"
+    ],
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": [
       "src/app/components/main/main.component.ts"
     ],

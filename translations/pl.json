@@ -462,6 +462,7 @@
     "main.smart_action": "Inteligentna akcja",
     "main.smart_capture": "Smart Capture",
     "main.smart_capture_did_not_return_an_action_plan": "Smart Capture nie zwrócił planu działania.",
+    "main.smart_capture_is_still_getting_ready_on_this_phone_try_again_in_a": "Smart Capture wciąż przygotowuje się na tym telefonie. Spróbuj ponownie za kilka minut.",
     "main.smart_capture_is_waiting_for_the_ios_planning_plugin": "Smart Capture oczekuje na wtyczkę planowania iOS.",
     "main.smart_capture_is_waiting_for_the_voice_capture_plugin": "Smart Capture oczekuje na wtyczkę przechwytywania głosu.",
     "main.smart_capture_local_model": "Lokalny model Smart Capture",
