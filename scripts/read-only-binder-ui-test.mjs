@@ -138,7 +138,56 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log('Read-only binders: Edit by default, View from the desktop toggle and the phone sheet, and View members see notes read only and cannot add to the binder.');
+  // A View member can still be let to edit one note in the binder: their row
+  // shows View (from the binder), and Edit adds a share of its own.
+  const kidsViewOnly = async () => (await api(`/notes/${recipe.id}`, undefined, people.Kids.token)).viewOnly;
+  {
+    const { context, page, errors } = await signIn('owner', desktop);
+    await page.goto(`${fixture.origin}/binder/Recipes`);
+    const card = page.locator(`app-notes [data-note-id="${recipe.id}"]`);
+    await card.hover();
+    await card.locator('.colab.pop').click();
+    const menu = page.locator('.collaboratorMenu[data-is-tooltip-open="true"]');
+    const kids = menu.locator('.share-user').filter({ hasText: 'Kids' });
+    await kids.locator('.access-toggle').waitFor();
+    assert.equal(await kids.getByRole('radio', { name: 'View' }).getAttribute('aria-checked'), 'true', 'shows the View they have from the binder');
+    assert.match(await kids.innerText(), /Via Recipes/);
+    // The menu sits outside the app's font rules; "Via" used to fall back to a serif.
+    assert.match(await kids.locator('.share-user-via').evaluate(element => getComputedStyle(element).fontFamily), /Roboto/);
+    assert.equal(await kids.locator('input[type="checkbox"]').isDisabled(), true, 'binder access is still changed in the binder');
+    assert.equal(await menu.locator('.share-user').filter({ hasText: 'Sam' }).locator('.access-toggle').count(), 0, 'Edit members of the binder stay as they are');
+    await kids.getByRole('radio', { name: 'Edit' }).click();
+    await until(async () => (await kidsViewOnly()) === false, 'Edit for this note is saved');
+    await until(async () => await kids.getByRole('radio', { name: 'Edit' }).getAttribute('aria-checked') === 'true', 'the row shows Edit');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  {
+    const { context, page, errors } = await signIn('owner', phone);
+    await page.goto(`${fixture.origin}/binder/Recipes`);
+    await page.locator(`app-notes [data-note-id="${recipe.id}"]`).click();
+    await page.locator('app-input .note-title').filter({ hasText: 'Pancakes' }).first().waitFor();
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll('app-input .mobile-icon.colab')];
+      (buttons.find(button => button.closest('.modal-container')) || buttons.pop()).click();
+    });
+    const menu = page.locator('.collaboratorMenu[data-is-tooltip-open="true"]').first();
+    const kids = menu.locator('.share-user').filter({ hasText: 'Kids' });
+    await kids.locator('.access-chip').waitFor();
+    assert.match(await kids.locator('.access-chip').innerText(), /Edit/);
+    // Its checkbox is disabled (the access comes from the binder), so Playwright won't tap
+    // inside the label on its own; a real tap on the screen still reaches the row.
+    const chip = await kids.locator('.access-chip').boundingBox();
+    await page.touchscreen.tap(chip.x + chip.width / 2, chip.y + chip.height / 2);
+    await menu.locator('.access-sheet').waitFor();
+    assert.equal(await menu.locator('.access-sheet .stop-sharing').count(), 0, 'no Stop sharing: they keep the binder');
+    await menu.locator('.access-sheet .access-option').filter({ hasText: 'View' }).tap();
+    await until(async () => (await kidsViewOnly()) === true, 'View goes back to the binder access');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  console.log('Read-only binders: Edit by default, View from the desktop toggle and the phone sheet, View members see notes read only and cannot add to the binder, and one note can still let them edit.');
 } finally {
   await browser?.close();
   await fixture.close();

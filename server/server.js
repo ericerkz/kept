@@ -3574,11 +3574,27 @@ async function getOwnedNote(noteId, userId) {
   return await get('SELECT * FROM notes WHERE id = ? AND ownerUserId = ?', [noteId, userId]);
 }
 
+// What a binder gives someone on a note in it (#138): its owner and Edit
+// members can edit, View members can only view. Edit wins if there are several.
+function binderAccessSql(noteIdSql, userIdSql) {
+  return `(SELECT MIN(CASE WHEN grant_binder.userId = grant_row.userId OR COALESCE(grant_member.access, 'edit') <> 'view' THEN 'edit' ELSE 'view' END)
+    FROM binder_note_grants grant_row JOIN binders grant_binder ON grant_binder.id = grant_row.binderId
+    LEFT JOIN binder_members grant_member ON grant_member.binderId = grant_row.binderId AND grant_member.userId = grant_row.userId
+    WHERE grant_row.noteId = ${noteIdSql} AND grant_row.userId = ${userIdSql})`;
+}
+
+// A person's own share of the note: View only when it was shared directly as
+// View. A binder's access comes separately, as binderAccess; broader wins.
+function directCollaboratorAccess(row) {
+  return row.access === 'view' && (!row.sharedViaBinder || row.directShare) ? 'view' : 'edit';
+}
+
 async function getCollaboratorsForNote(noteId) {
   const rows = await all(
     `SELECT users.id, users.username, users.displayName, users.avatarDataUrl, users.avatarPreset,
        note_collaborators.directShare, note_collaborators.access, (SELECT b.name FROM binder_note_grants g JOIN binders b ON b.id = g.binderId
-         WHERE g.noteId = note_collaborators.noteId AND g.userId = users.id) AS sharedViaBinder
+         WHERE g.noteId = note_collaborators.noteId AND g.userId = users.id) AS sharedViaBinder,
+       ${binderAccessSql('note_collaborators.noteId', 'users.id')} AS binderAccess
      FROM note_collaborators
      JOIN users ON users.id = note_collaborators.userId
      WHERE note_collaborators.noteId = ?
@@ -3587,8 +3603,8 @@ async function getCollaboratorsForNote(noteId) {
   );
   return rows.map(u => ({
     ...publicCollaborator(u), directShare:!!u.directShare, sharedViaBinder:u.sharedViaBinder || undefined,
-    // A shared binder lets its members edit, whatever the note's own setting.
-    access: u.access === 'view' && !u.sharedViaBinder ? 'view' : 'edit',
+    binderAccess: u.sharedViaBinder ? (u.binderAccess || 'edit') : undefined,
+    access: directCollaboratorAccess(u),
     online: realtimeClients.has(u.id)
   }));
 }
@@ -3614,7 +3630,8 @@ async function hydrateNoteUserFields(rows, requesterUserId) {
   );
   const userMap = new Map(userRows.map(user => [user.id, user]));
   const noteIds = rows.map(row => row.id);
-  const sharing = new Map((await all(`SELECT c.noteId,c.userId,c.directShare,c.access,b.name AS sharedViaBinder
+  const sharing = new Map((await all(`SELECT c.noteId,c.userId,c.directShare,c.access,b.name AS sharedViaBinder,
+    ${binderAccessSql('c.noteId', 'c.userId')} AS binderAccess
     FROM note_collaborators c LEFT JOIN binder_note_grants g ON g.noteId = c.noteId AND g.userId = c.userId
     LEFT JOIN binders b ON b.id = g.binderId WHERE c.noteId IN (${noteIds.map(()=>'?').join(',')})`,noteIds))
     .map(row => [`${row.noteId}:${row.userId}`,row]));
@@ -3635,11 +3652,13 @@ async function hydrateNoteUserFields(rows, requesterUserId) {
     row.collaborators = JSON.stringify(collabIds.map(id => {
       const user = userMap.get(id);
       if (!user) return null;
+      const share = sharing.get(`${row.id}:${user.id}`) || {};
       return {
         id: user.id,
-        directShare: sharing.get(`${row.id}:${user.id}`)?.directShare !== 0,
-        sharedViaBinder: sharing.get(`${row.id}:${user.id}`)?.sharedViaBinder || undefined,
-        access: sharing.get(`${row.id}:${user.id}`)?.access === 'view' && !sharing.get(`${row.id}:${user.id}`)?.sharedViaBinder ? 'view' : 'edit',
+        directShare: share.directShare !== 0,
+        sharedViaBinder: share.sharedViaBinder || undefined,
+        binderAccess: share.sharedViaBinder ? (share.binderAccess || 'edit') : undefined,
+        access: directCollaboratorAccess({ ...share, directShare: share.directShare !== 0 }),
         username: user.username,
         displayName: user.displayName,
         avatarDataUrl: user.id === me ? '' : (user.avatarDataUrl || ''),

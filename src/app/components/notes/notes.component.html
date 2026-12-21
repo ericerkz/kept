@@ -523,10 +523,12 @@
         <span class="access-option-text"><strong>{{ 'input.view' | translate }}</strong><small>{{ 'input.can_see_it_but_not_change_it' | translate }}</small></span>
         @if (collaboratorAccess(person.id) === 'view') { <span class="material-symbols-outlined access-check" aria-hidden="true">check</span> }
       </button>
-      <button type="button" class="access-option stop-sharing" [disabled]="isSavingCollaborators" (click)="stopSharingCollaborator(person.id)">
-        <span class="material-symbols-outlined" aria-hidden="true">person_remove</span>
-        <span class="access-option-text"><strong>{{ 'input.stop_sharing' | translate }}</strong></span>
-      </button>
+      @if (!isBinderViewer(person.id)) {
+        <button type="button" class="access-option stop-sharing" [disabled]="isSavingCollaborators" (click)="stopSharingCollaborator(person.id)">
+          <span class="material-symbols-outlined" aria-hidden="true">person_remove</span>
+          <span class="access-option-text"><strong>{{ 'input.stop_sharing' | translate }}</strong></span>
+        </button>
+      }
     </div>
   } @else {
   <div class="user-list">
@@ -552,8 +554,10 @@
           }
           <span class="status-dot" [class.online]="user.online"></span>
         </div>
-        <span class="user-name">{{(user.displayName) || (user.username)}}</span>
-        @if (binderForCollaborator(user.id); as binder) { <small>{{ 'binder_sharing.via' | translate: { name: binder } }}</small> }
+        <span class="share-user-text">
+          <span class="user-name">{{(user.displayName) || (user.username)}}</span>
+          @if (binderForCollaborator(user.id); as binder) { <small class="share-user-via">{{ 'binder_sharing.via' | translate: { name: binder } }}</small> }
+        </span>
         @if (userIsOwner) {
           <span class="owner-pill">{{ 'input.owner' | translate }}</span>
         }

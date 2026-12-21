@@ -1,4 +1,6 @@
 .collaboratorMenu {
+    // It's attached to the page body, outside the app's own font rules.
+    font-family: Roboto, Arial, sans-serif;
     background: #fff;
     border: 1px solid #dadce0;
     border-radius: 8px;
@@ -7,6 +9,7 @@
     display: flex;
     flex-direction: column;
     min-width: 300px;
+    max-width: min(420px, calc(100vw - 24px));
     padding: 16px 0 0;
     z-index: 1000;
 
@@ -82,6 +85,9 @@
 
                 .collaborator-avatar {
                     border-radius: 50%;
+                    box-sizing: border-box;
+                    // An animal avatar is a span; inline, it shows only its border.
+                    display: block;
                     height: 100%;
                     width: 100%;
                     object-fit: cover;
@@ -105,6 +111,15 @@
                 }
             }
 
+            // The name, with where the access comes from under it ("Via Recipes").
+            .share-user-text {
+                display: flex;
+                flex: 1;
+                flex-direction: column;
+                gap: 1px;
+                min-width: 0;
+            }
+
             .user-name {
                 flex: 1;
                 font-family: Roboto, Arial, sans-serif;
@@ -113,6 +128,16 @@
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
+            }
+
+            .share-user-via {
+                color: #5f6368;
+                font-family: Roboto, Arial, sans-serif;
+                font-size: 12px;
+                line-height: 16px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
 
             .owner-pill {
@@ -197,6 +222,8 @@ body:not(.light-theme) .collaboratorMenu {
     .user-list .share-user .user-name {
         color: #e8eaed;
     }
+
+    .user-list .share-user .share-user-via { color: #9aa0a6; }
 
     .hint {
         color: #bdc1c6;

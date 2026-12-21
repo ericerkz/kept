@@ -142,13 +142,26 @@ test('view-only binder members: notes are read only, the binder takes no changes
     // Edit members carry on as before.
     await api(`/notes/${recipe.id}`, { noteBody: 'Flour, eggs, milk' }, partner.token, 'PATCH', 204);
 
+    // The note's people list says what the binder gives each of them, so the
+    // app can show the kid on View and offer Edit for this note.
+    const sharing = async () => Object.fromEntries((await api(`/notes/${recipe.id}/collaborators`, undefined, owner))
+      .map(person => [person.username, [person.binderAccess, person.directShare]]));
+    assert.deepEqual(await sharing(), { kid: ['view', false], partner: ['edit', false] });
+
     // A direct Edit share is broader than the binder's View, so it wins.
     // (as the app sends it: directUserIds marks a share of its own, not the binder's)
-    await api(`/notes/${recipe.id}/collaborators`, { userIds: [kid.id], directUserIds: [kid.id], viewOnlyUserIds: [] }, owner, 'PUT');
+    let shared = await api(`/notes/${recipe.id}/collaborators`, { userIds: [kid.id], directUserIds: [kid.id], viewOnlyUserIds: [] }, owner, 'PUT');
+    assert.deepEqual(['binderAccess', 'directShare', 'access'].map(key => shared.find(person => person.id === kid.id)[key]), ['view', true, 'edit']);
     assert.equal((await api(`/notes/${recipe.id}`, undefined, kid.token)).viewOnly, false);
     await api(`/notes/${recipe.id}`, { noteBody: 'Flour, eggs, milk, love' }, kid.token, 'PATCH', 204);
     await api(`/notes/${recipe.id}/collaborators`, { userIds: [], directUserIds: [] }, owner, 'PUT');
     assert.equal((await api(`/notes/${recipe.id}`, undefined, kid.token)).viewOnly, true, 'back to the binder access alone');
+    assert.deepEqual((await sharing()).kid, ['view', false]);
+    // A direct View share on top of the binder's View is reported as View.
+    shared = await api(`/notes/${recipe.id}/collaborators`, { userIds: [kid.id], directUserIds: [kid.id], viewOnlyUserIds: [kid.id] }, owner, 'PUT');
+    assert.equal(shared.find(person => person.id === kid.id).access, 'view');
+    assert.equal((await api(`/notes/${recipe.id}`, undefined, kid.token)).viewOnly, true);
+    await api(`/notes/${recipe.id}/collaborators`, { userIds: [], directUserIds: [] }, owner, 'PUT');
 
     // Switching them to Edit lets them in; leaving still works for View members.
     await api(`/binders/${binder.id}/members`, { userIds: [kid.id, partner.id], viewOnlyUserIds: [] }, owner, 'PUT');

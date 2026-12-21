@@ -54,6 +54,7 @@ export interface ShareUserI {
     // Whether the note's owner lets this person edit it, or only view it (#138).
     access?: 'edit' | 'view'
     sharedViaBinder?: string
+    binderAccess?: 'edit' | 'view'
     id: number
     username: string
     displayName: string

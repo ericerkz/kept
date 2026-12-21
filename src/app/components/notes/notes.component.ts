@@ -34,7 +34,7 @@ import { UserPreferencesService } from 'src/app/services/user-preferences.servic
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
 import { descendantIndexes, normalizeIndentLevel, normalizeIndentLevels } from 'src/app/utils/checkbox-indent';
 import { beginTouchTap, endedAsTap } from 'src/app/utils/touch-tap';
-import { CollaboratorAccess, usesCollaboratorAccessSheet, viewOnlyCollaboratorIds as viewOnlyIdsOf } from 'src/app/utils/collaborator-access';
+import { CollaboratorAccess, binderViewerAccess, isBinderViewer as isBinderViewerUser, usesCollaboratorAccessSheet, viewOnlyCollaboratorIds as viewOnlyIdsOf, withBinderViewerAccess } from 'src/app/utils/collaborator-access';
 import type { InputComponent } from '../input/input.component';
 
 declare var Snackbar: any;
@@ -2715,12 +2715,19 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   // Edit or View for someone the note is shared with (#138); see collaborator-access.ts.
   canSetCollaboratorAccess(userId: number) {
-    return this.canManageCollaborators() && !this.collaboratorLoading && !this.isNoteOwner(userId)
-      && !this.binderForCollaborator(userId) && this.selectedCollaboratorIds.includes(userId)
+    if (!this.canManageCollaborators() || this.collaboratorLoading || this.isNoteOwner(userId)) return false
+    if (this.isBinderViewer(userId)) return true
+    return !this.binderForCollaborator(userId) && this.selectedCollaboratorIds.includes(userId)
   }
 
   collaboratorAccess(userId: number): CollaboratorAccess {
+    if (this.isBinderViewer(userId)) return binderViewerAccess(this.selectedCollaboratorIds, this.viewOnlyCollaboratorIds, userId)
     return this.viewOnlyCollaboratorIds.includes(userId) ? 'view' : 'edit'
+  }
+
+  // View on the note's binder; this note can still let them edit (see collaborator-access.ts).
+  isBinderViewer(userId: number) {
+    return isBinderViewerUser(this.collaboratorSources.find(user => user.id === userId))
   }
 
   accessSheetUser() {
@@ -2738,9 +2745,16 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     event?.stopPropagation()
     this.accessSheetUserId = null
     if (!this.canSetCollaboratorAccess(userId) || this.collaboratorAccess(userId) === access) return
+    const previousSelected = [...this.selectedCollaboratorIds]
     const previousViewOnly = [...this.viewOnlyCollaboratorIds]
-    this.viewOnlyCollaboratorIds = access === 'view' ? [...previousViewOnly, userId] : previousViewOnly.filter(id => id !== userId)
-    await this.saveCollaboratorChange([...this.selectedCollaboratorIds], previousViewOnly)
+    if (this.isBinderViewer(userId)) {
+      const next = withBinderViewerAccess(previousSelected, previousViewOnly, userId, access)
+      this.selectedCollaboratorIds = next.selectedIds
+      this.viewOnlyCollaboratorIds = next.viewOnlyIds
+    } else {
+      this.viewOnlyCollaboratorIds = access === 'view' ? [...previousViewOnly, userId] : previousViewOnly.filter(id => id !== userId)
+    }
+    await this.saveCollaboratorChange(previousSelected, previousViewOnly)
   }
 
   async stopSharingCollaborator(userId: number) {
