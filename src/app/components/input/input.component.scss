@@ -431,7 +431,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #5f6368; // Consistent dark grey for mobile
+      // The note's ink on coloured notes (like the top bar), else the theme's icon grey.
+      color: var(--note-ink, #bdc1c6);
       cursor: pointer;
       font-family: "Google Sans", Roboto, Arial, sans-serif;
       font-size: 18px;
@@ -474,7 +475,7 @@
     }
 
     .timestamp {
-      color: #9aa0a6;
+      color: var(--note-ink-muted, #9aa0a6);
       font-size: 12px;
       flex: 1;
       text-align: center;
@@ -483,9 +484,11 @@
   }
 
   :host-context(.light-theme) {
-    .mobile-bottom-bar .mobile-icon,
+    .mobile-bottom-bar .mobile-icon {
+      color: var(--note-ink, #5f6368);
+    }
     .mobile-bottom-bar .timestamp {
-      color: #5f6368;
+      color: var(--note-ink-muted, #5f6368);
     }
     .mobile-bottom-bar {
       border-top-color: #e0e0e0;

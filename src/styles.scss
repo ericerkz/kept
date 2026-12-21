@@ -1597,8 +1597,9 @@ app-input .editor-link-preview-title {
   font-weight: 500;
 }
 
+// Domain and buttons follow the note's ink on coloured notes (--note-ink-muted).
 app-input .editor-link-preview-domain {
-  color: #9aa0a6;
+  color: var(--note-ink-muted, #9aa0a6);
   font-size: 11px;
   margin-top: 2px;
 }
@@ -1608,7 +1609,7 @@ app-input .editor-link-preview-action {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
-  color: #9aa0a6;
+  color: var(--note-ink-muted, #9aa0a6);
   cursor: pointer;
   display: inline-flex;
   flex-shrink: 0;
@@ -1677,13 +1678,13 @@ app-input .editor-link-preview-remove .material-symbols-outlined {
 
 .light-theme app-input .editor-link-preview-domain,
 .light-theme app-input .editor-link-preview-action {
-  color: #5f6368;
+  color: var(--note-ink-muted, #5f6368);
 }
 
 .light-theme app-input .editor-link-preview-action:hover {
   background: rgb(60 64 67 / 8%);
   border-color: rgb(60 64 67 / 28%);
-  color: #202124;
+  color: var(--note-ink, #202124);
 }
 
 .light-theme app-input .editor-link-preview-remove {
@@ -3641,6 +3642,7 @@ app-notes .modal:has(.reminder-place-dialog, .reminder-picker) {
 // Opt in only on note surfaces; shared menus keep their theme styling.
 // Scoped !important declarations override Angular-encapsulated fixed colors.
 body [data-note-ink] {
+  --note-ink-muted: color-mix(in srgb, var(--note-ink) 78%, transparent);
   --note-link-actions-opacity: 1;
   --note-link-background: transparent;
   --note-link-hover: color-mix(in srgb, var(--note-ink) 8%, transparent);
