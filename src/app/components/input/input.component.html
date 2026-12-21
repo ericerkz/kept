@@ -197,10 +197,15 @@
         }
       </div>
 
+      @if (viewOnly) {
+        <span class="view-only-pill" [attr.title]="'input.shared_with_you_as_view_only' | translate">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>{{ 'input.view_only' | translate }}
+        </span>
+      }
       <div class="note-title-container">
-        <div [hidden]="!!noteTitle.textContent?.trim()" class="note-title ph" aria-hidden="true">{{ 'input.title' | translate }}</div>
+        <div [hidden]="!!noteTitle.textContent?.trim() || viewOnly" class="note-title ph" aria-hidden="true">{{ 'input.title' | translate }}</div>
         <div #noteTitle (input)="onNoteTitleInput()" (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteTitle)"
-          class="note-title" dir="auto" contenteditable="true" role="textbox" [attr.aria-label]="'input.title' | translate" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
+          class="note-title" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" role="textbox" [attr.aria-label]="'input.title' | translate" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
         </div>
       </div>
       <ng-container [ngTemplateOutlet]="imagesTemplate" [ngTemplateOutletContext]="{ placement: 'top' }">
@@ -222,7 +227,7 @@
             <div #sectionBody [attr.data-body-after]="block.id" appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(sectionBody)" (keydown)="codeShortcut($event)" (input)="onNoteBodyInput(sectionBody)" (paste)="pasteEvent($event)"
               (focus)="rememberTextHistoryTarget(sectionBody)" (click)="onNoteBodyClick($event)" (contextmenu)="downloadInlineImage($event)"
               (touchstart)="bodyTouchStart($event)" (touchmove)="bodyTouchMove($event)" (touchend)="bodyTouchEnd($event)" (touchcancel)="cancelBodyLinkTouch()"
-              class="note-body note-body-after" dir="auto" contenteditable="true" spellcheck="true" autocomplete="off"
+              class="note-body note-body-after" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" spellcheck="true" autocomplete="off"
               autocorrect="off" autocapitalize="sentences" inputmode="text"></div>
           </div>
           @if (!block.showText) {
@@ -872,7 +877,7 @@
   <div #noteBody appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(noteBody)" (keydown)="codeShortcut($event)" (input)="onNoteBodyInput(noteBody)" (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteBody)"
     (click)="onNoteBodyClick($event)" (contextmenu)="downloadInlineImage($event)"
     (touchstart)="bodyTouchStart($event)" (touchmove)="bodyTouchMove($event)" (touchend)="bodyTouchEnd($event)" (touchcancel)="cancelBodyLinkTouch()"
-    class="note-body" dir="auto" contenteditable="true" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
+    class="note-body" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
   </div>
   @if (showMobileNewNoteStarters()) {
     <section class="mobile-new-note-starters" [attr.aria-label]="'input.start_note_as' | translate">
@@ -903,7 +908,7 @@
     <div class="cbox-plus-icon"></div>
     <div class="cbox-note-container">
       <div class="cbox-note ph">{{ 'input.list_item' | translate }}</div>
-      <div #cboxPh [attr.data-checklist-draft]="listId" (keydown)="cboxPhKeyDown($event)" (beforeinput)="cboxPhBeforeInput($event)" (paste)="cboxPaste($event)" (input)="cboxPhInput()" (focus)="activateChecklist(listId); rememberTextHistoryTarget(cboxPh)" class="cbox-note" dir="auto" contenteditable="true" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
+      <div #cboxPh [attr.data-checklist-draft]="listId" (keydown)="cboxPhKeyDown($event)" (beforeinput)="cboxPhBeforeInput($event)" (paste)="cboxPaste($event)" (input)="cboxPhInput()" (focus)="activateChecklist(listId); rememberTextHistoryTarget(cboxPh)" class="cbox-note" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
       </div>
     </div>
     <button #checklistMenuBtn type="button" class="checklist-menu-button"
@@ -978,7 +983,7 @@
             (touchstart)="cboxTextTouchStart($event, cb.id, cboxInput)" (touchmove)="cboxTextTouchMove($event, cb.id, cboxInput)"
             (touchcancel)="cboxTextTouchCancel(cb.id, cboxInput)" (contextmenu)="cboxTextContextMenu(cb.id, cboxInput)"
             (focus)="cboxInputFocus($event)" (touchend)="focusCboxFromTouch($event, cb.id, cboxInput)" (click)="cboxLinkClick($event, cboxInput)"
-            class="cbox-note" dir="auto" contenteditable="true" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text" [innerHTML]="cb.data">
+            class="cbox-note" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text" [innerHTML]="cb.data">
           </div>
         </div>
         <div class="cbox-cancel-icon H" (click)="cboxTools(cb.id!).remove()"></div>
@@ -1099,10 +1104,35 @@
   @if (!collaboratorUsers.length && !collaboratorError) {
     <div class="hint">{{ 'input.no_other_users_yet' | translate }}</div>
   }
+  @if (accessSheetUser(); as person) {
+    <div class="access-sheet" role="group" [attr.aria-label]="'input.access_for_value0' | translate: { value0: (person.displayName || person.username) }">
+      <button type="button" class="access-sheet-back" (click)="accessSheetUserId = null" [attr.aria-label]="'common.back' | translate">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        <span class="user-name">{{(person.displayName) || (person.username)}}</span>
+      </button>
+      <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="collaboratorAccess(person.id) === 'edit'"
+        [class.selected]="collaboratorAccess(person.id) === 'edit'" [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(person.id, 'edit', $event)">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+        <span class="access-option-text"><strong>{{ 'input.edit' | translate }}</strong><small>{{ 'input.can_change_the_note' | translate }}</small></span>
+        @if (collaboratorAccess(person.id) === 'edit') { <span class="material-symbols-outlined access-check" aria-hidden="true">check</span> }
+      </button>
+      <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="collaboratorAccess(person.id) === 'view'"
+        [class.selected]="collaboratorAccess(person.id) === 'view'" [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(person.id, 'view', $event)">
+        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+        <span class="access-option-text"><strong>{{ 'input.view' | translate }}</strong><small>{{ 'input.can_see_it_but_not_change_it' | translate }}</small></span>
+        @if (collaboratorAccess(person.id) === 'view') { <span class="material-symbols-outlined access-check" aria-hidden="true">check</span> }
+      </button>
+      <button type="button" class="access-option stop-sharing" [disabled]="isSavingCollaborators" (click)="stopSharingCollaborator(person.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">person_remove</span>
+        <span class="access-option-text"><strong>{{ 'input.stop_sharing' | translate }}</strong></span>
+      </button>
+    </div>
+  } @else {
   <div class="user-list">
     @for (user of collaboratorUsers; track user.id) {
       @let userIsOwner = isNoteOwner(user.id);
-      <label class="share-user" [class.readonly]="!canSelectCollaborator(user.id)" [class.is-owner]="userIsOwner">
+      <label class="share-user" [class.readonly]="!canSelectCollaborator(user.id)" [class.is-owner]="userIsOwner"
+        (click)="collaboratorRowClick(user.id, $event)">
         @if (userIsOwner) {
           <span class="owner-glyph" [attr.title]="'input.owner_of_this_note' | translate" [attr.aria-label]="'input.owner' | translate">
             <span class="material-symbols-outlined">workspace_premium</span>
@@ -1126,9 +1156,23 @@
         @if (userIsOwner) {
           <span class="owner-pill">{{ 'input.owner' | translate }}</span>
         }
+        @if (canSetCollaboratorAccess(user.id)) {
+          @if (usesAccessSheet()) {
+            <span class="access-chip">{{ (collaboratorAccess(user.id) === 'view' ? 'input.view' : 'input.edit') | translate }}
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></span>
+          } @else {
+            <span class="access-toggle" role="radiogroup" [attr.aria-label]="'input.access_for_value0' | translate: { value0: (user.displayName || user.username) }">
+              <button type="button" role="radio" [attr.aria-checked]="collaboratorAccess(user.id) === 'edit'" [class.on]="collaboratorAccess(user.id) === 'edit'"
+                [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(user.id, 'edit', $event)">{{ 'input.edit' | translate }}</button>
+              <button type="button" role="radio" [attr.aria-checked]="collaboratorAccess(user.id) === 'view'" [class.on]="collaboratorAccess(user.id) === 'view'"
+                [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(user.id, 'view', $event)">{{ 'input.view' | translate }}</button>
+            </span>
+          }
+        }
       </label>
     }
   </div>
+  }
     <div class="actions">
       <button type="button" (click)="Shared.closeTooltip(collaboratorMenuTt)">{{ 'common.close' | translate }}</button>
     </div>

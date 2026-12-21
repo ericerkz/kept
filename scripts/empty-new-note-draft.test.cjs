@@ -41,7 +41,7 @@ function editor() {
     checklistDrafts: () => instance.cboxPh ? [instance.cboxPh.nativeElement] : [],
     bodyAfterChecklist: id => instance.trailingBodies?.[id],
     isCbox: { value: false }, images: [], attachments: [], pendingAttachmentFiles: [],
-    selectedCollaboratorIds: [],
+    selectedCollaboratorIds: [], viewOnlyCollaboratorIds: [],
     labelsForSave: async () => [], sharedBinderFromRoute: () => undefined,
     currentCheckBoxesForSave: () => [], cleanEditorBodyForSave: html => html,
     hasMeaningfulBody: html => !!html?.replace(/<[^>]*>/g, '').replace(/[\u200b-\u200d\ufeff]/g, '').trim() || /<(img|hr|table)\b/.test(html || ''),

@@ -652,6 +652,10 @@
       "src/app/components/input/input.component.html",
       "src/app/components/location-map-picker/location-map-picker.component.html"
     ],
+    "input.access_for_value0": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
+    ],
     "input.add_image": [
       "src/app/components/input/input.component.html",
       "src/app/components/notes/notes.component.html"
@@ -688,6 +692,14 @@
     ],
     "input.at_a_specific_moment": [
       "src/app/components/input/input.component.html"
+    ],
+    "input.can_change_the_note": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
+    ],
+    "input.can_see_it_but_not_change_it": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
     ],
     "input.canvas_background": [
       "src/app/components/input/input.component.html"
@@ -807,6 +819,10 @@
     ],
     "input.e_g_parking_spot": [
       "src/app/components/input/input.component.html"
+    ],
+    "input.edit": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
     ],
     "input.edit_saved_place": [
       "src/app/components/input/input.component.html"
@@ -1105,6 +1121,9 @@
       "src/app/components/input/input.component.html",
       "src/app/components/notes/notes.component.html"
     ],
+    "input.shared_with_you_as_view_only": [
+      "src/app/components/input/input.component.html"
+    ],
     "input.shared_with_you_only_the_owner_can_change_access": [
       "src/app/components/input/input.component.html",
       "src/app/components/notes/notes.component.html"
@@ -1120,6 +1139,10 @@
     ],
     "input.start_note_as": [
       "src/app/components/input/input.component.html"
+    ],
+    "input.stop_sharing": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
     ],
     "input.switch": [
       "src/app/components/input/input.component.html"
@@ -1155,6 +1178,14 @@
     ],
     "input.uploading": [
       "src/app/components/input/input.component.html"
+    ],
+    "input.view": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
+    ],
+    "input.view_only": [
+      "src/app/components/input/input.component.html",
+      "src/app/components/notes/notes.component.html"
     ],
     "input.when_i_arrive": [
       "src/app/components/input/input.component.html"

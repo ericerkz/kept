@@ -145,7 +145,7 @@ async function fixture(local = false) {
     notePin: ref({ dataset: { pinned: 'false' } }), cboxInput: ref({ blur() {} }),
     labelsForSave: async () => [], isDrawingNote: false, isCbox: { value: false },
     currentCheckBoxesForSave: () => [], editorBodyHtml: () => '<p>Final mobile edit</p>',
-    images: [], attachments: [], pendingAttachmentFiles: [], selectedCollaboratorIds: [],
+    images: [], attachments: [], pendingAttachmentFiles: [], selectedCollaboratorIds: [], viewOnlyCollaboratorIds: [],
     hasMeaningfulBody: value => !!value, noteChangedForSave: () => true, noteSaveSnapshot: JSON.stringify,
     notesService: service, auth: { canonicalImageUrl: value => value, isAuthExpiredError: () => false },
     uploadPendingAttachments: async () => {}, flushPendingReminderSaves() {}, updateLastEditedTime() {},

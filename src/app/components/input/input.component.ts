@@ -3,6 +3,7 @@ import { CodeHighlightService } from '../../services/code-highlight.service';
 import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/app/i18n/messages';
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
 import { newChecklistItemId } from '../../../../shared/checklist-merge';
+import { CollaboratorAccess, usesCollaboratorAccessSheet, viewOnlyCollaboratorIds as viewOnlyIdsOf } from '../../utils/collaborator-access';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
 import { checklistBodyParts, serializeChecklistBody, checklistId, DEFAULT_CHECKLIST_ID, type ChecklistBodyPart } from '../../utils/checklist-placement';
 import { NoteI, CheckboxI, NoteImageI, NoteAttachmentI } from '../../interfaces/notes';
@@ -79,6 +80,11 @@ type EditorAppPlugin = {
 export class InputComponent implements OnInit {
   @HostBinding('class.mobile-active') get isMobileActive() {
     return this.mobileComposeMode;
+  }
+  // Shared with this person as view only (#138): they can read it, pin it and
+  // set their own reminders and organization, but not change what it says.
+  @HostBinding('class.view-only') get viewOnly() {
+    return this.isEditing && !!this.noteToEdit?.viewOnly;
   }
   @HostBinding('class.native-phone-layout') get nativePhoneLayout() {
     return isNativePhonePlatform();
@@ -179,6 +185,9 @@ export class InputComponent implements OnInit {
   inputLength = new BehaviorSubject<InputLengthI>({ title: 0, body: 0, cb: 0 })
   collaboratorUsers: ShareUserI[] = []
   selectedCollaboratorIds: number[] = []
+  viewOnlyCollaboratorIds: number[] = []
+  accessSheetUserId: number | null = null
+  readonly usesAccessSheet = usesCollaboratorAccessSheet
   collaboratorSources: ShareUserI[] = []
   collaboratorLoading = false
   
@@ -1041,6 +1050,14 @@ export class InputComponent implements OnInit {
       archived: this.isArchived,
       trashed: this.isTrashed
     }
+    // On a view-only note only the viewer's pin and organization change. Keep
+    // its content exactly as stored: what's read back from the screen can
+    // differ slightly, and the server would refuse that as an edit.
+    if (this.viewOnly) Object.assign(noteObj, {
+      noteTitle: this.noteToEdit.noteTitle, noteBody: this.noteToEdit.noteBody, bgColor: this.noteToEdit.bgColor,
+      bgImage: this.noteToEdit.bgImage, pattern: this.noteToEdit.pattern, checkBoxes: this.noteToEdit.checkBoxes,
+      images: this.noteToEdit.images, isCbox: this.noteToEdit.isCbox, archived: this.noteToEdit.archived, trashed: this.noteToEdit.trashed
+    })
     let id = this.currentNoteId()
     const hasContent = !!(
       this.hasMeaningfulBody(noteObj.noteTitle) || this.hasMeaningfulBody(noteObj.noteBody)
@@ -1050,6 +1067,7 @@ export class InputComponent implements OnInit {
       || (id && this.reminderService.reminders$.value.some(reminder => reminder.noteId === id))
     )
     const pendingCollaboratorIds = [...this.selectedCollaboratorIds]
+    const pendingViewOnlyIds = [...this.viewOnlyCollaboratorIds]
 
     if (!this.isEditing && !hasContent) {
       if (id && this.newNoteSyncId) {
@@ -1096,7 +1114,7 @@ export class InputComponent implements OnInit {
 
     if (id) {
       if (!this.isEditing) {
-        await this.applyPendingCollaborators(id, pendingCollaboratorIds)
+        await this.applyPendingCollaborators(id, pendingCollaboratorIds, pendingViewOnlyIds)
       }
       await this.uploadPendingAttachments(id)
       this.flushPendingReminderSaves(id, noteObj)
@@ -1643,6 +1661,8 @@ export class InputComponent implements OnInit {
     this.inputLength.next({ title: 0, body: 0, cb: 0 })
     this.collaboratorUsers = []
     this.selectedCollaboratorIds = []
+    this.viewOnlyCollaboratorIds = []
+    this.accessSheetUserId = null
     this.collaboratorError = ''
     this.isSavingCollaborators = false
   }
@@ -1923,6 +1943,7 @@ export class InputComponent implements OnInit {
   }
 
   openImagePicker(event?: Event) {
+    if (this.viewOnly) return
     event?.preventDefault()
     event?.stopPropagation()
     if (this.noteMain.nativeElement.hidden) this.notePhClick()
@@ -1937,6 +1958,7 @@ export class InputComponent implements OnInit {
   }
 
   async dropImages(event: DragEvent) {
+    if (this.viewOnly) return
     if (this.draggedInlineObject) {
       event.preventDefault()
       event.stopPropagation()
@@ -2003,6 +2025,7 @@ export class InputComponent implements OnInit {
   }
 
   openAttachmentPicker(event?: Event) {
+    if (this.viewOnly) return
     event?.preventDefault()
     event?.stopPropagation()
     if (this.noteMain.nativeElement.hidden) this.notePhClick()
@@ -5068,6 +5091,7 @@ export class InputComponent implements OnInit {
   toggleCboxDone(id: number, event?: Event) {
     event?.preventDefault()
     event?.stopPropagation()
+    if (this.viewOnly) return
     if (event?.type === 'touchend') {
       this.lastCboxTouchToggleAt = Date.now()
       // A scroll that started on the checkbox leaves it as it was.
@@ -5149,6 +5173,7 @@ export class InputComponent implements OnInit {
 
   async openCollaboratorMenu(button: HTMLDivElement, tooltipEl: HTMLDivElement) {
     this.collaboratorError = ''
+    this.accessSheetUserId = null
     this.collaboratorLoading = true
     if (this.isEditing && this.noteToEdit.id) {
       this.Shared.note.id = this.noteToEdit.id
@@ -5191,6 +5216,60 @@ export class InputComponent implements OnInit {
   private setCollaboratorSelection(users: ShareUserI[]) {
     this.collaboratorSources = users;
     this.selectedCollaboratorIds = users.filter(user => user.directShare !== false).map(user => user.id);
+    this.viewOnlyCollaboratorIds = viewOnlyIdsOf(users);
+  }
+
+  // Edit or View for someone the note is shared with (#138); see collaborator-access.ts.
+  canSetCollaboratorAccess(userId: number) {
+    return this.canSelectCollaborator(userId) && this.selectedCollaboratorIds.includes(userId)
+  }
+
+  collaboratorAccess(userId: number): CollaboratorAccess {
+    return this.viewOnlyCollaboratorIds.includes(userId) ? 'view' : 'edit'
+  }
+
+  accessSheetUser() {
+    return this.accessSheetUserId === null ? null : this.collaboratorUsers.find(user => user.id === this.accessSheetUserId) || null
+  }
+
+  // On touch screens, tapping someone already shared with opens their choices
+  // instead of unsharing them; tapping anyone else shares the note with them.
+  collaboratorRowClick(userId: number, event: Event) {
+    if (!this.usesAccessSheet() || !this.canSetCollaboratorAccess(userId)) return
+    event.preventDefault()
+    this.accessSheetUserId = userId
+  }
+
+  async setCollaboratorAccess(userId: number, access: CollaboratorAccess, event?: Event) {
+    event?.preventDefault()
+    event?.stopPropagation()
+    this.accessSheetUserId = null
+    if (!this.canSetCollaboratorAccess(userId) || this.collaboratorAccess(userId) === access) return
+    const previousViewOnly = [...this.viewOnlyCollaboratorIds]
+    this.viewOnlyCollaboratorIds = access === 'view' ? [...previousViewOnly, userId] : previousViewOnly.filter(id => id !== userId)
+    if (this.canSelectDraftCollaborators()) return
+    await this.saveCollaboratorChange([...this.selectedCollaboratorIds], previousViewOnly)
+  }
+
+  async stopSharingCollaborator(userId: number) {
+    this.accessSheetUserId = null
+    if (this.selectedCollaboratorIds.includes(userId)) await this.toggleCollaborator(userId)
+  }
+
+  private async saveCollaboratorChange(previousSelectedIds: number[], previousViewOnlyIds: number[]) {
+    this.isSavingCollaborators = true
+    this.collaboratorError = ''
+    try {
+      const collaborators = await this.notesService.updateCollaborators(this.noteToEdit.id!, this.selectedCollaboratorIds, this.viewOnlyCollaboratorIds)
+      this.noteToEdit.collaborators = collaborators
+      this.setCollaboratorSelection(collaborators)
+    } catch (error: any) {
+      this.selectedCollaboratorIds = previousSelectedIds
+      this.viewOnlyCollaboratorIds = previousViewOnlyIds
+      this.collaboratorError = error?.error?.error || 'Could not update collaborators.'
+    } finally {
+      this.isSavingCollaborators = false
+    }
   }
   binderForCollaborator(userId: number) {
     return this.collaboratorSources.find(user => user.id === userId)?.sharedViaBinder;
@@ -5203,26 +5282,17 @@ export class InputComponent implements OnInit {
   async toggleCollaborator(userId: number) {
     if (!this.canSelectCollaborator(userId)) return
     const previousSelectedIds = [...this.selectedCollaboratorIds]
+    const previousViewOnlyIds = [...this.viewOnlyCollaboratorIds]
     if (this.isCollaboratorSelected(userId)) {
       this.selectedCollaboratorIds = this.selectedCollaboratorIds.filter(id => id !== userId)
+      this.viewOnlyCollaboratorIds = this.viewOnlyCollaboratorIds.filter(id => id !== userId)
     } else {
+      // Newly shared people can edit; the owner switches them to View.
       this.selectedCollaboratorIds = [...this.selectedCollaboratorIds, userId]
     }
 
     if (this.canSelectDraftCollaborators()) return
-
-    this.isSavingCollaborators = true
-    this.collaboratorError = ''
-    try {
-      const collaborators = await this.notesService.updateCollaborators(this.noteToEdit.id!, this.selectedCollaboratorIds)
-      this.noteToEdit.collaborators = collaborators
-      this.setCollaboratorSelection(collaborators)
-    } catch (error: any) {
-      this.selectedCollaboratorIds = previousSelectedIds
-      this.collaboratorError = error?.error?.error || 'Could not update collaborators.'
-    } finally {
-      this.isSavingCollaborators = false
-    }
+    await this.saveCollaboratorChange(previousSelectedIds, previousViewOnlyIds)
   }
 
   async saveCollaborators(tooltipEl: HTMLDivElement) {
@@ -5234,7 +5304,7 @@ export class InputComponent implements OnInit {
     this.isSavingCollaborators = true
     this.collaboratorError = ''
     try {
-      const collaborators = await this.notesService.updateCollaborators(this.noteToEdit.id!, this.selectedCollaboratorIds)
+      const collaborators = await this.notesService.updateCollaborators(this.noteToEdit.id!, this.selectedCollaboratorIds, this.viewOnlyCollaboratorIds)
       this.noteToEdit.collaborators = collaborators
       this.Shared.closeTooltip(tooltipEl)
     } catch (error: any) {
@@ -5244,7 +5314,7 @@ export class InputComponent implements OnInit {
     }
   }
 
-  private async applyPendingCollaborators(noteId: number, userIds: number[]) {
+  private async applyPendingCollaborators(noteId: number, userIds: number[], viewOnlyIds: number[] = []) {
     const ids = [...new Set(userIds.filter(id => Number.isFinite(id) && id > 0))]
     if (!ids.length) return
     if (noteId <= 0) {
@@ -5260,8 +5330,9 @@ export class InputComponent implements OnInit {
     this.isSavingCollaborators = true
     this.collaboratorError = ''
     try {
-      await this.notesService.updateCollaborators(noteId, ids)
+      await this.notesService.updateCollaborators(noteId, ids, viewOnlyIds)
       this.selectedCollaboratorIds = []
+      this.viewOnlyCollaboratorIds = []
     } catch (error: any) {
       this.collaboratorError = error?.error?.error || 'Note saved, but collaborators could not be added.'
       this.showCollaboratorSaveWarning()

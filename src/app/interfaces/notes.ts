@@ -15,6 +15,8 @@ export interface NoteI {
     id?: number
     syncId?: string
     ownerUserId?: number
+    // Shared with this person as view only (#138).
+    viewOnly?: boolean
     ownerDisplayName?: string
     ownerUsername?: string
     ownerAvatarDataUrl?: string

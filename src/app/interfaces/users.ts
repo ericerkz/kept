@@ -51,6 +51,8 @@ export interface AuthSessionI {
 
 export interface ShareUserI {
     directShare?: boolean
+    // Whether the note's owner lets this person edit it, or only view it (#138).
+    access?: 'edit' | 'view'
     sharedViaBinder?: string
     id: number
     username: string

@@ -34,6 +34,7 @@ import { UserPreferencesService } from 'src/app/services/user-preferences.servic
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
 import { descendantIndexes, normalizeIndentLevel, normalizeIndentLevels } from 'src/app/utils/checkbox-indent';
 import { beginTouchTap, endedAsTap } from 'src/app/utils/touch-tap';
+import { CollaboratorAccess, usesCollaboratorAccessSheet, viewOnlyCollaboratorIds as viewOnlyIdsOf } from 'src/app/utils/collaborator-access';
 import type { InputComponent } from '../input/input.component';
 
 declare var Snackbar: any;
@@ -192,6 +193,9 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   collaboratorNote?: NoteI
   collaboratorUsers: ShareUserI[] = []
   selectedCollaboratorIds: number[] = []
+  viewOnlyCollaboratorIds: number[] = []
+  accessSheetUserId: number | null = null
+  readonly usesAccessSheet = usesCollaboratorAccessSheet
   collaboratorSources: ShareUserI[] = []
   collaboratorLoading = false
   collaboratorError = ''
@@ -1534,7 +1538,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async toggleOverviewCheckbox(note: NoteI, cb: CheckboxI, event: Event) {
-    if (this.preferences.value.tickChecklistFromOverview === false) return
+    if (this.preferences.value.tickChecklistFromOverview === false || note.viewOnly) return
     event.stopPropagation()
     event.preventDefault()
     if (this.ignoreOverviewCheckboxEvent(event)) return
@@ -1546,6 +1550,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async removeOverviewCheckbox(note: NoteI, cb: CheckboxI, event: Event) {
+    if (note.viewOnly) return
     event.stopPropagation()
     event.preventDefault()
     if (this.ignoreOverviewCheckboxEvent(event)) return
@@ -2677,6 +2682,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.Ttbutton = button
     this.collaboratorNote = note
     this.collaboratorError = ''
+    this.accessSheetUserId = null
     this.collaboratorLoading = true
     this.collaboratorUsers = []
     this.setCollaboratorSelection(note.collaborators || [])
@@ -2704,6 +2710,61 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private setCollaboratorSelection(users: ShareUserI[]) {
     this.collaboratorSources = users;
     this.selectedCollaboratorIds = users.filter(user => user.directShare !== false).map(user => user.id);
+    this.viewOnlyCollaboratorIds = viewOnlyIdsOf(users);
+  }
+
+  // Edit or View for someone the note is shared with (#138); see collaborator-access.ts.
+  canSetCollaboratorAccess(userId: number) {
+    return this.canManageCollaborators() && !this.collaboratorLoading && !this.isNoteOwner(userId)
+      && !this.binderForCollaborator(userId) && this.selectedCollaboratorIds.includes(userId)
+  }
+
+  collaboratorAccess(userId: number): CollaboratorAccess {
+    return this.viewOnlyCollaboratorIds.includes(userId) ? 'view' : 'edit'
+  }
+
+  accessSheetUser() {
+    return this.accessSheetUserId === null ? null : this.collaboratorUsers.find(user => user.id === this.accessSheetUserId) || null
+  }
+
+  collaboratorRowClick(userId: number, event: Event) {
+    if (!this.usesAccessSheet() || !this.canSetCollaboratorAccess(userId)) return
+    event.preventDefault()
+    this.accessSheetUserId = userId
+  }
+
+  async setCollaboratorAccess(userId: number, access: CollaboratorAccess, event?: Event) {
+    event?.preventDefault()
+    event?.stopPropagation()
+    this.accessSheetUserId = null
+    if (!this.canSetCollaboratorAccess(userId) || this.collaboratorAccess(userId) === access) return
+    const previousViewOnly = [...this.viewOnlyCollaboratorIds]
+    this.viewOnlyCollaboratorIds = access === 'view' ? [...previousViewOnly, userId] : previousViewOnly.filter(id => id !== userId)
+    await this.saveCollaboratorChange([...this.selectedCollaboratorIds], previousViewOnly)
+  }
+
+  async stopSharingCollaborator(userId: number) {
+    this.accessSheetUserId = null
+    if (this.selectedCollaboratorIds.includes(userId)) await this.toggleCollaborator(userId)
+  }
+
+  private async saveCollaboratorChange(previousSelectedIds: number[], previousViewOnlyIds: number[]) {
+    const noteId = this.collaboratorNote?.id
+    if (!noteId) return
+    this.isSavingCollaborators = true
+    this.collaboratorError = ''
+    try {
+      const collaborators = await this.notesService.updateCollaborators(noteId, this.selectedCollaboratorIds, this.viewOnlyCollaboratorIds)
+      if (this.activeNote) this.activeNote.collaborators = collaborators
+      if (this.collaboratorNote) this.collaboratorNote.collaborators = collaborators
+      this.setCollaboratorSelection(collaborators)
+    } catch (error: any) {
+      this.selectedCollaboratorIds = previousSelectedIds
+      this.viewOnlyCollaboratorIds = previousViewOnlyIds
+      this.collaboratorError = error?.error?.error || 'Could not update collaborators.'
+    } finally {
+      this.isSavingCollaborators = false
+    }
   }
   binderForCollaborator(userId: number) {
     return this.collaboratorSources.find(user => user.id === userId)?.sharedViaBinder;
@@ -2715,21 +2776,16 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   async toggleCollaborator(userId: number) {
     if (!this.canManageCollaborators() || this.collaboratorLoading || this.isSavingCollaborators || this.binderForCollaborator(userId)) return
+    const previousSelectedIds = [...this.selectedCollaboratorIds]
+    const previousViewOnlyIds = [...this.viewOnlyCollaboratorIds]
     if (this.isCollaboratorSelected(userId)) {
       this.selectedCollaboratorIds = this.selectedCollaboratorIds.filter(id => id !== userId)
+      this.viewOnlyCollaboratorIds = this.viewOnlyCollaboratorIds.filter(id => id !== userId)
     } else {
+      // Newly shared people can edit; the owner switches them to View.
       this.selectedCollaboratorIds = [...this.selectedCollaboratorIds, userId]
     }
-    // Auto-save
-    try {
-      const noteId = this.collaboratorNote?.id
-      if (!noteId) return
-      const collaborators = await this.notesService.updateCollaborators(noteId, this.selectedCollaboratorIds)
-      if (this.activeNote) this.activeNote.collaborators = collaborators
-      if (this.collaboratorNote) this.collaboratorNote.collaborators = collaborators
-    } catch (error: any) {
-      this.collaboratorError = error?.error?.error || 'Could not update collaborators.'
-    }
+    await this.saveCollaboratorChange(previousSelectedIds, previousViewOnlyIds)
   }
 
   async saveCollaborators(tooltipEl: HTMLDivElement) {
@@ -2739,7 +2795,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     try {
       const noteId = this.collaboratorNote?.id
       if (!noteId) return
-      const collaborators = await this.notesService.updateCollaborators(noteId, this.selectedCollaboratorIds)
+      const collaborators = await this.notesService.updateCollaborators(noteId, this.selectedCollaboratorIds, this.viewOnlyCollaboratorIds)
       if (this.activeNote) this.activeNote.collaborators = collaborators
       if (this.collaboratorNote) this.collaboratorNote.collaborators = collaborators
       this.Shared.closeTooltip(tooltipEl)

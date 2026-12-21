@@ -1358,12 +1358,12 @@ export class NotesService {
     this.load();
   }
 
-  async updateCollaborators(id: number, userIds: number[]) {
+  async updateCollaborators(id: number, userIds: number[], viewOnlyUserIds: number[] = []) {
     if (this.auth.isLocal) throw new Error('Connect to a server to share notes.');
     if (id !== -1) {
       const users = await firstValueFrom(this.http.put<ShareUserI[]>(
         `${this.apiUrl}/${id}/collaborators`,
-        { userIds, directUserIds:userIds },
+        { userIds, directUserIds:userIds, viewOnlyUserIds:viewOnlyUserIds.filter(userId => userIds.includes(userId)) },
         { headers: this.auth.authHeaders() }
       ));
       this.mergeCollaboratorsIntoList(id, users);

@@ -67,13 +67,18 @@ export interface ResourceChange {
   operation: 'upsert' | 'delete';
   payload: Record<string, unknown> | null;
 }
+export const VIEW_ONLY_ERROR = 'This note is view only.';
+
 // A rejected deletion contains no new note content to lose. Restore the
 // baseline and retain a conflict record instead of retrying it indefinitely.
 // Never discard queued edits merely because an older or temporarily
-// incompatible server returns 400/403/404.
-export function isPermanentRejection(outcome: Pick<MutationOutcome, 'ok' | 'status'>, operationType: string): boolean {
+// incompatible server returns 400/403/404; a view-only refusal says exactly
+// why, and retrying it can't succeed.
+export function isPermanentRejection(outcome: Pick<MutationOutcome, 'ok' | 'status'> & { error?: string }, operationType: string): boolean {
   // A view setting for a note that is gone or no longer shared has nowhere to go (#211).
   if (['note.delete', 'note.view-state'].includes(operationType) && !outcome.ok && [400, 403, 404].includes(Number(outcome.status))) return true;
+  // An edit to a note shared with this person as view only can never be saved (#138).
+  if (operationType === 'note.upsert' && !outcome.ok && Number(outcome.status) === 403 && outcome.error === VIEW_ONLY_ERROR) return true;
   // Neither does a reminder edit: the server only refuses one with 404 when
   // its note is gone or no longer shared, and the reminder went with it (#231).
   return operationType === 'reminder.upsert' && !outcome.ok && Number(outcome.status) === 404;

@@ -1738,3 +1738,40 @@
 @media (max-width: 599px) {
   .desktop-note-metadata { display: none; }
 }
+
+// A note shared with this person as view only (#138). Everything that changes
+// what the note says is hidden; pin, reminders, sharing, labels, binder,
+// More and Close stay. Saving keeps the stored content (persistNote).
+:host(.view-only) {
+  .icons {
+    .text-format-trigger, .color, .image, .attachment, .checklist-action, .archive, .unarchive, .undo { display: none; }
+  }
+  .mobile-bottom-bar .left-icons {
+    .image, .attachment, .format, .checklist-action, .color { display: none; }
+  }
+  .mobile-top-icons .history,
+  .cbox-move-icon, .cbox-cancel-icon, .cbox-ph-container, .checklist-menu-button,
+  .delete-image-btn, .attachment-remove { display: none; }
+  .note-body.ph { display: none; }
+  .cbox-icon { cursor: default; pointer-events: none; }
+  .note-title, .note-body, .cbox-note { cursor: text; caret-color: transparent; }
+
+  .view-only-pill {
+    align-items: center;
+    align-self: flex-start;
+    background: rgba(95, 99, 104, 0.12);
+    border-radius: 999px;
+    color: #5f6368;
+    display: inline-flex;
+    font: 500 12px/1 Roboto, Arial, sans-serif;
+    gap: 4px;
+    margin: 12px 16px 0;
+    padding: 5px 10px 5px 8px;
+    .material-symbols-outlined { font-size: 16px; }
+  }
+}
+
+:host-context(body:not(.light-theme)) .view-only-pill {
+  background: rgba(232, 234, 237, 0.12);
+  color: #bdc1c6;
+}

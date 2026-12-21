@@ -165,7 +165,7 @@
           [class.note-main--untitled]="!noteHasTitle && !noteIsLinkOnly" [class.has-note-pattern]="!!note.pattern && !hasRealBgImage(note.bgImage)"
           [ngStyle]="{'background-color':noteFill(note),'border-color':note.bgColor,'background-image' : noteBackground(note), '--hl': noteHighlight(note), 'color': noteTextColor(note)}">
           @if (note.ownerUserId && auth.currentUser?.id && note.ownerUserId !== auth.currentUser?.id) {
-            <div class="shared-indicator H pop" [attr.data-pop]="'accessibility.shared_by' | translate: { name: (note.ownerDisplayName || note.ownerUsername || ('notes.another_user' | translate)) }">
+            <div class="shared-indicator H pop" [attr.data-pop]="('accessibility.shared_by' | translate: { name: (note.ownerDisplayName || note.ownerUsername || ('notes.another_user' | translate)) }) + (note.viewOnly ? ' · ' + ('input.view_only' | translate) : '')">
               @if (note.ownerAvatarDataUrl) {
                 <img [src]="note.ownerAvatarDataUrl" [attr.alt]="'notes.owner_avatar' | translate">
               } @else {
@@ -175,6 +175,11 @@
               }
                @if (note.ownerOnline) {
                 <div class="mini-glyph online"></div>
+              }
+              @if (note.viewOnly) {
+                <div class="mini-glyph view-only" role="img" [attr.aria-label]="'input.view_only' | translate">
+                  <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                </div>
               }
             </div>
           }
@@ -498,10 +503,35 @@
   @if (!collaboratorUsers.length && !collaboratorError) {
     <div class="hint">{{ 'input.no_other_users_yet' | translate }}</div>
   }
+  @if (accessSheetUser(); as person) {
+    <div class="access-sheet" role="group" [attr.aria-label]="'input.access_for_value0' | translate: { value0: (person.displayName || person.username) }">
+      <button type="button" class="access-sheet-back" (click)="accessSheetUserId = null" [attr.aria-label]="'common.back' | translate">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        <span class="user-name">{{(person.displayName) || (person.username)}}</span>
+      </button>
+      <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="collaboratorAccess(person.id) === 'edit'"
+        [class.selected]="collaboratorAccess(person.id) === 'edit'" [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(person.id, 'edit', $event)">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+        <span class="access-option-text"><strong>{{ 'input.edit' | translate }}</strong><small>{{ 'input.can_change_the_note' | translate }}</small></span>
+        @if (collaboratorAccess(person.id) === 'edit') { <span class="material-symbols-outlined access-check" aria-hidden="true">check</span> }
+      </button>
+      <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="collaboratorAccess(person.id) === 'view'"
+        [class.selected]="collaboratorAccess(person.id) === 'view'" [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(person.id, 'view', $event)">
+        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+        <span class="access-option-text"><strong>{{ 'input.view' | translate }}</strong><small>{{ 'input.can_see_it_but_not_change_it' | translate }}</small></span>
+        @if (collaboratorAccess(person.id) === 'view') { <span class="material-symbols-outlined access-check" aria-hidden="true">check</span> }
+      </button>
+      <button type="button" class="access-option stop-sharing" [disabled]="isSavingCollaborators" (click)="stopSharingCollaborator(person.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">person_remove</span>
+        <span class="access-option-text"><strong>{{ 'input.stop_sharing' | translate }}</strong></span>
+      </button>
+    </div>
+  } @else {
   <div class="user-list">
     @for (user of collaboratorUsers; track user.id) {
       @let userIsOwner = isNoteOwner(user.id);
-      <label class="share-user" [class.readonly]="!canManageCollaborators() || userIsOwner" [class.is-owner]="userIsOwner">
+      <label class="share-user" [class.readonly]="!canManageCollaborators() || userIsOwner" [class.is-owner]="userIsOwner"
+        (click)="collaboratorRowClick(user.id, $event)">
         @if (userIsOwner) {
           <span class="owner-glyph" [attr.title]="'input.owner_of_this_note' | translate" [attr.aria-label]="'input.owner' | translate">
             <span class="material-symbols-outlined">workspace_premium</span>
@@ -525,9 +555,23 @@
         @if (userIsOwner) {
           <span class="owner-pill">{{ 'input.owner' | translate }}</span>
         }
+        @if (canSetCollaboratorAccess(user.id)) {
+          @if (usesAccessSheet()) {
+            <span class="access-chip">{{ (collaboratorAccess(user.id) === 'view' ? 'input.view' : 'input.edit') | translate }}
+              <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></span>
+          } @else {
+            <span class="access-toggle" role="radiogroup" [attr.aria-label]="'input.access_for_value0' | translate: { value0: (user.displayName || user.username) }">
+              <button type="button" role="radio" [attr.aria-checked]="collaboratorAccess(user.id) === 'edit'" [class.on]="collaboratorAccess(user.id) === 'edit'"
+                [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(user.id, 'edit', $event)">{{ 'input.edit' | translate }}</button>
+              <button type="button" role="radio" [attr.aria-checked]="collaboratorAccess(user.id) === 'view'" [class.on]="collaboratorAccess(user.id) === 'view'"
+                [disabled]="isSavingCollaborators" (click)="setCollaboratorAccess(user.id, 'view', $event)">{{ 'input.view' | translate }}</button>
+            </span>
+          }
+        }
       </label>
     }
   </div>
+  }
   @if (canManageCollaborators()) {
     <div class="actions">
       <button type="button" (click)="Shared.closeTooltip(collaboratorMenuTt)">{{ 'common.close' | translate }}</button>
@@ -543,7 +587,7 @@
                   <div class="cbox-container overview-cbox-row">
                     <div (touchstart)="overviewCheckboxTouchStart($event)" (touchend)="toggleOverviewCheckbox(note, cb, $event)"
                     (mousedown)="$event.stopPropagation()" (mouseup)="toggleOverviewCheckbox(note, cb, $event)" (click)="$event.stopPropagation()" [class.done]="cb.done"
-                    [class.overview-cbox-static]="preferences.value.tickChecklistFromOverview === false"
+                    [class.overview-cbox-static]="preferences.value.tickChecklistFromOverview === false || note.viewOnly"
                     [style.--overview-cbox-indent.px]="checkboxIndentPx(cb)"
                     class="cbox-icon"></div>
                     <div class="cbox-note-container min overview-cbox-note-container">
@@ -552,10 +596,12 @@
                         <div class="overview-cbox-content" [innerHTML]="cb.data"></div>
                       </div>
                     </div>
+                    @if (!note.viewOnly) {
                     <div (touchstart)="overviewCheckboxTouchStart($event)" (touchend)="removeOverviewCheckbox(note, cb, $event)"
                     (mousedown)="$event.stopPropagation()" (mouseup)="removeOverviewCheckbox(note, cb, $event)" (click)="$event.stopPropagation()"
                       class="cbox-cancel-icon min H">
                     </div>
+                    }
                   </div>
                 }
                 @if (cboxPreview.more) {
