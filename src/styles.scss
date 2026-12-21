@@ -886,7 +886,9 @@ app-navbar .user-pic-container:hover::after {
 }
 
 body:not(.light-theme) .icons-container .icons>div:not(.disabled)::after,
-body:not(.light-theme) .icons-container .icons>button.undo:not(:disabled)::after {
+body:not(.light-theme) .icons-container .icons>button.undo:not(:disabled)::after,
+body:not(.light-theme) .pin-icon::after,
+body:not(.light-theme) .access-mark::after {
   background-color: #bdc1c6;
 }
 
