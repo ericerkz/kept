@@ -1357,6 +1357,9 @@
     "login.create_one": [
       "src/app/components/auth/login/login.component.html"
     ],
+    "login.dismiss_paused_server_notice": [
+      "src/app/app.component.ts"
+    ],
     "login.don_t_have_an_account": [
       "src/app/components/auth/login/login.component.html"
     ],
@@ -1365,6 +1368,9 @@
     ],
     "login.loading_sign_in_options": [
       "src/app/components/auth/login/login.component.html"
+    ],
+    "login.manage_account": [
+      "src/app/app.component.ts"
     ],
     "login.new_here_continue_with_value0_to_create_your_account": [
       "src/app/components/auth/login/login.component.html"

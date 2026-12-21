@@ -30,11 +30,11 @@ const CapacitorApp = registerPlugin<CapacitorAppPlugin>('App');
       <router-outlet></router-outlet>
       @if (auth.cloudSuspensionNotice$ | async; as notice) {
         <aside class="subscription-notice" role="status">
-          <span>This server’s Kept Cloud plan has ended, so it’s paused.</span>
+          <span>{{ 'login.this_server_s_kept_cloud_plan_has_ended_so_it_s_paused' | translate }}</span>
           @if (notice.accountUrl) {
-            <a [href]="notice.accountUrl" target="_blank" rel="noopener noreferrer">Manage account</a>
+            <a [href]="notice.accountUrl" target="_blank" rel="noopener noreferrer">{{ 'login.manage_account' | translate }}</a>
           }
-          <button type="button" aria-label="Dismiss paused-server notice" (click)="auth.dismissCloudSuspensionNotice()">×</button>
+          <button type="button" [attr.aria-label]="'login.dismiss_paused_server_notice' | translate" (click)="auth.dismissCloudSuspensionNotice()">×</button>
         </aside>
       }
       <app-reminder-notification></app-reminder-notification>
