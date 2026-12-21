@@ -1503,6 +1503,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "El archivo supera el tamaño admitido.",
     "localmodelmanager.downloaded_file_is_empty": "El archivo descargado está vacío",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "Error al descargar el modelo (estado {{connection_responseCode}})",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "El modelo descargado no coincidía con el archivo esperado, así que se eliminó. Vuelve a descargarlo.",
     "localmodelmanager.unknown_download_error": "Error de descarga desconocido",
     "onboardingactivity.add_header": "+ Añadir cabecera",
     "onboardingactivity.advanced_allow_http_for_this_server": "Avanzado: permitir HTTP para este servidor",

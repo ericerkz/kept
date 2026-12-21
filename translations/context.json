@@ -4769,6 +4769,9 @@
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": [
       "java/xyz/keepitkept/app/models/LocalModelManager.kt:89"
     ],
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": [
+      "java/xyz/keepitkept/app/models/LocalModelManager.kt:146"
+    ],
     "localmodelmanager.unknown_download_error": [
       "java/xyz/keepitkept/app/models/LocalModelManager.kt:127"
     ],

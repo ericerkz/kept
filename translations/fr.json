@@ -1493,6 +1493,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "Le fichier dépasse la taille prise en charge.",
     "localmodelmanager.downloaded_file_is_empty": "Le fichier téléchargé est vide",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "Échec du téléchargement du modèle avec le statut {{connection_responseCode}}",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "Le modèle téléchargé ne correspondait pas au fichier attendu, il a donc été supprimé. Réessayez de le télécharger.",
     "localmodelmanager.unknown_download_error": "Erreur de téléchargement inconnue",
     "onboardingactivity.add_header": "+ Ajouter un en-tête",
     "onboardingactivity.advanced_allow_http_for_this_server": "Avancé : autoriser HTTP pour ce serveur",

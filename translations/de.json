@@ -1414,6 +1414,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "Die Datei überschreitet die unterstützte Größe.",
     "localmodelmanager.downloaded_file_is_empty": "Die heruntergeladene Datei ist leer",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "Modelldownload fehlgeschlagen. Status: {{connection_responseCode}}",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "Das heruntergeladene Modell stimmte nicht mit der erwarteten Datei überein und wurde gelöscht. Lade es erneut herunter.",
     "localmodelmanager.unknown_download_error": "Unbekannter Downloadfehler",
     "onboardingactivity.add_header": "+ Header hinzufügen",
     "onboardingactivity.advanced_allow_http_for_this_server": "Erweitert: HTTP für diesen Server erlauben",

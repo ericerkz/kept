@@ -1481,6 +1481,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "ファイルがサイズ上限を超えています。",
     "localmodelmanager.downloaded_file_is_empty": "ダウンロードしたファイルが空です",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "モデルのダウンロードに失敗しました。ステータス：{{connection_responseCode}}",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "ダウンロードしたモデルが想定のファイルと一致しなかったため、削除しました。もう一度ダウンロードしてください。",
     "localmodelmanager.unknown_download_error": "不明なダウンロードエラー",
     "onboardingactivity.add_header": "＋ ヘッダーを追加",
     "onboardingactivity.advanced_allow_http_for_this_server": "詳細設定：このサーバーへのHTTP接続を許可",

@@ -1515,6 +1515,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "Файл перевищує підтримуваний розмір.",
     "localmodelmanager.downloaded_file_is_empty": "Завантажений файл порожній",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "Не вдалося завантажити модель, статус {{connection_responseCode}}",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "Завантажена модель не збіглася з очікуваним файлом, тому її видалено. Спробуйте завантажити її ще раз.",
     "localmodelmanager.unknown_download_error": "Невідома помилка завантаження",
     "onboardingactivity.add_header": "+ Додати заголовок",
     "onboardingactivity.advanced_allow_http_for_this_server": "Додатково: дозволити HTTP для цього сервера",

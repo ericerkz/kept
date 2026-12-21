@@ -1525,6 +1525,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "Failas viršija palaikomą dydį.",
     "localmodelmanager.downloaded_file_is_empty": "Atsisiųstas failas yra tuščias",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "Nepavyko atsisiųsti modelio (būsena {{connection_responseCode}})",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "Atsisiųstas modelis neatitiko laukiamo failo, todėl buvo ištrintas. Pabandykite atsisiųsti dar kartą.",
     "localmodelmanager.unknown_download_error": "Nežinoma atsisiuntimo klaida",
     "onboardingactivity.add_header": "+ Pridėti antraštę",
     "onboardingactivity.advanced_allow_http_for_this_server": "Išplėstinis: leisti HTTP šiam serveriui",

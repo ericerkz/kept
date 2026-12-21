@@ -1430,6 +1430,7 @@
     "keptworkspacestore.the_file_exceeds_the_supported_size": "Plik przekracza obsługiwany rozmiar.",
     "localmodelmanager.downloaded_file_is_empty": "Pobrany plik jest pusty",
     "localmodelmanager.model_download_failed_with_status_connection_responsecode": "Pobieranie modelu nie powiodło się, status: {{connection_responseCode}}",
+    "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "Pobrany model nie zgadzał się z oczekiwanym plikiem, więc został usunięty. Spróbuj pobrać go ponownie.",
     "localmodelmanager.unknown_download_error": "Nieznany błąd pobierania",
     "onboardingactivity.add_header": "+ Dodaj nagłówek",
     "onboardingactivity.advanced_allow_http_for_this_server": "Zaawansowane: Zezwalaj na HTTP dla tego serwera",
