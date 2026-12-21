@@ -13,6 +13,10 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
       userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY(binderId,userId))`);
     await run('CREATE INDEX IF NOT EXISTS binder_members_user ON binder_members(userId,binderId)');
+    // Members can edit the binder's notes and add to it, or only view them (#138).
+    if (!(await all('PRAGMA table_info(binder_members)')).some(column => column.name === 'access')) {
+      await run(`ALTER TABLE binder_members ADD COLUMN access TEXT NOT NULL DEFAULT 'edit'`);
+    }
     await run(`CREATE TABLE IF NOT EXISTS binder_note_grants (
       binderId INTEGER NOT NULL REFERENCES binders(id) ON DELETE CASCADE,
       noteId INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
@@ -43,9 +47,15 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
     return !!await get(`SELECT b.id FROM binders b WHERE b.id=? AND (b.userId=? OR EXISTS
       (SELECT 1 FROM binder_members m WHERE m.binderId=b.id AND m.userId=?))`,[binderId,userId,userId]);
   }
+  // The owner and Edit members can add notes to a binder, remove them from it
+  // and move them to Trash. View members can only see them.
+  async function canContribute(binderId,userId) {
+    return !!await get(`SELECT b.id FROM binders b WHERE b.id=? AND (b.userId=? OR EXISTS
+      (SELECT 1 FROM binder_members m WHERE m.binderId=b.id AND m.userId=? AND m.access<>'view'))`,[binderId,userId,userId]);
+  }
   async function canTrash(noteId,userId) {
     const link=await get('SELECT binderId FROM binder_notes WHERE noteId=?',[noteId]);
-    return !!link?.binderId && await isMember(link.binderId,userId);
+    return !!link?.binderId && await canContribute(link.binderId,userId);
   }
   async function preserveBinder(noteId) {
     return !!(await get('SELECT explicit FROM binder_notes WHERE noteId=?',[noteId]))?.explicit;
@@ -68,6 +78,9 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
     }
     if (binderId!==null && (!Number.isSafeInteger(binderId) || binderId<=0 || !await isMember(binderId,userId))) {
       throw Object.assign(new Error('Binder not found.'),{status:404});
+    }
+    if (binderId!==null && !await canContribute(binderId,userId)) {
+      throw Object.assign(new Error('This binder is view only.'),{status:403});
     }
     // Only a note's owner may grant a new audience access to it.
     if (binderId!==null && binderId!==previous?.binderId && note.ownerUserId!==userId) {
@@ -99,11 +112,13 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
 
   async function rowsFor(userId) {
     const rows = await all(`SELECT b.id,b.userId,b.name,b.sortOrder,u.displayName AS ownerDisplayName,u.username AS ownerUsername,
-      (SELECT COUNT(*) FROM binder_members m WHERE m.binderId = b.id) AS memberCount
+      (SELECT COUNT(*) FROM binder_members m WHERE m.binderId = b.id) AS memberCount,
+      (SELECT m.access FROM binder_members m WHERE m.binderId = b.id AND m.userId = ?) AS memberAccess
       FROM binders b JOIN users u ON u.id = b.userId WHERE b.userId = ? OR EXISTS
-      (SELECT 1 FROM binder_members m WHERE m.binderId = b.id AND m.userId = ?)`, [userId,userId]);
-    return rows.map(({ownerDisplayName,ownerUsername,...row}) => row.userId === userId ? row : {
-      ...row,shared:true,ownerUserId:row.userId,ownerDisplayName,ownerUsername
+      (SELECT 1 FROM binder_members m WHERE m.binderId = b.id AND m.userId = ?)`, [userId,userId,userId]);
+    return rows.map(({ownerDisplayName,ownerUsername,memberAccess,...row}) => row.userId === userId ? row : {
+      ...row,shared:true,ownerUserId:row.userId,ownerDisplayName,ownerUsername,
+      ...(memberAccess === 'view' ? { viewOnly:true } : {})
     });
   }
 
@@ -165,7 +180,7 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
     return affected;
   }
 
-  async function replaceMembers(binder, userIds) {
+  async function replaceMembers(binder, userIds, viewOnlyUserIds) {
     if (!Array.isArray(userIds) || userIds.length > 1000 || userIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
       throw Object.assign(new Error('Choose valid people to share this binder with.'), { status:400 });
     }
@@ -174,11 +189,18 @@ function createBinderSharing({ run, get, all, appendSyncChange, serverLwwStamp, 
       throw Object.assign(new Error('A selected person is unavailable.'), { status:400 });
     }
     const previous = await memberIds(binder.id);
+    // New members can edit unless listed as view only. Older apps don't send
+    // the list, and keep each member's access as it was.
+    const previousAccess = new Map((await all('SELECT userId,access FROM binder_members WHERE binderId = ?', [binder.id])).map(row => [row.userId,row.access]));
+    const viewOnly = Array.isArray(viewOnlyUserIds) ? new Set(viewOnlyUserIds.map(Number)) : null;
     await run('DELETE FROM binder_members WHERE binderId = ?', [binder.id]);
-    for (const id of next) await run('INSERT INTO binder_members(binderId,userId) VALUES(?,?)', [binder.id,id]);
+    for (const id of next) {
+      const access = viewOnly ? (viewOnly.has(id) ? 'view' : 'edit') : (previousAccess.get(id) || 'edit');
+      await run('INSERT INTO binder_members(binderId,userId,access) VALUES(?,?,?)', [binder.id,id,access]);
+    }
     return [...new Set([...previous,...next,binder.userId])];
   }
 
-  return { init, fields, rowsFor, memberIds, reconcileNote, replaceMembers,move,canTrash,preserveBinder,rename,detach };
+  return { init, fields, rowsFor, memberIds, reconcileNote, replaceMembers,move,canTrash,canContribute,preserveBinder,rename,detach };
 }
 module.exports = { createBinderSharing };

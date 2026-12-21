@@ -5610,7 +5610,7 @@ export class InputComponent implements OnInit {
 
   private sharedBinderFromRoute(): NoteI['sharedBinder'] {
     const id=Number(this.router.url.match(/\/shared-binder\/(\d+)/)?.[1]);
-    const binder=this.Shared.sharedBinders.find(item=>item.id===id);
+    const binder=this.Shared.sharedBinders.find(item=>item.id===id && !item.viewOnly);
     return binder ? {id:binder.id,name:binder.name,ownerUserId:binder.ownerUserId!,ownerDisplayName:binder.ownerDisplayName || '',ownerUsername:binder.ownerUsername || ''} : undefined;
   }
 

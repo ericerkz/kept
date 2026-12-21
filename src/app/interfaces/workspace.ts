@@ -39,6 +39,8 @@ export interface CatalogItem {
   ownerDisplayName?: string;
   ownerUsername?: string;
   memberCount?: number;
+  // A binder shared with this person as view only (#138).
+  viewOnly?: boolean;
 }
 export interface NativeAction {
   actionId: string;

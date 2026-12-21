@@ -3526,10 +3526,16 @@ async function getAccessibleNote(noteId, userId) {
 }
 
 // Whether the person in the given note_collaborators row may only view the
-// note (#138). Owners, and people a shared binder gives the note to, can edit.
+// note (#138). Owners can always edit.
+// Whichever access is broader wins: a direct Edit share, or a binder this
+// person owns or is an Edit member of, lets them edit.
 function viewOnlySql(alias) {
-  return `CASE WHEN ${alias}.access = 'view' AND ${alias}.userId <> notes.ownerUserId
-    AND NOT EXISTS (SELECT 1 FROM binder_note_grants view_grant WHERE view_grant.noteId = notes.id AND view_grant.userId = ${alias}.userId)
+  return `CASE WHEN ${alias}.userId <> notes.ownerUserId
+    AND NOT (${alias}.directShare = 1 AND ${alias}.access <> 'view')
+    AND NOT EXISTS (SELECT 1 FROM binder_note_grants view_grant JOIN binders view_binder ON view_binder.id = view_grant.binderId
+      LEFT JOIN binder_members view_member ON view_member.binderId = view_grant.binderId AND view_member.userId = view_grant.userId
+      WHERE view_grant.noteId = notes.id AND view_grant.userId = ${alias}.userId
+        AND (view_binder.userId = view_grant.userId OR COALESCE(view_member.access, 'edit') <> 'view'))
     THEN 1 ELSE 0 END`;
 }
 
@@ -5306,7 +5312,7 @@ app.get('/api/binders', requireAuth, asyncRoute(async (req,res) => {
     if (req.query.includeSharing === '1') {
       // Edit-binder previews only expose this person's own sharing choices.
       // Send each profile once, even when it belongs to several binders.
-      result.memberships = await all(`SELECT m.binderId,m.userId FROM binder_members m
+      result.memberships = await all(`SELECT m.binderId,m.userId,m.access FROM binder_members m
         JOIN binders b ON b.id=m.binderId WHERE b.userId=? ORDER BY m.binderId,m.userId`,[req.user.id]);
       result.users = (await all(`SELECT u.* FROM users u WHERE EXISTS
         (SELECT 1 FROM binder_members m JOIN binders b ON b.id=m.binderId WHERE m.userId=u.id AND b.userId=?)
@@ -5323,8 +5329,9 @@ async function accessibleBinder(binderId,userId,ownerOnly = false) {
     ownerOnly ? [binderId,userId] : [binderId,userId,userId]);
 }
 async function binderMembers(binderId) {
-  return (await all(`SELECT u.* FROM users u JOIN binder_members m ON m.userId = u.id WHERE m.binderId = ?
-    ORDER BY u.displayName COLLATE NOCASE,u.username`, [binderId])).map(publicCollaborator);
+  return (await all(`SELECT u.*, m.access AS binderAccess FROM users u JOIN binder_members m ON m.userId = u.id WHERE m.binderId = ?
+    ORDER BY u.displayName COLLATE NOCASE,u.username`, [binderId]))
+    .map(user => ({ ...publicCollaborator(user), access: user.binderAccess === 'view' ? 'view' : 'edit' }));
 }
 async function publishBinderSharing(binder,recipients) {
   const notes = await all('SELECT id FROM notes WHERE (ownerUserId = ? AND lower(binder) = lower(?)) OR id IN (SELECT noteId FROM binder_notes WHERE binderId=?)', [binder.userId,binder.name,binder.id]);
@@ -5343,7 +5350,7 @@ app.get('/api/binders/:id/members', requireAuth, asyncRoute(async (req,res) => {
 app.put('/api/binders/:id/members', requireAuth, databaseRoute(async (req,res) => {
   const binder = await accessibleBinder(Number(req.params.id),req.user.id,true);
   if (!binder) return res.status(404).json({error:'Binder not found.'});
-  const recipients = await binderSharing.replaceMembers(binder,req.body.userIds);
+  const recipients = await binderSharing.replaceMembers(binder,req.body.userIds,req.body.viewOnlyUserIds);
   await publishBinderSharing(binder,recipients);
   res.json({ binder,members:await binderMembers(binder.id),canManage:true });
 }));

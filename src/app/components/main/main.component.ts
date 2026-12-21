@@ -189,6 +189,12 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
   showDeviceSyncInvite = false;
   private destroyed = false;
 
+  // The shared binder on screen, when it's shared with you as view only (#138).
+  viewOnlyBinder() {
+    const id = Number(this.router.url.match(/^\/shared-binder\/(\d+)/)?.[1]);
+    return id ? this.Shared.sharedBinders.find(binder => binder.id === id && binder.viewOnly) || null : null;
+  }
+
   constructor(
     public Shared: SharedService,
     public auth: AuthService,

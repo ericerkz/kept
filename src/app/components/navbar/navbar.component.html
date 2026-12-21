@@ -410,9 +410,11 @@
   }
   @if (canAddSelectionToSharedBinder) {
   @for (binder of Shared.sharedBinders; track binder.id) {
+    @if (!binder.viewOnly) {
     <button type="button" class="label-list" (click)="setSelectionSharedBinder(binder,binderMenuTt)">
       <span class="label-name">{{binder.name}} <small>{{binder.ownerDisplayName || binder.ownerUsername}}</small></span>
     </button>
+  }
   }
   }
 </div>

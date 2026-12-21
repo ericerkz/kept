@@ -485,9 +485,11 @@
   }
   @if (activeNote && (!activeNote.ownerUserId || activeNote.ownerUserId === auth.currentUser?.id)) {
     @for (binder of Shared.sharedBinders; track binder.id) {
+      @if (!binder.viewOnly) {
       <button type="button" class="label-list binder-choice" (click)="setSharedBinderFromMenu(binder,binderMenuTt)">
         <span class="label-name">{{binder.name}} <small>{{binder.ownerDisplayName || binder.ownerUsername}}</small></span>
       </button>
+    }
     }
   }
 </div>

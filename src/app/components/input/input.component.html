@@ -1078,9 +1078,11 @@
   }
   @if (!isSharedNoteForCurrentUser()) {
     @for (binder of Shared.sharedBinders; track binder.id) {
+      @if (!binder.viewOnly) {
       <button type="button" class="label-list binder-choice" (click)="selectSharedBinder(binder,binderMenuTt)">
         <span class="label-name">{{binder.name}} <small>{{binder.ownerDisplayName || binder.ownerUsername}}</small></span>
       </button>
+    }
     }
   }
 </div>

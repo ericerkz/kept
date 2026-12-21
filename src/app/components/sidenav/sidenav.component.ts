@@ -1,4 +1,5 @@
 import { uiText } from 'src/app/i18n/messages';
+import { CollaboratorAccess, usesCollaboratorAccessSheet } from 'src/app/utils/collaborator-access';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { SharedService } from 'src/app/services/shared.service';
@@ -51,6 +52,10 @@ export class NavComponent implements OnInit, OnDestroy {
   sharingInfo?: BinderSharingInfo;
   sharingUsers: ShareUserI[] = [];
   sharingSelectedIds: number[] = [];
+  // Members who can only view the binder's notes (#138); see collaborator-access.ts.
+  sharingViewOnlyIds: number[] = [];
+  sharingAccessUserId: number | null = null;
+  readonly usesAccessSheet = usesCollaboratorAccessSheet;
   private sharingRequest = 0;
   private labelCountsRequest = 0;
   private labelCountsPartition = '';
@@ -299,13 +304,14 @@ export class NavComponent implements OnInit, OnDestroy {
     if (this.auth.isLocal || this.sharingBusy) return;
     const request = ++this.sharingRequest;
     this.sharingOpener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    this.sharingOpen = true;this.sharingBusy = true;this.sharingError = '';this.sharingInfo = undefined;
+    this.sharingOpen = true;this.sharingBusy = true;this.sharingError = '';this.sharingInfo = undefined;this.sharingAccessUserId = null;
     setTimeout(() => document.querySelector<HTMLElement>('.binder-sharing-dialog')?.focus(),0);
     try {
       const info = receivedId === undefined ? await this.binders.sharingForName(name) : await this.binders.sharing(receivedId);
       const users = info.canManage ? await this.Shared.note.db.listShareUsers() : info.members;
       if (request !== this.sharingRequest) return;
       this.sharingInfo = info;this.sharingUsers = users;this.sharingSelectedIds = info.members.map(user => user.id);
+      this.sharingViewOnlyIds = info.members.filter(user => user.access === 'view').map(user => user.id);
     } catch (error: any) {
       if (request !== this.sharingRequest) return;
       this.sharingError = error?.status === 404 ? uiText('binder_sharing.update_server') : error?.error?.error || uiText('binder_sharing.load_failed');
@@ -329,13 +335,43 @@ export class NavComponent implements OnInit, OnDestroy {
   }
   toggleBinderMember(id: number) {
     if (this.sharingBusy || !this.sharingInfo?.canManage) return;
+    // New members can edit; the owner switches them to View.
+    if (this.sharingSelectedIds.includes(id)) this.sharingViewOnlyIds = this.sharingViewOnlyIds.filter(value => value !== id);
     this.sharingSelectedIds = this.sharingSelectedIds.includes(id) ? this.sharingSelectedIds.filter(value => value !== id) : [...this.sharingSelectedIds,id];
+  }
+  receivedViewOnly(binderId: number) {
+    return !!this.Shared.sharedBinders.find(binder => binder.id === binderId)?.viewOnly;
+  }
+  canSetMemberAccess(id: number) {
+    return !this.sharingBusy && !!this.sharingInfo?.canManage && this.sharingSelectedIds.includes(id);
+  }
+  memberAccess(id: number): CollaboratorAccess {
+    return this.sharingViewOnlyIds.includes(id) ? 'view' : 'edit';
+  }
+  setMemberAccess(id: number, access: CollaboratorAccess, event?: Event) {
+    event?.preventDefault();event?.stopPropagation();
+    this.sharingAccessUserId = null;
+    if (!this.canSetMemberAccess(id)) return;
+    this.sharingViewOnlyIds = access === 'view' ? [...new Set([...this.sharingViewOnlyIds,id])] : this.sharingViewOnlyIds.filter(value => value !== id);
+  }
+  sharingAccessUser() {
+    return this.sharingAccessUserId === null ? null : this.sharingUsers.find(user => user.id === this.sharingAccessUserId) || null;
+  }
+  // On touch screens, tapping a member opens their choices instead of removing them.
+  memberRowClick(id: number, event: Event) {
+    if (!this.usesAccessSheet() || !this.canSetMemberAccess(id)) return;
+    event.preventDefault();
+    this.sharingAccessUserId = id;
+  }
+  removeMember(id: number) {
+    this.sharingAccessUserId = null;
+    if (this.sharingSelectedIds.includes(id)) this.toggleBinderMember(id);
   }
   async saveBinderSharing() {
     if (this.sharingBusy || !this.sharingInfo?.canManage) return;
     this.sharingBusy = true;this.sharingSaving = true;this.sharingError = '';
     try {
-      this.sharingInfo = await this.binders.share(this.sharingInfo.binder.id,this.sharingSelectedIds);
+      this.sharingInfo = await this.binders.share(this.sharingInfo.binder.id,this.sharingSelectedIds,this.sharingViewOnlyIds);
       ++this.previewRequest;
       this.previewPartition=this.binders.sync.partition;
       this.sharingPreviews.set(this.sharingInfo.binder.name.toLowerCase(),this.sharingInfo.members);

@@ -1301,3 +1301,20 @@
     color: #202124;
   }
 */
+
+// In a binder shared with you as view only (#138), in place of "Take a note".
+.view-only-binder {
+  align-items: flex-start;
+  background: rgba(95, 99, 104, 0.12);
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #5f6368;
+  display: flex;
+  font: 400 14px/1.45 Roboto, Arial, sans-serif;
+  gap: 10px;
+  margin: 16px auto 24px;
+  max-width: 600px;
+  padding: 10px 14px;
+  .material-symbols-outlined { flex-shrink: 0; font-size: 20px; }
+}
+:host-context(body:not(.light-theme)) .view-only-binder { background: rgba(232, 234, 237, 0.08); color: #bdc1c6; }

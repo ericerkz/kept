@@ -106,8 +106,9 @@ export class BindersService {
   async sharing(id: number): Promise<BinderSharingInfo> {
     return firstValueFrom(this.http.get<BinderSharingInfo>(`${environment.apiUrl}/binders/${id}/members`,{headers:this.auth.authHeaders()}));
   }
-  async share(id: number,userIds: number[]): Promise<BinderSharingInfo> {
-    const result = await firstValueFrom(this.http.put<BinderSharingInfo>(`${environment.apiUrl}/binders/${id}/members`,{userIds},{headers:this.auth.authHeaders()}));
+  async share(id: number,userIds: number[],viewOnlyUserIds: number[] = []): Promise<BinderSharingInfo> {
+    const body = { userIds, viewOnlyUserIds: viewOnlyUserIds.filter(userId => userIds.includes(userId)) };
+    const result = await firstValueFrom(this.http.put<BinderSharingInfo>(`${environment.apiUrl}/binders/${id}/members`,body,{headers:this.auth.authHeaders()}));
     await this.sync.syncNow();await this.load();return result;
   }
   async leave(id: number) {

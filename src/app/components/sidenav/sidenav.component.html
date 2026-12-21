@@ -53,6 +53,9 @@
       <div class="item is-binder received-binder" routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }" [routerLink]="['/shared-binder', binder.id]" (click)="onNavItemClick()">
         <span class="material-pic material-symbols-outlined binder-row-icon" aria-hidden="true">folder_shared</span>
         <span class="text"><span>{{binder.name}}</span><small>{{binder.ownerDisplayName || binder.ownerUsername}}</small></span>
+        @if (binder.viewOnly) {
+          <span class="material-symbols-outlined binder-view-only" role="img" [attr.aria-label]="'input.view_only' | translate" [attr.title]="'input.view_only' | translate">visibility</span>
+        }
         <span class="label-abbr" aria-hidden="true">{{compactLabel(binder.name)}}</span>
         <button type="button" class="binder-people-button" [attr.aria-label]="'binder_sharing.people' | translate: { name: binder.name }"
           (click)="$event.stopPropagation(); openBinderSharing(binder.name,binder.id)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
@@ -272,11 +275,35 @@
       @if (sharingBusy) { <p role="status">{{ 'binder_sharing.working' | translate }}</p> }
       @if (sharingError) { <p class="error" role="alert">{{sharingError}}</p> }
       @if (sharingInfo; as info) {
-        @if (info.canManage) { <p>{{ 'binder_sharing.explanation' | translate }}</p> }
+        @if (info.canManage) { <p>{{ 'binder_sharing.explanation_access' | translate }}</p> }
+        @else if (receivedViewOnly(info.binder.id)) { <p>{{ 'binder_sharing.received_view_only' | translate: { owner: info.binder.ownerDisplayName || info.binder.ownerUsername || '' } }}</p> }
         @else { <p>{{ 'binder_sharing.received' | translate: { owner: info.binder.ownerDisplayName || info.binder.ownerUsername || '' } }}</p> }
+        @if (sharingAccessUser(); as person) {
+          <div class="access-sheet" role="group" [attr.aria-label]="'input.access_for_value0' | translate: { value0: (person.displayName || person.username) }">
+            <button type="button" class="access-sheet-back" (click)="sharingAccessUserId = null" [attr.aria-label]="'common.back' | translate">
+              <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span>{{person.displayName || person.username}}</span>
+            </button>
+            <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="memberAccess(person.id) === 'edit'"
+              [class.selected]="memberAccess(person.id) === 'edit'" (click)="setMemberAccess(person.id, 'edit', $event)">
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              <span class="access-option-text"><strong>{{ 'input.edit' | translate }}</strong><small>{{ 'binder_sharing.can_add_and_change_notes' | translate }}</small></span>
+              @if (memberAccess(person.id) === 'edit') { <span class="material-symbols-outlined" aria-hidden="true">check</span> }
+            </button>
+            <button type="button" class="access-option" role="menuitemradio" [attr.aria-checked]="memberAccess(person.id) === 'view'"
+              [class.selected]="memberAccess(person.id) === 'view'" (click)="setMemberAccess(person.id, 'view', $event)">
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+              <span class="access-option-text"><strong>{{ 'input.view' | translate }}</strong><small>{{ 'binder_sharing.can_see_notes_but_not_change_them' | translate }}</small></span>
+              @if (memberAccess(person.id) === 'view') { <span class="material-symbols-outlined" aria-hidden="true">check</span> }
+            </button>
+            <button type="button" class="access-option stop-sharing" (click)="removeMember(person.id)">
+              <span class="material-symbols-outlined" aria-hidden="true">person_remove</span>
+              <span class="access-option-text"><strong>{{ 'binder_sharing.remove_from_binder' | translate }}</strong></span>
+            </button>
+          </div>
+        } @else {
         <div class="binder-sharing-users">
           @for (user of sharingUsers; track user.id) {
-            <label>
+            <label (click)="memberRowClick(user.id, $event)">
               <input type="checkbox" [checked]="sharingSelectedIds.includes(user.id)" [disabled]="sharingBusy || !info.canManage" (change)="toggleBinderMember(user.id)">
               @if (user.avatarDataUrl) {
                 <img class="binder-sharing-avatar" [src]="user.avatarDataUrl" alt="">
@@ -285,11 +312,27 @@
                   <span class="head"><i></i></span>
                 </span>
               }
-              <span>{{user.displayName || user.username}}</span>
+              <span class="member-name">{{user.displayName || user.username}}</span>
+              @if (canSetMemberAccess(user.id)) {
+                @if (usesAccessSheet()) {
+                  <span class="access-chip">{{ (memberAccess(user.id) === 'view' ? 'input.view' : 'input.edit') | translate }}
+                    <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></span>
+                } @else {
+                  <span class="access-toggle" role="radiogroup" [attr.aria-label]="'input.access_for_value0' | translate: { value0: (user.displayName || user.username) }">
+                    <button type="button" role="radio" [attr.aria-checked]="memberAccess(user.id) === 'edit'" [class.on]="memberAccess(user.id) === 'edit'"
+                      (click)="setMemberAccess(user.id, 'edit', $event)">{{ 'input.edit' | translate }}</button>
+                    <button type="button" role="radio" [attr.aria-checked]="memberAccess(user.id) === 'view'" [class.on]="memberAccess(user.id) === 'view'"
+                      (click)="setMemberAccess(user.id, 'view', $event)">{{ 'input.view' | translate }}</button>
+                  </span>
+                }
+              } @else if (!info.canManage && user.access === 'view') {
+                <span class="access-chip">{{ 'input.view' | translate }}</span>
+              }
             </label>
           }
           @if (!sharingUsers.length && !sharingBusy) { <p>{{ 'input.no_other_users_yet' | translate }}</p> }
         </div>
+        }
       }
       <footer>
         <button type="button" [disabled]="sharingSaving" (click)="closeBinderSharing()">{{ 'common.cancel' | translate }}</button>

@@ -1457,6 +1457,39 @@
   .binder-share-button.is-shared { color: #1a73e8; }
 }
 
+// Edit or View for each binder member (#138): a toggle on the row with a
+// mouse; on touch screens a chip that opens their choices.
+.binder-sharing-dialog {
+  label .member-name { flex: 1; min-width: 0; }
+  .access-toggle {
+    border: 1px solid #5f6368; border-radius: 8px; display: inline-flex; flex-shrink: 0; overflow: hidden;
+    button { border: 0; border-radius: 0; color: #bdc1c6; font-size: 13px; font-weight: 500; min-height: 32px; padding: 4px 12px; }
+    button.on { background: rgba(138, 180, 248, 0.24); color: #d2e3fc; }
+  }
+  .access-chip { align-items: center; color: #bdc1c6; display: inline-flex; flex-shrink: 0; font-size: 13px; font-weight: 500; gap: 2px;
+    .material-symbols-outlined { font-size: 18px; } }
+  .binder-view-only { font-size: 16px; }
+  .access-sheet {
+    border-top: 1px solid #5f6368; display: flex; flex-direction: column;
+    button { align-items: center; border: 0; border-radius: 0; display: flex; gap: 14px; justify-content: flex-start; min-height: 52px; padding: 8px 4px; text-align: start; width: 100%; }
+    .access-sheet-back { border-bottom: 1px solid #5f6368; font-weight: 500; }
+    .access-option-text { display: flex; flex: 1; flex-direction: column; gap: 2px;
+      strong { font-weight: 500; } small { color: #bdc1c6; font-size: 12px; } }
+    .access-option.selected { background: rgba(138, 180, 248, 0.24); color: #d2e3fc; }
+    .stop-sharing { color: #f28b82; }
+  }
+}
+.binder-view-only { color: inherit; flex-shrink: 0; font-size: 16px; margin-inline: 4px; opacity: .75; }
+:host-context(.light-theme) .binder-sharing-dialog {
+  .access-toggle { border-color: #dadce0; button { color: #5f6368; } button.on { background: #e8f0fe; color: #1967d2; } }
+  .access-chip { color: #5f6368; }
+  .access-sheet { border-color: #dadce0;
+    .access-sheet-back { border-color: #dadce0; }
+    .access-option-text small { color: #5f6368; }
+    .access-option.selected { background: #e8f0fe; color: #1967d2; }
+    .stop-sharing { color: #d93025; } }
+}
+
 
 .label-modal-main .label-list .binder-edit-row,
 .label-modal-main .label-list .label-edit-row {

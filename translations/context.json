@@ -220,10 +220,16 @@
     "backgrounds.travel": [
       "shared/note-palette.json"
     ],
+    "binder_sharing.can_add_and_change_notes": [
+      "src/app/components/sidenav/sidenav.component.html"
+    ],
+    "binder_sharing.can_see_notes_but_not_change_them": [
+      "src/app/components/sidenav/sidenav.component.html"
+    ],
     "binder_sharing.delete_confirm": [
       "src/app/components/sidenav/sidenav.component.ts"
     ],
-    "binder_sharing.explanation": [
+    "binder_sharing.explanation_access": [
       "src/app/components/sidenav/sidenav.component.html"
     ],
     "binder_sharing.leave": [
@@ -248,6 +254,12 @@
     "binder_sharing.received": [
       "src/app/components/sidenav/sidenav.component.html"
     ],
+    "binder_sharing.received_view_only": [
+      "src/app/components/sidenav/sidenav.component.html"
+    ],
+    "binder_sharing.remove_from_binder": [
+      "src/app/components/sidenav/sidenav.component.html"
+    ],
     "binder_sharing.remove_note": [
       "src/app/components/input/input.component.html",
       "src/app/components/navbar/navbar.component.html",
@@ -265,6 +277,9 @@
     "binder_sharing.via": [
       "src/app/components/input/input.component.html",
       "src/app/components/notes/notes.component.html"
+    ],
+    "binder_sharing.view_only_banner": [
+      "src/app/components/main/main.component.html"
     ],
     "binder_sharing.working": [
       "src/app/components/sidenav/sidenav.component.html"

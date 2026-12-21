@@ -34,13 +34,23 @@
         </div>
         <div class="w-100 padding">
             <app-managed-notice-banner></app-managed-notice-banner>
-            <app-input class="desktop-placeholder-input"></app-input>
+            @if (viewOnlyBinder(); as binder) {
+              <!-- A binder shared with you as view only (#138): nothing can be added to it here. -->
+              <div class="view-only-binder" role="status">
+                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                <span>{{ 'binder_sharing.view_only_banner' | translate: { owner: (binder.ownerDisplayName || binder.ownerUsername || '') } }}</span>
+              </div>
+            } @else {
+              <app-input class="desktop-placeholder-input"></app-input>
+            }
             <app-notes></app-notes>
         </div>
     </div>
+    @if (!viewOnlyBinder()) {
     <button class="mobile-compose-fab" type="button" [attr.aria-label]="'main.new_note' | translate" (click)="openMobileComposer()">
       <span class="material-symbols-outlined">edit_note</span>
     </button>
+    }
     @if (smartCaptureEntryVisible()) {
       <button class="smart-capture-fab" type="button" [attr.aria-label]="'main.smart_capture' | translate" (click)="startSmartCapture()">
         <span class="material-symbols-outlined">mic</span>
