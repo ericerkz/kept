@@ -162,6 +162,27 @@ test('restore is opt-in, upload-bounded and enforces the destination storage quo
   }
 });
 
+test('with a setup token configured, restore needs the same token as creating the first account', { timeout: 20_000 }, async t => {
+  const setupToken = 'setup-token-for-restore';
+  const source = await startFixture();
+  const target = await startFixture({ env: { KEPT_ALLOW_RESTORE: '1', KEPT_SETUP_TOKEN: setupToken } });
+  const expired = await startFixture({ env: { KEPT_ALLOW_RESTORE: '1', KEPT_SETUP_TOKEN: setupToken,
+    KEPT_SETUP_TOKEN_EXPIRES_AT: new Date(Date.now() - 60_000).toISOString() } });
+  t.after(async () => { await Promise.all([source.close(), target.close(), expired.close()]); });
+  const token = await setup(source);
+  const backup = await (await api(source, '/admin/backup/now', { token, method: 'POST' })).json();
+  const bytes = Buffer.from(await (await api(source, `/admin/backup/download/${backup.filename}`, { token })).arrayBuffer());
+  for (const [fixture, headers] of [[target, {}], [target, { 'X-Kept-Setup-Token': 'wrong-token' }],
+    [expired, { 'X-Kept-Setup-Token': setupToken }]]) {
+    const response = await api(fixture, '/setup/restore', { body: upload(bytes, 'old.sqlite'), headers, status: 403 });
+    assert.match((await response.json()).error, /setup token/);
+    assert.equal((await (await api(fixture, '/setup/status')).json()).hasUsers, false);
+    assert.deepEqual(await fs.readdir(path.join(fixture.directory, 'backups')).catch(() => []), []);
+  }
+  await api(target, '/setup/restore', { body: upload(bytes, 'old.sqlite'), headers: { 'X-Kept-Setup-Token': setupToken } });
+  await api(target, '/auth/login', { body: owner });
+});
+
 test('failed database initialization rolls back the database and media', async t => {
   const fixture = await startFixture({ env: { KEPT_ALLOW_RESTORE: '1' } }); t.after(() => fixture.close());
   const bad = path.join(fixture.directory, 'bad.sqlite');

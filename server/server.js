@@ -135,6 +135,13 @@ function verifySetupToken(provided) {
   return crypto.timingSafeEqual(a, b);
 }
 
+// Both ways to finish setup, creating the first account and restoring a
+// backup, take the setup token when one is configured.
+const SETUP_TOKEN_REQUIRED = 'A valid setup token is required to complete initial setup.';
+function setupTokenAccepted(req) {
+  return !SETUP_TOKEN || verifySetupToken(req.get('X-Kept-Setup-Token'));
+}
+
 function verifyMetricsToken(provided) {
   if (!METRICS_TOKEN || !provided) return false;
   const a = Buffer.from(String(provided));
@@ -4244,9 +4251,7 @@ app.post('/api/setup/admin', setupLimiter, asyncRoute(async (req, res) => {
   // up) rather than by whoever reaches the instance's URL first. Ordinary
   // self-hosting without this env var is unaffected. The token is never
   // logged, and is useless again the moment row.count > 0 above.
-  if (SETUP_TOKEN && !verifySetupToken(req.get('X-Kept-Setup-Token'))) {
-    return res.status(403).json({ error: 'A valid setup token is required to complete initial setup.' });
-  }
+  if (!setupTokenAccepted(req)) return res.status(403).json({ error: SETUP_TOKEN_REQUIRED });
 
   const { totpSecret, totpToken, ...userData } = req.body;
   let backupCodes = null;
@@ -4273,6 +4278,7 @@ app.post('/api/setup/restore', setupLimiter, asyncRoute(async (req, res, next) =
   // exclusive database lock in case account setup raced the upload.
   if (process.env.KEPT_ALLOW_RESTORE !== '1') return res.status(403).json({ error: 'Restore is disabled. Set KEPT_ALLOW_RESTORE=1 on the server to enable.' });
   if ((await get('SELECT COUNT(*) AS count FROM users')).count > 0) return res.status(403).json({ error: 'Initial setup already complete.' });
+  if (!setupTokenAccepted(req)) return res.status(403).json({ error: SETUP_TOKEN_REQUIRED });
   if (restoreInProgress) return res.status(409).json({ error: 'Another restore is already in progress.' });
   fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
   restoreInProgress = true;
@@ -4294,6 +4300,8 @@ app.post('/api/setup/restore', setupLimiter, asyncRoute(async (req, res, next) =
     replacements = await fullBackup.stageReplacements({ stage, dbPath, uploadDir, attachmentDir, vapidPath, ...prepared });
     await withDatabaseExclusive(async setConnection => {
       if ((await get('SELECT COUNT(*) AS count FROM users')).count > 0) throw Object.assign(new Error('Initial setup already complete.'), { status: 403 });
+      // A token can expire during a long upload.
+      if (!setupTokenAccepted(req)) throw Object.assign(new Error(SETUP_TOKEN_REQUIRED), { status: 403 });
       await new Promise((resolve, reject) => db.close(error => error ? reject(error) : resolve()));
       const previousVapidKeys = vapidKeys;
       try {
