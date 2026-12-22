@@ -9,9 +9,9 @@ interface KeptAppIconPlugin { setIcon(options: { name: KeptAppIconName }): Promi
 const KeptAppIcon = registerPlugin<KeptAppIconPlugin>('KeptAppIcon');
 
 const BORING = '/assets/images/boring';
-const SWAPPED = ['href', 'media', 'type', 'sizes'];
+const SWAPPED = ['href', 'type'];
 const original = new Map<HTMLLinkElement, (string | null)[]>();
-let added: HTMLLinkElement[] = [];
+let themeWatcher: MutationObserver | null = null;
 let nativeIcon: KeptAppIconName | null = null;
 
 export function applyBrandIcons(boring: boolean, doc: Document = document) {
@@ -20,32 +20,29 @@ export function applyBrandIcons(boring: boolean, doc: Document = document) {
 }
 
 function applyBrowserIcons(boring: boolean, doc: Document) {
-  const links = Array.from(doc.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]'))
-    .filter(link => !added.includes(link));
+  const links = Array.from(doc.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]'));
   for (const link of links) {
     if (!original.has(link)) original.set(link, SWAPPED.map(name => link.getAttribute(name)));
-  }
-  added.forEach(link => link.remove());
-  added = [];
-  for (const link of links) {
     original.get(link)!.forEach((value, i) => value === null ? link.removeAttribute(SWAPPED[i]) : link.setAttribute(SWAPPED[i], value));
     if (!boring) continue;
     if (link.rel === 'manifest') link.setAttribute('href', '/assets/boring.webmanifest');
     else if (link.rel === 'apple-touch-icon') {
       link.setAttribute('href', `${BORING}/kept-icon-yellow-${link.getAttribute('sizes') === '512x512' ? 512 : 180}.png`);
-    } else {
-      // The tab icon follows the system's appearance, like the browser around it.
-      link.setAttribute('href', `${BORING}/favicon-yellow-32.png`);
-      link.setAttribute('type', 'image/png');
-      link.setAttribute('media', '(prefers-color-scheme: light)');
-      const dark = doc.createElement('link');
-      dark.rel = 'icon';
-      dark.type = 'image/png';
-      dark.setAttribute('href', `${BORING}/favicon-dark-32.png`);
-      dark.setAttribute('media', '(prefers-color-scheme: dark)');
-      link.after(dark);
-      added.push(dark);
-    }
+    } else link.setAttribute('type', 'image/png');
+  }
+  themeWatcher?.disconnect();
+  themeWatcher = null;
+  if (!boring) return;
+  // The tab icon follows Kept's light or dark theme.
+  const tabIcons = links.filter(link => link.rel === 'icon');
+  const showTheme = () => {
+    const href = `${BORING}/favicon-${doc.body?.classList.contains('light-theme') ? 'yellow' : 'dark'}-32.png`;
+    tabIcons.forEach(link => { if (link.getAttribute('href') !== href) link.setAttribute('href', href); });
+  };
+  showTheme();
+  if (doc.body && typeof MutationObserver !== 'undefined') {
+    themeWatcher = new MutationObserver(showTheme);
+    themeWatcher.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
   }
 }
 

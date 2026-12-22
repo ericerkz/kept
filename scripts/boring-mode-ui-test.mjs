@@ -79,20 +79,24 @@ try {
     assert.equal(await page.locator('app-navbar .first-col .text').count(), 0, 'the lockup carries the name, so the "Kept" text goes');
     const box = await header.filter({ visible: true }).boundingBox();
     assert.ok(box.height >= 40 && box.height <= 50 && box.width > box.height * 2, `header lockup is ${box.width}x${box.height}`);
-    // Switching theme switches the lockup.
-    await page.evaluate(() => document.body.classList.toggle('light-theme'));
-    assert.deepEqual(await visibleSrc(header), [`kept-lockup-${current === 'light' ? 'dark' : 'light'}.svg`]);
-    await page.evaluate(() => document.body.classList.toggle('light-theme'));
-
-    assert.deepEqual((await icons(page)).sort(), [
+    const boringIcons = favicon => [
       'apple-touch-icon /assets/images/boring/kept-icon-yellow-180.png',
       'apple-touch-icon /assets/images/boring/kept-icon-yellow-180.png',
       'apple-touch-icon /assets/images/boring/kept-icon-yellow-512.png',
-      'icon /assets/images/boring/favicon-dark-32.png (prefers-color-scheme: dark)',
-      'icon /assets/images/boring/favicon-yellow-32.png (prefers-color-scheme: light)',
+      `icon /assets/images/boring/favicon-${favicon}-32.png`,
       'manifest /assets/boring.webmanifest',
-    ]);
-    for (const path of ['/assets/boring.webmanifest', '/assets/images/boring/favicon-yellow-32.png', '/assets/images/boring/kept-icon-yellow-512.png', '/assets/images/boring/kept-lockup-dark.svg']) {
+    ];
+    const tabIcon = theme => theme === 'light' ? 'yellow' : 'dark';
+    assert.deepEqual((await icons(page)).sort(), boringIcons(tabIcon(current)), "the tab icon matches Kept's theme");
+    // Switching theme switches the lockup and the tab icon.
+    const other = current === 'light' ? 'dark' : 'light';
+    await page.evaluate(() => document.body.classList.toggle('light-theme'));
+    assert.deepEqual(await visibleSrc(header), [`kept-lockup-${other}.svg`]);
+    await page.waitForFunction(href => document.querySelector('link[rel="icon"]').getAttribute('href') === href, `/assets/images/boring/favicon-${tabIcon(other)}-32.png`);
+    assert.deepEqual((await icons(page)).sort(), boringIcons(tabIcon(other)));
+    await page.evaluate(() => document.body.classList.toggle('light-theme'));
+    await page.waitForFunction(href => document.querySelector('link[rel="icon"]').getAttribute('href') === href, `/assets/images/boring/favicon-${tabIcon(current)}-32.png`);
+    for (const path of ['/assets/boring.webmanifest', '/assets/images/boring/favicon-yellow-32.png', '/assets/images/boring/favicon-dark-32.png', '/assets/images/boring/kept-icon-yellow-512.png', '/assets/images/boring/kept-lockup-dark.svg']) {
       assert.equal((await page.request.get(fixture.origin + path)).status(), 200, path);
     }
 
