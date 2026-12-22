@@ -72,6 +72,16 @@ try {
     assert.ok(originalIcons.some(icon => icon.startsWith('icon /favicon.ico')));
 
     await setBoring(page, true);
+    // The settings pages swap their mascot too, straight away.
+    for (const path of ['/settings', '/users']) {
+      if (path !== '/settings') await page.goto(fixture.origin + path, { waitUntil: 'domcontentloaded' });
+      const brand = page.locator('.brand-row img');
+      await brand.first().waitFor();
+      assert.deepEqual(await visibleSrc(brand), [`kept-lockup-${await theme(page)}.svg`], `${path} shows the lockup`);
+      assert.equal(await page.locator('.brand-row span').count(), 0, `${path} drops the separate "Kept" text`);
+      const brandBox = await brand.filter({ visible: true }).boundingBox();
+      assert.ok(brandBox.height >= 44 && brandBox.width > brandBox.height * 2, `${path} lockup is ${brandBox.width}x${brandBox.height}`);
+    }
     await page.goto(fixture.origin, { waitUntil: 'domcontentloaded' });
     await header.first().waitFor();
     const current = await theme(page);

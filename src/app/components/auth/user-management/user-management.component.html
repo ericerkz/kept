@@ -3,8 +3,13 @@
 
     <div class="management-header">
       <div class="brand-row">
-        <img src="./assets/images/keep2x.fw.png" alt="Kept" width="49">
-        <span>Kept</span>
+        @if ((preferences.preferences$ | async)?.boringMode) {
+          <img class="kept-lockup kept-lockup-light" src="./assets/images/boring/kept-lockup-light.svg" alt="Kept">
+          <img class="kept-lockup kept-lockup-dark" src="./assets/images/boring/kept-lockup-dark.svg" alt="Kept">
+        } @else {
+          <img src="./assets/images/keep2x.fw.png" alt="Kept" width="49">
+          <span>Kept</span>
+        }
       </div>
       <a routerLink="/">{{ 'settings.back_to_notes' | translate }}</a>
     </div>

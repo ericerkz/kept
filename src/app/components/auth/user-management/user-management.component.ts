@@ -15,6 +15,7 @@ import { ManagedHostingService, ManagedHostingInfo } from 'src/app/services/mana
 import { environment } from 'src/environments/environment';
 import { TimepickerUI, type ConfirmEventData } from 'timepicker-ui';
 import { ServerBackupService } from 'src/app/services/server-backup.service';
+import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 
 
 @Component({
@@ -108,7 +109,8 @@ export class UserManagementComponent implements OnInit {
     private zone: NgZone,
     private http: HttpClient,
     private managedHostingService: ManagedHostingService,
-    private serverBackup: ServerBackupService
+    private serverBackup: ServerBackupService,
+    public preferences: UserPreferencesService
   ) { }
 
   async loadManagedHosting() {
