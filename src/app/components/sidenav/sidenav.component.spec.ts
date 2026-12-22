@@ -32,6 +32,7 @@ describe('Sidebar active Binder and Label', () => {
           { path: 'label/:name/child', component: RouteTargetComponent }
         ]),
         { provide: SharedService, useValue: {
+          drawerMenuOpen: new BehaviorSubject(false),
           initPwa: () => {},
           binder: { list: binders.map(name => ({ name })) },
           sharedBinders: [],
