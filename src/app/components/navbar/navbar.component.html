@@ -33,9 +33,14 @@
       <div class="pic-container H" [class.menu-open]="Shared.drawerMenuOpen | async" (click)="closeSideBar()">
         <img src="./assets/images/svg/menu.svg" class="menu-icon" [attr.alt]="'navbar.menu' | translate">
       </div>
-      <div class="keep-img" (click)="onLogoClick($event)" style="cursor: pointer; position: relative;">
-        <img src="./assets/images/keep2x.fw.png" width="49"
-          srcset="./assets/images/keep2x.fw.png 1x, ./assets/images/keep2x.fw.png 2x" [attr.alt]="'navbar.keep' | translate">
+      <div class="keep-img" [class.boring]="(preferences.preferences$ | async)?.boringMode" (click)="onLogoClick($event)" style="cursor: pointer; position: relative;">
+        @if ((preferences.preferences$ | async)?.boringMode) {
+          <img class="kept-lockup kept-lockup-light" src="./assets/images/boring/kept-lockup-light.svg" alt="Kept">
+          <img class="kept-lockup kept-lockup-dark" src="./assets/images/boring/kept-lockup-dark.svg" alt="Kept">
+        } @else {
+          <img src="./assets/images/keep2x.fw.png" width="49"
+            srcset="./assets/images/keep2x.fw.png 1x, ./assets/images/keep2x.fw.png 2x" [attr.alt]="'navbar.keep' | translate">
+        }
         @if (showEasterEgg) {
           <div class="rpg-speech">
             <div class="rpg-content">
@@ -45,9 +50,11 @@
           </div>
         }
       </div>
-        <div (click)="onLogoClick($event)" style="cursor: pointer;">
-          <span class="text">Kept</span>
-        </div>
+        @if (!(preferences.preferences$ | async)?.boringMode) {
+          <div (click)="onLogoClick($event)" style="cursor: pointer;">
+            <span class="text">Kept</span>
+          </div>
+        }
       </div>
       <div class="sec-col">
         <div class="search-area">

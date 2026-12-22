@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { AuthService } from 'src/app/services/auth.service';
 import { isNativePhonePlatform } from 'src/app/utils/platform';
 import { BindersService, BinderSharingInfo } from 'src/app/services/binders.service';
+import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ShareUserI } from 'src/app/interfaces/users';
 
 @Component({
@@ -75,7 +76,8 @@ export class NavComponent implements OnInit, OnDestroy {
   private sharingOpener?: HTMLElement;
   get binderCount() { return this.Shared.binder.list.length + this.Shared.sharedBinders.length; }
 
-  constructor(public Shared: SharedService, public router: Router, public auth: AuthService, private binders: BindersService) {
+  constructor(public Shared: SharedService, public router: Router, public auth: AuthService, private binders: BindersService,
+    public preferences: UserPreferencesService) {
     this.Shared.initPwa();
   }
 

@@ -14,6 +14,7 @@ function preferences(auth) {
   }).outputText, { exports, localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) }, require(name) {
     if (name === '@angular/core') return { Injectable: () => value => value };
     if (name === 'rxjs') return { BehaviorSubject };
+    if (name === '../utils/brand-icons') return { applyBrandIcons: () => {} };
     return {};
   } });
   return new exports.UserPreferencesService(auth);

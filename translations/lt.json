@@ -1003,6 +1003,8 @@
     "settings.markdown": "Markdown",
     "settings.markdown_zip_export_complete": "Markdown ZIP eksportas baigtas.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Atitikti šio įrenginio šviesiąją arba tamsiąją išvaizdą. Naudojant temos jungiklį, ši parinktis išjungiama.",
+    "settings.im_boring": "Nuobodus režimas",
+    "settings.replace_kepts_mascot_with_a_minimalist_icon": "Pakeisti Kept talismaną minimalistine piktograma.",
     "settings.microphone": "Mikrofonas",
     "settings.move_completed_checklist_items_to_bottom": "Perkelti atliktus kontrolinio sąrašo punktus į apačią",
     "settings.move_my_notes_to_a_server": "Perkelti mano užrašus į serverį",

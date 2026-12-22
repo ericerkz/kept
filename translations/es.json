@@ -986,6 +986,8 @@
     "settings.markdown": "Markdown",
     "settings.markdown_zip_export_complete": "Exportación ZIP de Markdown completada.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Usa el aspecto claro u oscuro de este dispositivo. Si usas el selector de tema, se desactiva.",
+    "settings.im_boring": "Prefiero lo aburrido",
+    "settings.replace_kepts_mascot_with_a_minimalist_icon": "Cambia la mascota de Kept por un icono minimalista.",
     "settings.microphone": "Micrófono",
     "settings.move_completed_checklist_items_to_bottom": "Mover los elementos completados al final de la lista",
     "settings.move_my_notes_to_a_server": "Mover mis notas a un servidor",

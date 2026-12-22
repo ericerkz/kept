@@ -26,6 +26,7 @@
     "test:smart-capture-reminder-sync": "node --test server/smart-capture-reminder-sync.test.js",
     "test:view-only-banner:ui": "node scripts/view-only-banner-layout-test.mjs",
     "test:binder-sharing-backdrop:ui": "node scripts/binder-sharing-backdrop-ui-test.mjs",
+    "test:boring-mode:ui": "node scripts/boring-mode-ui-test.mjs",
     "test:session-renewal": "node --test server/session-renewal.test.js server/browser-session.test.js",
     "test:default-note-color": "node --test scripts/default-note-color.test.cjs server/default-note-color.test.js server/legacy-note-colour.test.js",
     "test:bulk-trash": "node --test scripts/bulk-trash.test.cjs",

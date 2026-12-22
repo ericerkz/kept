@@ -439,6 +439,18 @@
 
         <div class="preference-row">
           <div class="preference-info">
+            <span class="preference-label">{{ 'settings.im_boring' | translate }}</span>
+            <span class="preference-desc">{{ 'settings.replace_kepts_mascot_with_a_minimalist_icon' | translate }}</span>
+          </div>
+          <label class="toggle-label">
+            <input type="checkbox" [attr.aria-label]="'settings.im_boring' | translate"
+              [checked]="boringMode" (change)="toggleBoringMode($event)">
+            <span class="toggle-text">{{(boringMode) ? ('common.enabled' | translate) : ('common.disabled' | translate)}}</span>
+          </label>
+        </div>
+
+        <div class="preference-row">
+          <div class="preference-info">
             <span class="preference-label">{{ 'settings.default_note_colour' | translate }}</span>
             <span class="preference-desc">{{ 'settings.default_note_colour_description' | translate }}</span>
           </div>

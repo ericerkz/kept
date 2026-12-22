@@ -20,6 +20,7 @@ function device(saved) {
       require(name) {
         if (name === '@angular/core') return { Injectable: () => value => value };
         if (name === 'rxjs') return { BehaviorSubject };
+        if (name === '../utils/brand-icons') return { applyBrandIcons: () => {} };
         return {};
       } });
     return new exports.UserPreferencesService(auth);

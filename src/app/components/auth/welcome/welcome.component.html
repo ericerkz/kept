@@ -1,8 +1,13 @@
 <main class="auth-page welcome-page">
   <section class="auth-panel welcome-panel" aria-labelledby="welcome-title" [attr.aria-busy]="busy">
     <div class="brand-row welcome-brand" aria-label="Kept">
-      <img class="brand-mascot" src="assets/images/keep2x.fw.png" alt="" width="64" height="77">
-      <img class="brand-wordmark" src="assets/images/keep2x_Text.png" alt="Kept" width="112" height="67">
+      @if ((preferences.preferences$ | async)?.boringMode) {
+        <img class="kept-lockup kept-lockup-light" src="assets/images/boring/kept-lockup-light.svg" alt="Kept">
+        <img class="kept-lockup kept-lockup-dark" src="assets/images/boring/kept-lockup-dark.svg" alt="Kept">
+      } @else {
+        <img class="brand-mascot" src="assets/images/keep2x.fw.png" alt="" width="64" height="77">
+        <img class="brand-wordmark" src="assets/images/keep2x_Text.png" alt="Kept" width="112" height="67">
+      }
     </div>
 
     <h1 id="welcome-title">{{ 'welcome.your_notes_your_way' | translate }}</h1>

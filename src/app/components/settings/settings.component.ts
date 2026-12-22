@@ -354,6 +354,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
     return this.saveAccountDisplay('moveCompletedChecklistItemsToBottom', event);
   }
 
+  get boringMode() { return this.preferences.value.boringMode; }
+
+  toggleBoringMode(event: Event) {
+    this.preferences.update({ boringMode: (event.target as HTMLInputElement).checked });
+  }
+
   get tickChecklistFromOverview() { return this.preferences.value.tickChecklistFromOverview; }
 
   toggleTickChecklistFromOverview(event: Event) {

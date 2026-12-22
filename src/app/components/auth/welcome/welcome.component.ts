@@ -3,6 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { WorkspaceService } from '../../../services/workspace.service';
+import { UserPreferencesService } from '../../../services/user-preferences.service';
 
 // Native apps supply availability and the checkout flow; welcome-screen
 // presentation and wording are shared across iOS and Android.
@@ -32,7 +33,7 @@ export class WelcomeComponent implements OnInit {
   busy = false;
   error = '';
   managedHostingOffering: ManagedHostingOffering | null = null;
-  constructor(public workspace: WorkspaceService, private router: Router) {}
+  constructor(public workspace: WorkspaceService, private router: Router, public preferences: UserPreferencesService) {}
 
   get cloudOptionLabelledBy() {
     return 'cloud-option-title'

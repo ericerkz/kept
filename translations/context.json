@@ -2967,6 +2967,12 @@
     "settings.follow_system_appearance": [
       "src/app/components/settings/settings.component.html"
     ],
+    "settings.im_boring": [
+      "src/app/components/settings/settings.component.html"
+    ],
+    "settings.replace_kepts_mascot_with_a_minimalist_icon": [
+      "src/app/components/settings/settings.component.html"
+    ],
     "settings.from_appleid_apple_com": [
       "src/app/components/settings/settings.component.html"
     ],

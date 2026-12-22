@@ -80,6 +80,13 @@
           margin-top: 3.5px;
         }
 
+        .kept-lockup {
+          height: 46px;
+          margin: 2px 0 0 4px;
+
+          @media (max-width: 800px) { height: 36px; }
+        }
+
         .rpg-speech {
           position: absolute;
           top: 55px;

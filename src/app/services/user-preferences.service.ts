@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AuthService } from './auth.service';
 import type { UserI } from '../interfaces/users';
+import { applyBrandIcons } from '../utils/brand-icons';
 
 export type NotePreviewTextSize = 'compact' | 'default' | 'large' | 'extra-large' | 'huge';
 export const NOTE_PREVIEW_TEXT_SIZES: readonly NotePreviewTextSize[] = ['compact', 'default', 'large', 'extra-large', 'huge'];
@@ -15,6 +16,8 @@ export interface UserPreferences {
   notePreviewTextSize: NotePreviewTextSize;
   showPastReminders: boolean;
   defaultNoteColor: string;
+  // "I'm boring": the minimalist icon instead of the mascot, on this device.
+  boringMode: boolean;
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -25,6 +28,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   notePreviewTextSize: 'default',
   showPastReminders: false,
   defaultNoteColor: '',
+  boringMode: false,
 };
 
 // Saved on the account when the server supports it (newer servers send them
@@ -41,6 +45,10 @@ export class UserPreferencesService {
   private loadedServerPreferenceToken = '';
 
   constructor(private auth: AuthService) {
+    let boring: boolean | undefined;
+    this.preferences$.subscribe(value => {
+      if (value.boringMode !== boring) applyBrandIcons(boring = value.boringMode);
+    });
     this.auth.accessChanges$.subscribe(user => {
       if (this.auth.isLocal) { this.preferences$.next(this.load()); this.apply({ showPastReminders: this.auth.workspace.local?.preferences.showPastReminders === true, defaultNoteColor: this.auth.workspace.local?.preferences.defaultNoteColor || '' }); return; }
       if (!user) {
@@ -132,6 +140,7 @@ export class UserPreferencesService {
         notePreviewTextSize: this.normalizeNotePreviewTextSize(parsed.notePreviewTextSize),
         showPastReminders: parsed.showPastReminders === true,
         defaultNoteColor: '',
+        boringMode: parsed.boringMode === true,
       };
     } catch {
       return { ...DEFAULT_PREFERENCES };

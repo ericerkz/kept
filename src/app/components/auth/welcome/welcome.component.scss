@@ -75,6 +75,7 @@
 
   .brand-mascot { height: auto; width: 52px; }
   .brand-wordmark { height: auto; width: 100px; }
+  .kept-lockup { height: 56px; width: auto; }
 }
 
 h1 {
@@ -189,6 +190,7 @@ h1 {
     gap: 16px;
     margin-bottom: 12px;
     .brand-mascot { width: 48px; }
+    .kept-lockup { height: 48px; }
   }
   h1 { font-size: 24px; margin-bottom: 6px; }
   .welcome-intro { font-size: 15px; line-height: 1.35; margin-bottom: 14px; }
@@ -226,6 +228,7 @@ h1 {
     margin-bottom: 8px;
     .brand-mascot { width: 36px; }
     .brand-wordmark { width: 80px; }
+    .kept-lockup { height: 38px; }
   }
   h1 { font-size: 22px; }
   .welcome-intro { font-size: 14px; margin-bottom: 12px; }

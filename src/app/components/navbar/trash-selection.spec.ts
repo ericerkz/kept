@@ -13,6 +13,7 @@ import { AuthService } from '../../services/auth.service';
 import { OfflineSyncService } from '../../services/offline-sync.service';
 import { NotesService } from '../../services/notes.service';
 import { UiTextPipe } from '../../i18n/ui-text.pipe';
+import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 
 describe('Trash selection deletion', () => {
   let shared: any;
@@ -41,6 +42,7 @@ describe('Trash selection deletion', () => {
         provideRouter([]),
         { provide: SharedService, useValue: shared },
         { provide: AuthService, useValue: {} },
+        { provide: UserPreferencesService, useValue: { preferences$: new BehaviorSubject({ boringMode: false }) } },
         { provide: OfflineSyncService, useValue: {
           state$: new BehaviorSubject('saved'), pendingCount$: new BehaviorSubject(0),
           lastSyncedAt$: new BehaviorSubject(null), storageBlocked$: new BehaviorSubject(false), uploadsRejected$: new BehaviorSubject(0)

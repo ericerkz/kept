@@ -3921,3 +3921,8 @@ pre.kept-code .kept-code-input {
 }
 
 app-input .kept-code-leading-line { min-height: 24px; cursor: text; }
+
+// "I'm boring": the lockup matching the theme.
+.kept-lockup { display: block; width: auto; }
+body.light-theme .kept-lockup-dark,
+body:not(.light-theme) .kept-lockup-light { display: none !important; }

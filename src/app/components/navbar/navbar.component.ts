@@ -8,6 +8,7 @@ import { bgColors, bgImages } from 'src/app/interfaces/tooltip';
 import { LabelI } from 'src/app/interfaces/labels';
 import { NoteI } from 'src/app/interfaces/notes';
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
+import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { describeSyncStatus } from 'src/app/utils/sync-status';
 import { noteLinksAsIds } from 'src/app/utils/note-link';
 
@@ -38,7 +39,7 @@ export class NavbarComponent implements OnInit {
   wasdIndex = 0;
 
   constructor(public Shared: SharedService, public auth: AuthService, private router: Router, private cdr: ChangeDetectorRef,
-    public offlineSync: OfflineSyncService) { }
+    public offlineSync: OfflineSyncService, public preferences: UserPreferencesService) { }
 
   @ViewChild("form23zSaZ") form23zSaZ?: ElementRef<HTMLDivElement>
   @ViewChild("searchInput") searchInput?: ElementRef<HTMLInputElement>

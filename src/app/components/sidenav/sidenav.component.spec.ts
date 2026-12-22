@@ -10,6 +10,7 @@ import { SharedService } from '../../services/shared.service';
 import { AuthService } from '../../services/auth.service';
 import { BindersService } from '../../services/binders.service';
 import { UiPluralPipe, UiTextPipe } from '../../i18n/ui-text.pipe';
+import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 
 @Component({ template: '' })
 class RouteTargetComponent {}
@@ -41,6 +42,7 @@ describe('Sidebar active Binder and Label', () => {
           showInstallButton: of(false)
         } },
         { provide: AuthService, useValue: { isAdmin: false } },
+        { provide: UserPreferencesService, useValue: { preferences$: new BehaviorSubject({ boringMode: false }) } },
         { provide: BindersService, useValue: { sync: { partition: 'test' } } }
       ]
     }).compileComponents();
