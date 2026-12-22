@@ -50,7 +50,7 @@ try {
   async function setBoring(page, enabled) {
     await page.goto(fixture.origin + '/settings', { waitUntil: 'domcontentloaded' });
     await setting(page).waitFor();
-    await page.locator('.preference-row').filter({ hasText: "Replace Kept's mascot with a minimalist icon." }).waitFor();
+    await page.locator('.preference-row').filter({ hasText: "Replace Kept's adorable mascot with a boring minimalist icon." }).waitFor();
     if (await setting(page).isChecked() !== enabled) await setting(page).click();
     assert.equal(await setting(page).isChecked(), enabled);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('kept_user_preferences'))
