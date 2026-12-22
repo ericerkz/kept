@@ -128,6 +128,7 @@
     "test:empty-new-note-draft": "node --test scripts/empty-new-note-draft.test.cjs",
     "test:empty-new-note-draft:ui": "node scripts/empty-new-note-draft-test.mjs",
     "test:link-preview-editing": "node scripts/link-preview-editing-test.mjs",
+    "test:inline-link-preview:ui": "node scripts/inline-link-preview-ui-test.mjs",
     "test:location-map": "node scripts/location-map-test.mjs",
     "test:proxy-image": "node --test server/image-proxy.test.js",
     "test:proxy-image:browser": "node scripts/proxy-image-browser-test.mjs",

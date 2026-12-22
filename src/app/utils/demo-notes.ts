@@ -39,7 +39,7 @@ export function createDemoNotes(label: LabelI, options: DemoNoteOptions = {}): D
     {
       demoKey: 'links',
       noteTitle: 'Saved Links 🔗',
-      noteBody: 'You can save links in Kept and they\'ll automatically generate a full preview for you! Check out the project here: https://github.com/ericerkz/kept' +
+      noteBody: 'You can save links in Kept and they\'ll automatically generate a full preview for you! Check out the project here:<br>https://github.com/ericerkz/kept' +
         (options.linkCard ? '<br><br>Paste just a link on its own and the whole note becomes the preview, like the card next to this one.' : ''),
       bgColor: bgColors.sky,
       pinned: true, archived: false, trashed: false, isCbox: false, labels: []
