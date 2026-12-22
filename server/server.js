@@ -645,6 +645,7 @@ function sendJsonWithPerf(res, trace, payload) {
 }
 
 
+const remindersGivenSyncIds = [];
 async function init() {
   await run('PRAGMA journal_mode = WAL');
   await run('PRAGMA foreign_keys = ON');
@@ -1071,6 +1072,9 @@ async function init() {
     await run(`ALTER TABLE reminders ADD COLUMN lwwOperationId TEXT NOT NULL DEFAULT ''`);
   }
   const remindersWithoutSyncIds = await all(`SELECT id FROM reminders WHERE syncId IS NULL OR syncId = ''`);
+  // Smart Capture used to save reminders like these, which the phone apps never
+  // received. Once the sync log exists (below), record them so they arrive.
+  remindersGivenSyncIds.push(...remindersWithoutSyncIds.map(reminder => reminder.id));
   for (const reminder of remindersWithoutSyncIds) {
     await run(
       `UPDATE reminders
@@ -1173,6 +1177,10 @@ async function init() {
   await run(`CREATE INDEX IF NOT EXISTS sync_changes_user_sequence_idx ON sync_changes(userId, sequence)`);
   // Per-resource pruning (quota mode, encrypted-note history purge).
   await run(`CREATE INDEX IF NOT EXISTS sync_changes_user_resource_idx ON sync_changes(userId, resourceType, resourceSyncId, sequence)`);
+  for (const id of remindersGivenSyncIds.splice(0)) {
+    const reminder = await get('SELECT * FROM reminders WHERE id = ?', [id]);
+    if (reminder) await recordReminderSyncChange(reminder, 'upsert');
+  }
   await binderSharing.init();
   await sharedOrganization.init();
   await backfillImportedNoteLabels();
@@ -2892,12 +2900,16 @@ async function smartSetReminder(userId, action, fallbackNoteId) {
   const scheduleChanged = existing ? reminderScheduleDefinitionChanged(existing, nextSchedule) : false;
   const scheduleVersion = existing ? Number(existing.scheduleVersion || 1) + (scheduleChanged ? 1 : 0) : 1;
   const scheduleAnchorAtUtc = scheduleChanged ? dueAtUtc : (existing?.scheduleAnchorAtUtc || existing?.dueAtUtc || dueAtUtc);
+  // A sync id and stamp like any other reminder, so the phone apps' synced
+  // copies receive it (recordReminderSyncChange below needs both).
+  const stamp = serverLwwStamp();
   const reminder = await get(
     `INSERT INTO reminders
-       (noteId, userId, dueAtUtc, timezone, repeatRule, status, title, body, imageUrl, locationName, latitude, longitude, radiusMeters, locationTrigger, scheduleVersion, scheduleAnchorAtUtc, createdAt, updatedAt)
-     VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (noteId, userId, dueAtUtc, timezone, repeatRule, status, title, body, imageUrl, locationName, latitude, longitude, radiusMeters, locationTrigger, scheduleVersion, scheduleAnchorAtUtc, createdAt, updatedAt, syncId, lwwPhysicalMs, lwwLogical, lwwDeviceId, lwwOperationId)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(userId, noteId) DO UPDATE SET
        userId = excluded.userId,
+       syncId = COALESCE(NULLIF(reminders.syncId, ''), excluded.syncId),
        dueAtUtc = excluded.dueAtUtc,
        timezone = excluded.timezone,
        repeatRule = excluded.repeatRule,
@@ -2916,7 +2928,11 @@ async function smartSetReminder(userId, action, fallbackNoteId) {
        scheduleVersion = reminders.scheduleVersion + CASE
          WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
          THEN 1 ELSE 0 END,
-       updatedAt = excluded.updatedAt
+       updatedAt = excluded.updatedAt,
+       lwwPhysicalMs = excluded.lwwPhysicalMs,
+       lwwLogical = excluded.lwwLogical,
+       lwwDeviceId = excluded.lwwDeviceId,
+       lwwOperationId = excluded.lwwOperationId
      RETURNING *`,
     [
       noteId || null,
@@ -2935,10 +2951,17 @@ async function smartSetReminder(userId, action, fallbackNoteId) {
       scheduleVersion,
       scheduleAnchorAtUtc,
       now,
-      now
+      now,
+      `reminder-${crypto.randomUUID()}`,
+      stamp.physicalMs,
+      stamp.logical,
+      stamp.deviceId,
+      stamp.operationId
     ]
   );
-  return reminder || await get('SELECT * FROM reminders WHERE id = ?', [existing?.id]);
+  const saved = reminder || await get('SELECT * FROM reminders WHERE id = ?', [existing?.id]);
+  await recordReminderSyncChange(saved, 'upsert');
+  return saved;
 }
 
 async function smartShareNote(userId, noteId, userIds) {
