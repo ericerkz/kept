@@ -54,6 +54,12 @@
       "name": "Lithuanian",
       "nativeName": "Lietuvių",
       "direction": "ltr"
+    },
+    {
+      "code": "zh-CN",
+      "name": "Chinese (Simplified)",
+      "nativeName": "简体中文",
+      "direction": "ltr"
     }
   ]
 }
