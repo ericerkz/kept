@@ -29,7 +29,7 @@ try {
     const item = await create(html);
     untouched.push({ ...item, original: (await api(`/notes/${item.id}`)).noteBody });
   }
-  const pasted = await create('Before ');
+  const pasted = await create('Before');
   const afterCard = [];
   for (let i = 0; i < 3; i++) afterCard.push(await create('asdfasdf'));
   const adjacentUrls = Array.from({ length: 5 }, (_, index) => `https://example.com/adjacent-${index + 1}`);
@@ -120,12 +120,14 @@ try {
   // Pasting converts only new links and keeps the caret after the pasted URL.
   await open(pasted.id);
   await caret(body, true);
+  await page.keyboard.press('Enter');
   await paste(url);
   await body.locator('.editor-link-preview-slot').waitFor();
   await page.keyboard.type('After');
   assert.equal(await body.locator('.editor-link-caret-line').last().innerText(), 'After');
   await caret(body.locator('.editor-link-caret-line').last(), true);
-  await paste(' https://example.com/second');
+  await page.keyboard.press('Enter');
+  await paste('https://example.com/second');
   await page.waitForFunction(() => document.querySelectorAll('.modal .editor-link-preview-slot').length === 2);
   await body.locator('.editor-link-preview-card').nth(1).waitFor();
   assert.equal(await body.locator('.editor-link-preview-card').count(), 2, 'existing preview cards remain hydrated');

@@ -6,6 +6,7 @@ import { checklistAnchorHtml, checklistAnchorId, checklistBodyParts, checklistId
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { BinderDropService } from 'src/app/services/binder-drop.service';
 import { NativeWorkspaceService } from 'src/app/services/native-workspace.service';
+import { linkSharesLine } from '../../utils/link-line';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
 import { CheckboxI, NoteAttachmentI, NoteI, NoteImageI } from './../../interfaces/notes';
 import { AfterViewChecked, ChangeDetectorRef, Component, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ElementRef, ViewChildren, QueryList, inject } from '@angular/core';
@@ -52,7 +53,7 @@ type KeptWidgetIntentsPlugin = {
   acknowledgeCreateType: () => Promise<void>;
 };
 type NoteBodySegment = { type: 'code'; value: string } | { type: 'html'; value: string } | { type: 'url'; value: string } | { type: 'checklist'; value: string } | OverviewImageGroup | { type: 'drawing'; value: string; image: NoteImageI }
-type NoteBodyPreview = { segments: NoteBodySegment[]; urls: string[] }
+type NoteBodyPreview = { segments: NoteBodySegment[]; urls: string[]; inlineLinkCount: number }
 type NoteArchiveSwipe = {
   note: NoteI; card: HTMLElement; identifier: number; width: number;
   startX: number; startY: number; offset: number; horizontal: boolean;
@@ -610,7 +611,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     const urls = bodyPreview.urls
     const visibleUrls = urls.slice(0, 3)
     const totalLinkCount = note.linkPreviews === false ? 0 : Math.max(note.linkCount || 0, urls.length)
-    const hiddenLinkCount = Math.max(0, totalLinkCount - visibleUrls.length)
+    const hiddenLinkCount = Math.max(0, totalLinkCount - visibleUrls.length - bodyPreview.inlineLinkCount)
     const plainBody = body.replace(/<[^>]+>/g, ' ')
     const bodyWithoutUrls = plainBody.replace(/https?:\/\/\S+/g, url => hasJoinedNoteUrls(url) ? url : '').replace(/&nbsp;/g, ' ').trim()
     const linkOnly = !photoCount && !images.length && !note.isCbox && urls.length > 0 && !title.trim() && !bodyWithoutUrls
@@ -628,6 +629,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     div.innerHTML = sanitizeNoteHtml(html || '')
     div.querySelectorAll('app-link-preview, .editor-link-previews, .editor-link-preview-slot, .lp-card').forEach(el => el.remove())
 
+    // Links left in the text are already visible, so they aren't "extra" links.
+    const inlineUrls = new Set<string>()
     if (richLinkPreviews) {
     div.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
       // A link whose preview was removed in the editor stays a link here too.
@@ -638,6 +641,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       const url = /^https?:\/\//i.test(href) ? href : (/^https?:\/\//i.test(text) ? text : '')
       if (!url) return
       if (hasJoinedNoteUrls(url)) return
+      if (linkSharesLine(anchor, div)) { inlineUrls.add(url); return }
       const placeholder = document.createElement('span')
       placeholder.dataset['previewUrl'] = url.replace(/[),.;:!?]+$/, '')
       anchor.replaceWith(placeholder)
@@ -652,13 +656,16 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       const text = node.textContent || ''
       const fragment = document.createDocumentFragment()
       let lastIndex = 0
-      for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/g)) {
+      const matches = [...text.matchAll(/https?:\/\/[^\s"'<>]+/g)]
+      const sharesLine = matches.map(match => linkSharesLine(node, div, match.index, match.index + match[0].length))
+      for (const [index, match] of matches.entries()) {
         const rawUrl = match[0]
         const start = match.index || 0
         const url = rawUrl.replace(/[),.;:!?]+$/, '')
         const trailing = rawUrl.slice(url.length)
         if (start > lastIndex) fragment.append(document.createTextNode(text.slice(lastIndex, start)))
-        if (hasJoinedNoteUrls(url)) {
+        if (sharesLine[index]) inlineUrls.add(url)
+        if (hasJoinedNoteUrls(url) || sharesLine[index]) {
           fragment.append(document.createTextNode(rawUrl))
           lastIndex = start + rawUrl.length
           continue
@@ -754,7 +761,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       imageIndex++
     }
 
-    return { segments, urls }
+    return { segments, urls, inlineLinkCount: [...inlineUrls].filter(url => !seenUrls.has(url)).length }
   }
 
   private normalizeBgImage(data?: string | null) {
@@ -777,7 +784,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       const href = anchor.href || anchor.getAttribute('href') || ''
       const text = anchor.textContent || ''
       const url = /^https?:\/\//i.test(href) ? href : text.trim()
-      if (/^https?:\/\//i.test(url) && !hasJoinedNoteUrls(url)) anchor.remove()
+      if (/^https?:\/\//i.test(url) && !hasJoinedNoteUrls(url) && !linkSharesLine(anchor, div)) anchor.remove()
     })
 
     const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT, {
@@ -786,7 +793,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     const textNodes: Text[] = []
     while (walker.nextNode()) textNodes.push(walker.currentNode as Text)
     textNodes.forEach(node => {
-      const next = (node.textContent || '').replace(/https?:\/\/[^\s"'<>]+/g, url => hasJoinedNoteUrls(url) ? url : '').replace(/[ \t]{2,}/g, ' ')
+      const next = (node.textContent || '').replace(/https?:\/\/[^\s"'<>]+/g, (url, index: number) => hasJoinedNoteUrls(url) || linkSharesLine(node, div, index, index + url.length) ? url : '').replace(/[ \t]{2,}/g, ' ')
       node.textContent = next
     })
 
