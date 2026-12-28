@@ -3979,8 +3979,9 @@ export class InputComponent implements OnInit {
     })
     this.selectionFormattingStyle = {
       maxWidth: this.selectionFormattingStyle['maxWidth'],
-      left: `${left - noteRect.left}px`,
-      top: `${top - noteRect.top}px`
+      // The bar sits in the note's scrolled content and moves with the text.
+      left: `${left - noteRect.left + this.noteMain.nativeElement.scrollLeft}px`,
+      top: `${top - noteRect.top + this.noteMain.nativeElement.scrollTop}px`
     }
   }
 
