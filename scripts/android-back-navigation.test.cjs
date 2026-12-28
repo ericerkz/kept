@@ -8,7 +8,7 @@ const source = fs.readFileSync('src/app/app.component.ts', 'utf8');
 function method(name) {
   const start = source.indexOf(`  private ${name}(`);
   assert.ok(start >= 0, `Missing AppComponent method: ${name}`);
-  const end = source.indexOf('\n  }', start);
+  const end = source.indexOf('\n  }\n', start);
   assert.ok(end > start);
   return source.slice(start, end + 4);
 }
@@ -77,4 +77,29 @@ test('a closed drawer or collapsed tablet sidebar does not consume Android Back'
     h.back(true);
     assert.deepEqual(h.events, ['back']);
   }
+});
+
+// The widget's header opens the notes list (#259).
+function notesList({ url = '/settings', open = 0, signedIn = true } = {}) {
+  const events = [], showNotesList = source.slice(source.indexOf('  private async showNotesList('));
+  const context = vm.createContext({
+    document: { querySelector: () => null }, setTimeout: resolve => { open--; resolve(); },
+    window: { scrollTo: () => events.push('top') }
+  });
+  vm.runInContext(stripTypeScriptTypes(`class ShowNotes {${showNotesList.slice(0, showNotesList.indexOf('\n  }\n') + 4)}}
+globalThis.ShowNotes = ShowNotes;`), context);
+  const app = Object.assign(Object.create(context.ShowNotes.prototype), {
+    auth: { isLocal: false, currentUser: signedIn ? {} : null }, closeOpenTooltip() {}, isSidebarOpen: () => false,
+    isNoteModalOpen: () => open > 0, router: { url, navigateByUrl: async to => events.push(`go ${to}, open ${open > 0}`) },
+    shared: { clearNoteSelection() {}, saveNote: { next: () => events.push('save') }, closeMobileComposer: { next() {} } }
+  });
+  return app.showNotesList().then(() => events);
+}
+
+test("the widget's header leaves other pages for the notes list, after saving an open note", async () => {
+  assert.deepEqual(await notesList(), ['go /, open false', 'top']);
+  assert.deepEqual(await notesList({ url: '/archive', open: 3 }), ['save', 'go /, open false', 'top']);
+  assert.deepEqual(await notesList({ url: '/?note=3', open: 1 }), ['save', 'top']);
+  assert.deepEqual(await notesList({ open: 1000 }), ['save'], 'a note that cannot save stays open');
+  assert.deepEqual(await notesList({ signedIn: false }), []);
 });

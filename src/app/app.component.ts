@@ -239,6 +239,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.oidcDeepLinkHandle = await CapacitorApp.addListener('appUrlOpen', event => {
         if (!event?.url) return;
         this.ngZone.run(() => this.handleOidcDeepLink(event.url || ''));
+        if (/^kept:\/\/notes\/?$/.test(event.url)) this.ngZone.run(() => this.showNotesList());
       });
     } catch (error) {
       console.warn('OIDC deep link listener unavailable', error);
@@ -275,6 +276,25 @@ export class AppComponent implements OnInit, OnDestroy {
       params.set('oidc_link', oidcLink);
       this.router.navigateByUrl(`/settings?${params.toString()}`);
     }
+  }
+
+  // The Android widget's header opens Kept on the notes list (#259).
+  private async showNotesList() {
+    if (!this.auth.currentUser && !this.auth.isLocal) return;
+    this.closeOpenTooltip();
+    this.shared.clearNoteSelection();
+    if (document.querySelector('app-input.mobile-active')) this.shared.closeMobileComposer.next(true);
+    if (this.isNoteModalOpen()) {
+      this.shared.saveNote.next(true);
+      // Leaving before the note has saved and closed would lose what was typed.
+      for (let wait = 0; this.isNoteModalOpen(); wait += 50) {
+        if (wait >= 5000) return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    }
+    if (this.isSidebarOpen()) this.shared.closeSideBarIfOpen.next(true);
+    if (this.router.url.split(/[?#]/)[0] !== '/') await this.router.navigateByUrl('/');
+    window.scrollTo({ top: 0 });
   }
 
   private handleAndroidBackButton(event: AppBackButtonEvent) {
