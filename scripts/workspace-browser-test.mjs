@@ -6,8 +6,10 @@ const bundle=await build({stdin:{contents:`import {OfflineStoreService} from './
 import {WorkspaceService} from './src/app/services/workspace.service';
 import {WorkspaceBackupService} from './src/app/services/workspace-backup.service';
 import {NativeWorkspaceService} from './src/app/services/native-workspace.service';
+import {TakeoutImportService} from './src/app/services/takeout-import.service';
+import {ZipWriter,BlobWriter,BlobReader,TextReader} from '@zip.js/zip.js';
 import {BehaviorSubject,Subject} from 'rxjs';
-window.testWorkspace={OfflineStoreService,WorkspaceService,WorkspaceBackupService,NativeWorkspaceService,BehaviorSubject,Subject};`,resolveDir:process.cwd()},bundle:true,format:'iife',platform:'browser',write:false,tsconfigRaw:{compilerOptions:{experimentalDecorators:true,baseUrl:'.'}},plugins:[{name:'angular-test',setup(build){build.onResolve({filter:/^@angular\/core$/},()=>({path:'angular',namespace:'test'}));build.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const Injectable=()=>target=>target;'}));}}]});
+window.testWorkspace={TakeoutImportService,ZipWriter,BlobWriter,BlobReader,TextReader,OfflineStoreService,WorkspaceService,WorkspaceBackupService,NativeWorkspaceService,BehaviorSubject,Subject};`,resolveDir:process.cwd()},bundle:true,format:'iife',platform:'browser',write:false,tsconfigRaw:{compilerOptions:{experimentalDecorators:true,baseUrl:'.'}},plugins:[{name:'angular-test',setup(build){build.onResolve({filter:/^@angular\/core$/},()=>({path:'angular',namespace:'test'}));build.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const Injectable=()=>target=>target;'}));}}]});
 const fixture=await startFixture();let browser;
 try {
  browser=await chromium.launch({headless:true});const context=await browser.newContext({serviceWorkers:'block'});
@@ -45,6 +47,34 @@ try {
   return {writes,maxChunk,id:restored.id};
  });
  assert.ok(result.writes>1);assert.ok(result.maxChunk<=1048576);console.log('PASS actual IndexedDB: plain ZIP64 export, staged restore, media, locks, empty binders, invalid archive preservation');
+ // Google Keep notes imported on the device are part of its backups (#262).
+ await page.evaluate(async()=>{
+  const {OfflineStoreService,WorkspaceService,WorkspaceBackupService,TakeoutImportService,ZipWriter,BlobWriter,BlobReader,TextReader}=window.testWorkspace;
+  const store=new OfflineStoreService(),workspaces=new WorkspaceService(store);await workspaces.ready;
+  const source=await workspaces.createLocal();
+  await store.commitMutation(source,'label.upsert','label-mine',{name:'Work',sortOrder:0});
+  const zip=new ZipWriter(new BlobWriter('application/zip'),{useWebWorkers:false});
+  await zip.add('Takeout/Keep/a.json',new TextReader(JSON.stringify({title:'With photo',textContent:'Hi',labels:[{name:'WORK'},{name:'New'}],attachments:[{filePath:'p.png',mimetype:'image/png'}],createdTimestampUsec:1e15,userEditedTimestampUsec:1e15})));
+  await zip.add('Takeout/Keep/broken.json',new TextReader('{'));
+  await zip.add('Takeout/Keep/p.png',new BlobReader(new Blob(['pixels'])));
+  const takeout=await zip.close();
+  const importer=new TakeoutImportService(store,{cacheChanged$:{next(){}}},workspaces);
+  const result=await importer.import(takeout);
+  if(result.imported!==1||result.errors!==1)throw Error('Unexpected import result '+JSON.stringify(result));
+  const labels=await store.listResources('label',source.partition);
+  if(labels.length!==2||labels.find(label=>label.name==='New').sortOrder!==1)throw Error('Labels were not matched to the ones already here');
+  const chunks=[];const backups=new WorkspaceBackupService(store,workspaces,{flush:async()=>{},ready:Promise.resolve()});
+  await backups.exportToStream(new WritableStream({write:chunk=>{chunks.push(chunk.slice());}}));
+  const restored=await backups.restoreFromBlob(new Blob(chunks));
+  const [note]=await store.listNotes(restored.partition);
+  if(note.noteTitle!=='With photo'||await(await store.getBlob(restored.partition,'media:'+note.images[0].dataUrl)).text()!=='pixels')throw Error('A backup lost an imported note');
+  let message='';try{await backups.restoreFromBlob(takeout);}catch(error){message=error.message;}
+  if(!/Takeout/.test(message)&&!/takeout/.test(message))throw Error('A Takeout ZIP in Restore a backup is not explained: '+message);
+  await store.patchWorkspace(restored.id,{status:'frozen'});await workspaces.refresh();
+  let refused=false;try{await importer.import(takeout.slice());}catch{refused=true;}
+  const again=await store.listNotes(restored.partition);if(again.length!==1)throw Error('An import changed a paused library');
+ });
+ console.log('PASS Google Keep import on the device: labels, photo, backup and restore, and a Takeout ZIP chosen as a backup');
  const nativeResult=await page.evaluate(async()=>{
   const {NativeWorkspaceService,BehaviorSubject,Subject}=window.testWorkspace;
   const store=window.keptTestStore,workspaces=window.keptTestWorkspaces;
@@ -110,7 +140,8 @@ try {
  await page.goto(fixture.origin+'/settings',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'Notes on this device',exact:true}).waitFor();
  assert.equal(await page.getByText('Delete your account',{exact:true}).count(),0);
- assert.equal(await page.getByText('Import from Google Keep',{exact:true}).count(),0);
+ assert.equal(await page.getByText('Import from Google Keep',{exact:true}).count(),1,'Keep imports work without a server');
+ assert.equal(await page.getByText('Export your Kept data',{exact:true}).count(),0);
  await page.getByRole('button',{name:'Save a complete backup',exact:true}).click();
  await page.getByText('Update the native Kept app to save a complete device backup.',{exact:true}).waitFor();
  console.log('PASS local mobile settings: server-only groups hidden; missing native file capability is gated honestly');

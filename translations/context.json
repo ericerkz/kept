@@ -3036,6 +3036,21 @@
     "settings.import_failed_if_this_is_a_large_takeout_zip_try_importing_direct": [
       "src/app/components/settings/settings.component.ts"
     ],
+    "settings.download_the_zip_and_choose_it_below": [
+      "src/app/components/settings/settings.component.html"
+    ],
+    "settings.no_google_keep_notes_in_this_zip": [
+      "src/app/services/takeout-import.service.ts"
+    ],
+    "settings.could_not_finish_importing": [
+      "src/app/services/takeout-import.service.ts"
+    ],
+    "settings.importing_value0_of_value1": [
+      "src/app/components/settings/settings.component.html"
+    ],
+    "settings.takeout_zip_is_not_a_kept_backup": [
+      "src/app/services/workspace-backup.service.ts"
+    ],
     "settings.import_from_google_keep": [
       "src/app/components/settings/settings.component.html",
       "src/app/components/auth/setup/setup.component.html"

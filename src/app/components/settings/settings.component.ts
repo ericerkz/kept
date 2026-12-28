@@ -6,6 +6,7 @@ import { uiText } from 'src/app/i18n/messages';
 import { checklistBodyParts, checklistId } from '../../utils/checklist-placement';
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { I18nService } from 'src/app/i18n/i18n.service';
+import { TakeoutImportService } from 'src/app/services/takeout-import.service';
 import { WorkspaceBackupService, BACKUP_NOTICE } from 'src/app/services/workspace-backup.service';
 import { WorkspaceMigrationService } from 'src/app/services/workspace-migration.service';
 import { DeviceServerMoveService } from 'src/app/services/device-server-move.service';
@@ -187,7 +188,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
     private offlineStore: OfflineStoreService,
     public offlineSync: OfflineSyncService,
     private managedHosting: ManagedHostingService,
-    public deviceMove: DeviceServerMoveService
+    public deviceMove: DeviceServerMoveService,
+    public takeoutImport: TakeoutImportService
   ) {}
 
   managedHostingInfo: ManagedHostingInfo | null = null;
@@ -874,13 +876,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.takeoutError = '';
     this.isImportingTakeout = true;
     try {
-      this.takeoutResult = await this.notesService.importGoogleTakeout(file);
+      this.takeoutResult = this.authService.isLocal ? await this.takeoutImport.import(file)
+        : await this.notesService.importGoogleTakeout(file);
       // Force a reload now: long imports can cause the realtime websocket
       // to drop and the notes-changed broadcast to be missed, leaving the
       // UI showing pre-import state until the user manually refreshes.
       try { await this.notesService.load(); } catch {}
     } catch (e: any) {
-      if (e?.status === 413) {
+      if (this.authService.isLocal) {
+        this.takeoutError = e.message;
+      } else if (e?.status === 413) {
         this.takeoutError = e?.error?.error || 'That Takeout ZIP is too large for this server or proxy. Try importing directly over LAN/SSH, or raise your proxy upload limit.';
       } else if (e?.status === 0 || e?.status === 408) {
         // 0: the connection dropped (proxy, network or server time limit); 408: Kept saw it end early.

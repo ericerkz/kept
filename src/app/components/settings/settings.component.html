@@ -118,7 +118,7 @@
     }
 
     <!-- ── Group: Data & Migration ──────────────────────────────────────── -->
-    <div class="settings-group" *ngIf="!authService.isLocal">
+    <div class="settings-group">
       <h2 class="group-title color-blue">
         <span class="material-symbols-outlined">cloud_download</span>
         {{ 'settings.data_migration' | translate }}
@@ -141,7 +141,11 @@
               <li>{{ 'settings.click' | translate }} <strong>{{ 'settings.deselect_all' | translate }}</strong>{{ 'settings.then_scroll_down_and_check_only' | translate }} <strong>{{ 'settings.keep' | translate }}</strong>.</li>
               <li>{{ 'settings.click' | translate }} <strong>{{ 'settings.next_step' | translate }}</strong>{{ 'settings.choose_your_delivery_method_email_is_easiest_then_click' | translate }} <strong>{{ 'settings.create_export' | translate }}</strong>.</li>
               <li>{{ 'settings.google_will_email_you_a_download_link_this_usually_arrives_within' | translate }}</li>
-              <li>{{ 'settings.download_the_zip_from_the_email_and_upload_it_below_kept_accepts_' | translate }} <code>{{ 'settings.kept_takeout_upload_max' | translate }}</code>.</li>
+              @if (authService.isLocal) {
+                <li>{{ 'settings.download_the_zip_and_choose_it_below' | translate }}</li>
+              } @else {
+                <li>{{ 'settings.download_the_zip_from_the_email_and_upload_it_below_kept_accepts_' | translate }} <code>{{ 'settings.kept_takeout_upload_max' | translate }}</code>.</li>
+              }
             </ol>
           }
         </div>
@@ -160,13 +164,20 @@
         }
 
         <div class="takeout-actions">
-          <label class="btn-secondary takeout-file-label" [class.disabled]="isImportingTakeout">
-            {{ (isImportingTakeout) ? ('settings.importing' | translate) : ('settings.choose_takeout_zip' | translate) }}
-            <input type="file" accept=".zip" [disabled]="isImportingTakeout" (change)="importTakeout($event)" hidden>
+          <label class="btn-secondary takeout-file-label" [class.disabled]="isImportingTakeout || deviceBusy">
+            @if (takeoutImport.progress$ | async; as progress) {
+              @if (progress.total) {
+                {{ 'settings.importing_value0_of_value1' | translate: { value0: progress.done, value1: progress.total } }}
+              } @else { {{ 'settings.importing' | translate }} }
+            } @else {
+              {{ (isImportingTakeout) ? ('settings.importing' | translate) : ('settings.choose_takeout_zip' | translate) }}
+            }
+            <input type="file" accept=".zip" [disabled]="isImportingTakeout || deviceBusy" (change)="importTakeout($event)" hidden>
           </label>
         </div>
       </section>
 
+      @if (!authService.isLocal) {
       <section class="settings-section export-section" id="export-notes" style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 24px; margin-top: 24px;">
         <div class="section-title"><span dir="auto">{{ 'settings.export_your_kept_data' | translate }}</span></div>
         <p class="section-desc">
@@ -191,6 +202,7 @@
           <p class="hint" style="margin-top: 12px; color: var(--color-blue);">{{ 'settings.generating_export_file' | translate }}</p>
         }
       </section>
+      }
 
     </div>
 

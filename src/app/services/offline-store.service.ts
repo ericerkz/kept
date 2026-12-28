@@ -82,6 +82,12 @@ type SyncState = {
   serverOffsetMs: number;
 };
 
+export interface ImportedNote {
+  note: Partial<NoteI> & { pinned: boolean };
+  labels: string[];
+  blobs: Array<{ key: string; value: Blob }>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OfflineStoreService {
   private readonly retiredMedia = new Set<string>();
@@ -640,6 +646,40 @@ export class OfflineStoreService {
         });
       }
       tx.objectStore('workspaces').delete(id);
+    });
+  }
+
+  /** Adds notes from another app to this device's library, with their labels and photos. */
+  async importNotes(workspace: Workspace, items: ImportedNote[]) {
+    await this.atomic(['workspaces', 'notes', 'labels', 'blobs'], async tx => {
+      const meta = await this.request<Workspace | undefined>(tx.objectStore('workspaces').get(workspace.id));
+      if (!meta || meta.mode !== 'local' || meta.generation !== workspace.generation || meta.status !== 'active') {
+        throw new Error('This workspace changed or is paused for a transfer. Your edit was not committed.');
+      }
+      const partition = meta.partition, now = new Date().toISOString();
+      const rows = await this.request<StoredResource<any>[]>(tx.objectStore('labels').index('partition').getAll(partition));
+      const labels = new Map(rows.map(row => [String(row.value.name).toLowerCase(), row.value]));
+      let sortOrder = Math.max(-1, ...rows.map(row => row.value.sortOrder).filter(order => order != null));
+      for (const { note, labels: names, blobs } of items) {
+        for (const blob of blobs) tx.objectStore('blobs').put({ key: `${partition}|${blob.key}`, partition, blobKey: blob.key, value: blob.value });
+        const noteLabels = names.map(name => {
+          let label = labels.get(name.toLowerCase());
+          if (!label) {
+            const syncId = `label-${createUuid()}`;
+            // Labels in the user's own order keep it; new ones go last.
+            label = { id: meta.nextId++, syncId, name, sortOrder: sortOrder < 0 ? null : ++sortOrder, createdAt: now, updatedAt: now };
+            labels.set(name.toLowerCase(), label);
+            tx.objectStore('labels').put({ key: this.resourceKey(partition, syncId), partition, syncId, value: label });
+          }
+          return { id: label.id, syncId: label.syncId, name: label.name, added: true };
+        });
+        const syncId = `note-${createUuid()}`;
+        const value = { bgImage: '', binder: '', trashed: false, ...note, id: meta.nextId++, syncId, labels: noteLabels };
+        tx.objectStore('notes').put({ key: this.resourceKey(partition, syncId), partition, syncId, value });
+      }
+      meta.revision++;
+      meta.updatedAt = now;
+      tx.objectStore('workspaces').put(meta);
     });
   }
 

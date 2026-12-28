@@ -5,6 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { BehaviorSubject } from 'rxjs';
 import { RESOURCE_STORES, ResourceType, Workspace, WorkspacePreferences } from '../interfaces/workspace';
+import { uiText } from '../i18n/messages';
 import { sanitizeNoteHtml } from '../utils/note-html';
 import { NativeWorkspaceService } from './native-workspace.service';
 import { OfflineStoreService } from './offline-store.service';
@@ -139,6 +140,7 @@ export class WorkspaceBackupService {
     try {
       const entries = new Map<string, any>();
       for await (const entry of reader.getEntriesGenerator()) {
+        if (/^Takeout\//i.test(entry.filename)) throw new Error(uiText('settings.takeout_zip_is_not_a_kept_backup'));
         if (entry.directory || entry.encrypted || entries.has(entry.filename) || !/^(manifest\.json|(?:records|media)\/\d+)$/.test(entry.filename)) throw new Error('This backup has an unsafe or duplicate ZIP entry.');
         if (entries.size >= 200000) throw new Error('This backup contains too many entries.');
         entries.set(entry.filename, entry);

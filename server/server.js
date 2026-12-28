@@ -47,6 +47,7 @@ const integrationRequests = createIntegrationRequests();
 const fullBackup = require('./full-backup');
 const backupRetention = require('./backup-retention');
 const { readTakeoutZip, findKeepJsonEntries } = require('./takeout-zip');
+const { filesByName, keptNoteFromKeep, importedNoteFingerprint } = require('../shared/takeout-notes');
 const { createRequestDeadlines } = require('./request-deadlines');
 const { parseListenTarget, removeStaleSocket } = require('./listen-target');
 
@@ -9459,14 +9460,6 @@ mountImageProxyRoutes(app, { requireAuthOrQueryToken: requireAuth, asyncRoute, p
 
 // ─── Google Takeout import ───────────────────────────────────────────────────
 
-const KEEP_COLOR_MAP = {
-  DEFAULT: '', WHITE: '', GRAY: '',
-  RED: '#f8c7c0', ORANGE: '#fddcbb', YELLOW: '#fff8b8',
-  GREEN: '#ccff90', TEAL: '#e6f4d7', BLUE: '#d2e3fc',
-  CERULEAN: '#cbf0f8', PURPLE: '#d7aefb', PINK: '#fdcfe8',
-  BROWN: '#fddcbb',
-};
-
 function parseByteSize(value, fallbackBytes) {
   if (value === undefined || value === null || value === '') return fallbackBytes;
   const raw = String(value).trim();
@@ -9568,77 +9561,6 @@ async function cleanupStaleTakeoutUploads(maxAgeMs = 24 * 60 * 60 * 1000) {
   }
 }
 
-function keepListText(item) {
-  return String(item?.text ?? item?.title ?? item?.data ?? item?.name ?? '');
-}
-
-// Keep in sync with MAX_INDENT_LEVEL in src/app/utils/checkbox-indent.ts.
-const MAX_CHECKBOX_INDENT_LEVEL = 3;
-
-function keepListIndentFromValue(value) {
-  if (value === true) return 1;
-  const numeric = Math.floor(Number(value));
-  if (!Number.isFinite(numeric) || numeric < 1) return 0;
-  return Math.min(numeric, MAX_CHECKBOX_INDENT_LEVEL);
-}
-
-function keepListIndentLevel(item, fallbackLevel = 0) {
-  const explicitKeys = [
-    'indentLevel',
-    'indentationLevel',
-    'indent',
-    'level',
-    'depth',
-    'nestingLevel',
-    'childLevel'
-  ];
-  for (const key of explicitKeys) {
-    if (item && item[key] !== undefined && item[key] !== null) {
-      return keepListIndentFromValue(item[key]);
-    }
-  }
-
-  const nestedLevel = Math.max(keepListIndentFromValue(fallbackLevel), 1);
-
-  const parentKeys = ['parentId', 'parentItemId', 'parentListItemId', 'superListItemId', 'parent'];
-  if (parentKeys.some(key => item && item[key] !== undefined && item[key] !== null && item[key] !== '')) return nestedLevel;
-
-  const text = keepListText(item);
-  if (/^(?:\t| {2,}|\u00a0{2,})/.test(text)) return nestedLevel;
-
-  return keepListIndentFromValue(fallbackLevel);
-}
-
-function keepListChildren(item) {
-  for (const key of ['children', 'childItems', 'subitems', 'subItems', 'items', 'listContent']) {
-    if (Array.isArray(item?.[key]) && item[key].length) return item[key];
-  }
-  return [];
-}
-
-function importedKeepChecklistItems(listContent, fallbackLevel = 0, state = { nextId: 0 }) {
-  const checkBoxes = [];
-  if (!Array.isArray(listContent)) return checkBoxes;
-
-  for (const item of listContent) {
-    const rawText = keepListText(item);
-    const indentLevel = keepListIndentLevel(item, fallbackLevel);
-    checkBoxes.push({
-      id: state.nextId++,
-      data: escapeHtml(rawText.replace(/^(?:\t| {2,}|\u00a0{2,})/, '')),
-      done: !!(item?.isChecked ?? item?.checked ?? item?.done),
-      indentLevel
-    });
-
-    const children = keepListChildren(item);
-    if (children.length) {
-      checkBoxes.push(...importedKeepChecklistItems(children, indentLevel + 1, state));
-    }
-  }
-
-  return checkBoxes;
-}
-
 let takeoutImportInProgress = false;
 app.post('/api/import/google-takeout', requireAuth, importLimiter, allowLargeUpload, googleTakeoutUpload, asyncRoute(async (req, res) => {
   const tempPath = req.file?.path;
@@ -9660,11 +9582,7 @@ app.post('/api/import/google-takeout', requireAuth, importLimiter, allowLargeUpl
       return res.status(400).json({ error: error.message });
     }
 
-    const attachmentsByName = {};
-    for (const e of entries) {
-      if (!e.isDirectory) attachmentsByName[path.basename(e.entryName)] = e;
-    }
-
+    const files = filesByName(entries);
     const jsonEntries = await findKeepJsonEntries(entries);
     if (!jsonEntries.length) {
       return res.status(400).json({ error: 'No Google Keep notes found in this ZIP. Upload the full Takeout ZIP that contains the Keep notes folder (Takeout/Keep, or its name in your account language, such as Takeout/Google Notizen). If your ZIP is large and this appears incorrectly, try importing over a direct LAN/SSH connection because some proxies/CDNs reject large uploads before Kept can inspect them.' });
@@ -9680,15 +9598,10 @@ app.post('/api/import/google-takeout', requireAuth, importLimiter, allowLargeUpl
     const now = new Date().toISOString();
     const fieldPresence = { isPinned: 0, pinned: 0, isArchived: 0, archived: 0 };
 
-    // Build a fingerprint set of existing notes for this user so re-running
-    // the takeout import doesn't silently double everything. Fingerprint =
-    // createdAt + first 200 chars of title + body, which Google's exports
-    // keep stable across re-exports.
     const existingFingerprints = new Set();
     const existingRows = await all('SELECT noteTitle, noteBody, createdAt FROM notes WHERE ownerUserId = ?', [req.user.id]);
     for (const row of existingRows) {
-      const fp = `${row.createdAt}|${(row.noteTitle || '').slice(0, 200)}|${(row.noteBody || '').slice(0, 200)}`;
-      existingFingerprints.add(fp);
+      existingFingerprints.add(importedNoteFingerprint(row));
     }
 
     try {
@@ -9704,45 +9617,24 @@ app.post('/api/import/google-takeout', requireAuth, importLimiter, allowLargeUpl
 
             if (note.isTrashed) { skipped++; continue; }
 
-            const bgColor = KEEP_COLOR_MAP[note.color] ?? '';
+            const kept = keptNoteFromKeep(note, files, { sanitizeHtml: sanitizeNoteHtml, safeUrl, plainText, now });
+            const { noteTitle, noteBody, bgColor, checkBoxes, createdAt, updatedAt } = kept;
 
-            let noteBody = '';
-            if (note.textContent) {
-              noteBody = note.textContent
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/\n/g, '<br>');
-            }
-            if (note.annotations?.length) {
-              const links = note.annotations
-                .filter(a => a.url)
-                .map(a => `<a href="${escapeHtml(safeUrl(a.url))}" target="_blank" rel="noopener">${escapeHtml(a.title || a.url)}</a>`)
-                .join('<br>');
-              if (links) noteBody = noteBody ? `${noteBody}<br>${links}` : links;
-            }
-
-            noteBody = sanitizeNoteHtml(noteBody);
-            let isCbox = 0, checkBoxes = [];
-            if (note.listContent?.length) {
-              isCbox = 1;
-              checkBoxes = importedKeepChecklistItems(note.listContent);
-            }
+            // Skip notes that look like a re-import of something already present.
+            const fingerprint = importedNoteFingerprint(kept);
+            if (existingFingerprints.has(fingerprint)) { deduped++; continue; }
+            existingFingerprints.add(fingerprint);
 
             const images = [];
-            for (const att of (note.attachments || [])) {
-              const attMimeType = String(att.mimetype || '').toLowerCase();
-              if (!SAFE_IMAGE_TYPES.has(attMimeType)) continue;
-              const basename = path.basename(att.filePath || '');
-              const attEntry = attachmentsByName[basename];
-              if (!attEntry) continue;
+            for (const { name, mimeType, entry: file } of kept.images) {
               try {
-                const ext = SAFE_IMAGE_TYPES.get(attMimeType);
-                const filename = `${Date.now()}-${randomHex(12)}${ext}`;
-                const data = await attEntry.getData();
+                const filename = `${Date.now()}-${randomHex(12)}${SAFE_IMAGE_TYPES.get(mimeType)}`;
+                const data = await file.getData();
                 const destination = path.join(uploadDir, filename);
                 storageQuota.resize(destination, data.length);
                 importedFiles.push(destination);
                 fs.writeFileSync(destination, data);
-                images.push({ id: `img-${Date.now()}`, dataUrl: `${PRIVATE_IMAGE_PREFIX}${filename}`, name: basename, placement: 'top' });
+                images.push({ id: `img-${Date.now()}`, dataUrl: `${PRIVATE_IMAGE_PREFIX}${filename}`, name, placement: 'top' });
               } catch (e) {
                 if (e?.code === 'TAKEOUT_LIMIT' || e && /zip bomb|too many entries|too large|unsafe entry/i.test(e.message)) throw e;
                 /* skip image */
@@ -9750,44 +9642,25 @@ app.post('/api/import/google-takeout', requireAuth, importLimiter, allowLargeUpl
             }
 
             const labels = [];
-            const seenLabels = new Set();
-            for (const rawLabel of (note.labels || [])) {
-              const labelName = String(rawLabel?.name || '').trim();
-              if (!labelName) continue;
-              const labelKey = labelName.toLowerCase();
-              if (seenLabels.has(labelKey)) continue;
-              seenLabels.add(labelKey);
+            for (const labelName of kept.labels) {
               const label = await findOrCreateLabelForUser(req.user.id, labelName);
               labels.push({ id: label.id, name: label.name, added: true });
             }
-            const createdAt = note.createdTimestampUsec ? new Date(note.createdTimestampUsec / 1000).toISOString() : now;
-            const updatedAt = note.userEditedTimestampUsec ? new Date(note.userEditedTimestampUsec / 1000).toISOString() : now;
 
-            // Skip notes that look like a re-import of something already present.
-            const noteTitle = escapeHtml(plainText(note.title || ''));
-            const fingerprint = `${createdAt}|${noteTitle.slice(0, 200)}|${noteBody.slice(0, 200)}`;
-            if (existingFingerprints.has(fingerprint)) { deduped++; continue; }
-            existingFingerprints.add(fingerprint);
-
-            // Google Keep Takeout uses `isPinned`; older or third-party exports
-            // sometimes use `pinned`. Accept either to avoid silently dropping pins.
             if ('isPinned' in note) fieldPresence.isPinned++;
             if ('pinned' in note) fieldPresence.pinned++;
             if ('isArchived' in note) fieldPresence.isArchived++;
             if ('archived' in note) fieldPresence.archived++;
-            const pinnedFlag = (note.isPinned || note.pinned) ? 1 : 0;
-            const archivedFlag = (note.isArchived || note.archived) ? 1 : 0;
+            const pinnedFlag = kept.pinned ? 1 : 0;
+            const archivedFlag = kept.archived ? 1 : 0;
             if (pinnedFlag) pinnedCount++;
-            // Keep imported notes in their original Keep recency order instead of
-            // treating the import itself as the note date.
-            const importSortOrder = new Date(updatedAt || createdAt || now).getTime() || Date.now();
             const lww = serverLwwStamp();
             const insertResult = await run(
               `INSERT INTO notes (ownerUserId, syncId, noteTitle, noteBody, pinned, bgColor, bgImage, checkBoxes, images, isCbox, labels, binder, extraFields, archived, trashed, sortOrder, createdAt, updatedAt, lastEditorUserId, lwwPhysicalMs, lwwLogical, lwwDeviceId, lwwOperationId)
                VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, '', ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [req.user.id, `note-${crypto.randomUUID()}`, noteTitle, noteBody, pinnedFlag, bgColor,
-                JSON.stringify(checkBoxes), JSON.stringify(images), isCbox, JSON.stringify(labels),
-                JSON.stringify(noteExtraFields(note)), archivedFlag, importSortOrder, createdAt, updatedAt, req.user.id,
+                JSON.stringify(checkBoxes), JSON.stringify(images), kept.isCbox ? 1 : 0, JSON.stringify(labels),
+                JSON.stringify(noteExtraFields(note)), archivedFlag, kept.sortOrder, createdAt, updatedAt, req.user.id,
                lww.physicalMs, lww.logical, lww.deviceId, lww.operationId]
             );
             // The /api/notes endpoint resolves `pinned` from the per-user
