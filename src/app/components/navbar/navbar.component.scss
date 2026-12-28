@@ -560,13 +560,12 @@
       display: flex;
       align-items: center;
       height: 48px;
-      padding: 0px 4px;
-      padding-left: 28px;
+      // The avatar's own margin leaves the same space as between the icons.
+      padding: 0 4px 0 0;
       gap: 6px;
       flex-shrink: 0;
 
       @media (max-width: 599px) {
-        padding-left: 0;
         gap: 2px;
       }
 

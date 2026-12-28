@@ -272,6 +272,9 @@ body.light-theme .main {
 }
 
 
+// The page's own scrollbar takes its style from body, or html in Safari.
+body.light-theme::-webkit-scrollbar-thumb,
+html:has(> body.light-theme)::-webkit-scrollbar-thumb,
 body.light-theme *::-webkit-scrollbar-thumb {
   background-color: rgba(60, 64, 67, .3);
 }
