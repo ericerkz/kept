@@ -1405,6 +1405,7 @@
     "keptwidgetconfigactivity.most_recent_first": "Neueste zuerst",
     "keptwidgetconfigactivity.note_creation_buttons": "Schaltflächen zum Erstellen von Notizen",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Angeheftete zuerst, danach die neuesten",
+    "keptwidgetconfigactivity.same_as_kept": "Wie in Kept",
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": "Schaltflächen neben dem Widget anzeigen",
     "keptwidgetconfigactivity.sort_order": "Sortierreihenfolge",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "Tippe auf einen Checklistenpunkt, um ihn abzuhaken",

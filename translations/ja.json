@@ -1472,6 +1472,7 @@
     "keptwidgetconfigactivity.most_recent_first": "新しい順",
     "keptwidgetconfigactivity.note_creation_buttons": "メモ作成ボタン",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "固定したメモを先頭にして新しい順",
+    "keptwidgetconfigactivity.same_as_kept": "Keptと同じ",
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": "ウィジェットの横にボタンを表示",
     "keptwidgetconfigactivity.sort_order": "並べ替え順",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "チェックリストの項目をタップしてチェック",

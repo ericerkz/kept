@@ -1421,6 +1421,7 @@
     "keptwidgetconfigactivity.most_recent_first": "Najnowsze na górze",
     "keptwidgetconfigactivity.note_creation_buttons": "Przyciski tworzenia notatek",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Najpierw przypięte, potem najnowsze",
+    "keptwidgetconfigactivity.same_as_kept": "Tak jak w Kept",
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": "Pokazuj przyciski obok widżetu",
     "keptwidgetconfigactivity.sort_order": "Kolejność sortowania",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "Stuknij element listy kontrolnej, aby go zaznaczyć",

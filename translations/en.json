@@ -1472,6 +1472,7 @@
     "keptwidgetconfigactivity.most_recent_first": "Most recent first",
     "keptwidgetconfigactivity.note_creation_buttons": "Note creation buttons",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Pinned first, then most recent",
+    "keptwidgetconfigactivity.same_as_kept": "Same as Kept",
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": "Show buttons beside the widget",
     "keptwidgetconfigactivity.sort_order": "Sort order",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "Tap a checklist item to tick it",

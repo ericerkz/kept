@@ -1386,6 +1386,7 @@
   },
   "android": {
     "keptwidgetconfigactivity.checklists": "רשימות",
+    "keptwidgetconfigactivity.same_as_kept": "כמו ב-Kept",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "יש להקיש על פריט ברשימה כדי לסמן אותו",
     "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "המודל שהורד לא תאם לקובץ הצפוי ולכן נמחק. כדאי לנסות להוריד אותו שוב.",
     "widget_mode_pinned.pinned_notes": "פתקים מוצמדים"
@@ -1422,6 +1423,9 @@
     "watch.waiting_for_iphone": "הפתקים שלכם יופיעו כאן לאחר ש-Kept יסתנכרן עם ה-iPhone שלכם.",
     "watch.waiting_to_sync.one": "{{count}} שינוי ממתין לסנכרון",
     "watch.waiting_to_sync.other": "{{count}} שינויים ממתינים לסנכרון",
-    "watch.waiting_to_sync.two": "{{count}} שינויים ממתינים לסנכרון"
+    "watch.waiting_to_sync.two": "{{count}} שינויים ממתינים לסנכרון",
+    "widgets.checklist_completed.one": "{{count}} הושלם",
+    "widgets.checklist_completed.other": "{{count}} הושלמו",
+    "widgets.checklist_completed.two": "{{count}} הושלמו"
   }
 }

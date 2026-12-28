@@ -1472,6 +1472,7 @@
     "keptwidgetconfigactivity.most_recent_first": "最近优先",
     "keptwidgetconfigactivity.note_creation_buttons": "笔记创建按钮",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "先已置顶，再按最近",
+    "keptwidgetconfigactivity.same_as_kept": "与 Kept 相同",
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": "在小组件旁显示按钮",
     "keptwidgetconfigactivity.sort_order": "排序方式",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "轻点清单项即可勾选",

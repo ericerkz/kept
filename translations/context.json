@@ -4741,6 +4741,9 @@
     "keptwidgetconfigactivity.pinned_first_then_most_recent": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:154"
     ],
+    "keptwidgetconfigactivity.same_as_kept": [
+      "java/xyz/keepitkept/app/widget/WidgetSettingsViews.kt:16"
+    ],
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:171"
     ],
@@ -5122,6 +5125,12 @@
       "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetConfigActivity.kt:136",
       "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetProvider.kt:117",
       "java/xyz/keepitkept/app/widget/KeptWidgetRemoteViewsService.kt:63"
+    ],
+    "widgetchecklistview.completed.one": [
+      "java/xyz/keepitkept/app/widget/WidgetChecklistView.kt:35"
+    ],
+    "widgetchecklistview.completed.other": [
+      "java/xyz/keepitkept/app/widget/WidgetChecklistView.kt:35"
     ],
     "widgetchecklistview.it_more": [
       "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetProvider.kt:170",

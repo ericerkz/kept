@@ -1494,6 +1494,7 @@
     "keptwidgetconfigactivity.most_recent_first": "Más recientes primero",
     "keptwidgetconfigactivity.note_creation_buttons": "Botones para crear notas",
     "keptwidgetconfigactivity.pinned_first_then_most_recent": "Fijadas primero y, después, las más recientes",
+    "keptwidgetconfigactivity.same_as_kept": "Igual que en Kept",
     "keptwidgetconfigactivity.show_buttons_beside_the_widget": "Mostrar botones junto al widget",
     "keptwidgetconfigactivity.sort_order": "Orden",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "Toca un elemento de la lista para marcarlo",

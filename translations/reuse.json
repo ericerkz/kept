@@ -31,7 +31,9 @@
     "widget_create_plain_description.new_note": "shared/main.new_note",
     "widget_locked_note.locked_note": "shared/notes.locked_note",
     "widget_open_note_description.open_note": "shared/reminder_notification.open_note",
-    "widget_untitled_note.untitled_note": "shared/main.untitled_note"
+    "widget_untitled_note.untitled_note": "shared/main.untitled_note",
+    "widgetchecklistview.completed.one": "ios/widgets.checklist_completed.one",
+    "widgetchecklistview.completed.other": "ios/widgets.checklist_completed.other"
   },
   "ios": {
     "common.back": "shared/common.back",
