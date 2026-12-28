@@ -3,6 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import { AuthService } from './auth.service';
 import type { UserI } from '../interfaces/users';
 import { applyBrandIcons } from '../utils/brand-icons';
+import { shareNoteTextSize } from '../utils/native-text-size';
 
 export type NotePreviewTextSize = 'compact' | 'default' | 'large' | 'extra-large' | 'huge';
 export const NOTE_PREVIEW_TEXT_SIZES: readonly NotePreviewTextSize[] = ['compact', 'default', 'large', 'extra-large', 'huge'];
@@ -46,8 +47,10 @@ export class UserPreferencesService {
 
   constructor(private auth: AuthService) {
     let boring: boolean | undefined;
+    let textSize: string | undefined;
     this.preferences$.subscribe(value => {
       if (value.boringMode !== boring) applyBrandIcons(boring = value.boringMode);
+      if (value.notePreviewTextSize !== textSize) shareNoteTextSize(textSize = value.notePreviewTextSize);
     });
     this.auth.accessChanges$.subscribe(user => {
       if (this.auth.isLocal) { this.preferences$.next(this.load()); this.apply({ showPastReminders: this.auth.workspace.local?.preferences.showPastReminders === true, defaultNoteColor: this.auth.workspace.local?.preferences.defaultNoteColor || '' }); return; }

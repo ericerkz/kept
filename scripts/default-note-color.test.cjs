@@ -15,6 +15,7 @@ function preferences(auth) {
     if (name === '@angular/core') return { Injectable: () => value => value };
     if (name === 'rxjs') return { BehaviorSubject };
     if (name === '../utils/brand-icons') return { applyBrandIcons: () => {} };
+    if (name === '../utils/native-text-size') return { shareNoteTextSize: () => {} };
     return {};
   } });
   return new exports.UserPreferencesService(auth);
