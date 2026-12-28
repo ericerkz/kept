@@ -184,7 +184,7 @@
             (click)="alarmIconTapped($event)">
             <span class="material-symbols-outlined">{{ !!getActiveReminder() ? 'notifications_active' : 'notifications' }}</span>
           </div>
-          <div class="mobile-icon archive" (click)="isArchived = !isArchived;saveNote()">
+          <div class="mobile-icon archive" (click)="toggleArchived()">
             <span class="material-symbols-outlined">{{isArchived ? 'unarchive' : 'archive'}}</span>
           </div>
         </div>
@@ -346,7 +346,7 @@
           (mousedown)="$event.preventDefault(); rememberBodySelection()" (click)="toggleChecklist()"
           (keydown.enter)="$event.preventDefault(); toggleChecklist()" (keydown.space)="$event.preventDefault(); toggleChecklist()"></div>
         <div [ngClass]="isArchived ? 'unarchive' : 'archive'" class="H pop"
-          (click)="isArchived = !isArchived;saveNote()"
+          (click)="toggleArchived()"
           [attr.data-pop]="isArchived ? ('accessibility.unarchive' | translate) : ('common.archive' | translate)"></div>
         <div #moreMenuTtBtn class="more H pop" [attr.data-pop]="'common.more' | translate" (click)="openTooltip(moreMenuTtBtn,moreMenuTt)">
         </div>

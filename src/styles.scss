@@ -1302,6 +1302,16 @@ body.light-theme [data-tooltip="true"].collaboratorMenu .owner-pill {
 .snackbar-container, .snackbar-container * {
   color: #202124 !important;
 }
+// Above the phone's navigation buttons or home indicator.
+.snackbar-container.snackbar-pos {
+  bottom: env(safe-area-inset-bottom, 0px);
+
+  @media (max-width: 640px) {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    left: 8px;
+    right: 8px;
+  }
+}
 .snackbar-container .action {
   color: #1a73e8 !important;
   font-weight: 500 !important;

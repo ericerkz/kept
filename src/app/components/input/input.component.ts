@@ -1000,6 +1000,23 @@ export class InputComponent implements OnInit {
     return save
   }
 
+  async toggleArchived() {
+    if (this.isEditing && this.isSharedNoteForCurrentUser()) {
+      Snackbar.show({ pos: 'bottom-left', text: uiText('notes.only_the_owner_can_archive_this_note'), duration: 4200 })
+      return
+    }
+    const id = this.isEditing ? this.noteToEdit.id : undefined
+    const archived = this.isArchived = !this.isArchived
+    if (await this.saveNote() === false) {
+      this.isArchived = !archived
+      return
+    }
+    // Saving closes the note, so offer Undo as archiving from the list does.
+    // A new note's message comes from persistNote.
+    if (id) this.Shared.snackBar(archived ? { action: 'archived', opposite: 'unarchived' }
+      : { action: 'unarchived', opposite: 'archived' }, { archived: !archived }, id)
+  }
+
   private currentNoteId(): number | undefined {
     if (this.isEditing) return this.noteToEdit.id
     // Offline sync replaces temporary negative IDs with server IDs.
