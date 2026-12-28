@@ -238,7 +238,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
   async loadDeviceData() {
     const usage = await this.authService.workspace.storageUsage();
-    this.storageUsed = uiText('settings.value0_mib_used', { value0: (Math.round((usage.usage || 0) / 1048576)) });
+    this.storageUsed = uiText('settings.value0_mib_used', { value0: (Math.round(usage / 1048576)) });
     this.stagingWorkspaces = (await this.offlineStore.listWorkspaces()).filter(item=>item.status === 'staging');
   }
 

@@ -30,6 +30,8 @@ export class WorkspaceService {
       if (!workspace || workspace.mode !== 'local' || workspace.status === 'staging') {
         throw new Error('The selected workspace is unavailable. Your stored data has been preserved.');
       }
+      // Not awaited: it is queued ahead of anything the app writes, and opening notes doesn't depend on it.
+      void this.store.removeUnusedPhotos(workspace).catch(error => console.warn('Could not remove unused photos.', error));
       this.local$.next(workspace);
     }
     this.initialized = true;
@@ -89,5 +91,9 @@ export class WorkspaceService {
     this.local$.next(null);
   }
 
-  async storageUsage() { return navigator.storage?.estimate?.() || {}; }
+  /** Bytes used by the notes, photos and files in this device's library. */
+  async storageUsage() {
+    await this.ready.catch(() => {});
+    return this.local ? this.store.librarySize(this.local.partition) : 0;
+  }
 }

@@ -172,6 +172,44 @@ test('backup snapshots stay consistent while edits continue, and staging cleanup
   assert.equal((await store.listNotes(workspace.partition))[0].noteTitle,'after');
 });
 
+test('deleting notes on a device frees their photos and files, and the reported size follows',async()=>{
+  const store=createStore(),workspace=local(),other={...local(),id:'other',partition:'local:other'};
+  await store.saveWorkspace(workspace);await store.saveWorkspace(other);
+  const url=name=>`/__kept_local_media/${name}`,photo=name=>({key:`media:${url(name)}`,value:new Blob([new Uint8Array(100000)])});
+  const has=async(name,partition=workspace.partition)=>!!await store.getBlob(partition,`media:${url(name)}`);
+  assert.equal(await store.librarySize(workspace.partition),0);
+  await store.commitMutation(workspace,'note.upsert','a',{noteTitle:'A',images:[{dataUrl:url('own')},{dataUrl:url('shared')}],noteBody:`<img src="${url('inline')}">`},{blobs:['own','shared','inline'].map(photo)});
+  await store.commitMutation(workspace,'note.upsert','b',{noteTitle:'B',images:[{dataUrl:url('shared')}]});
+  await store.commitMutation(workspace,'attachment.upsert','file',{noteId:1,noteSyncId:'a',originalName:'file.bin'},{blobs:[{key:'attachment:file',value:new Blob([new Uint8Array(100000)])}]});
+  await store.commitMutation(other,'note.upsert','a',{noteTitle:'Other library',images:[{dataUrl:url('own')}]},{blobs:[photo('own')]});
+  const full=await store.librarySize(workspace.partition);
+  assert.ok(full>400000&&full<410000,`photos, files and text are counted, in this library only: ${full}`);
+  await store.commitMutation(workspace,'note.upsert','a',{...await store.getNoteBySyncId(workspace.partition,'a'),trashed:true});
+  assert.ok(await has('own')&&await has('inline'),'a note in the bin keeps its photos');
+  await store.commitMutation(workspace,'note.delete','a',{});
+  assert.deepEqual([await has('own'),await has('inline'),await has('shared')],[false,false,true],'a photo another note uses stays');
+  assert.ok(await has('own',other.partition),'another library keeps its own copy');
+  await store.commitMutation(workspace,'note.delete','b',{});
+  assert.equal(await has('shared'),false);
+  assert.equal(await store.librarySize(workspace.partition),0,'an empty library uses nothing');
+});
+
+test('photos left by notes deleted in older versions are removed when a library opens',async()=>{
+  const store=createStore(),workspace=local();await store.saveWorkspace(workspace);
+  const url=name=>`/__kept_local_media/${name}`,put=(name,partition=workspace.partition)=>store.putBlob(partition,`media:${url(name)}`,new Blob(['photo']));
+  await store.commitMutation(workspace,'note.upsert','note',{noteTitle:'Kept',images:[{dataUrl:url('used')}],noteBody:`<img src="${url('inline')}">`});
+  for(const name of ['used','inline','left'])await put(name);
+  await put('left','server|1');
+  await store.putBlob(workspace.partition,'media:https://example.com/a.png',new Blob(['cached']));
+  await store.putBlob(workspace.partition,'attachment:file',new Blob(['file']));
+  const left=async()=>{const db=await store.open();return (await store.request(db.transaction('blobs').objectStore('blobs').getAllKeys())).map(String).sort();};
+  const all=await left();
+  await store.patchWorkspace(workspace.id,{status:'frozen'});await store.removeUnusedPhotos(workspace);
+  assert.deepEqual(await left(),all,'nothing is removed while a transfer has the library paused');
+  await store.patchWorkspace(workspace.id,{status:'active'});await store.removeUnusedPhotos(workspace);
+  assert.deepEqual(await left(),all.filter(key=>key!==`${workspace.partition}|media:${url('left')}`),'only the unused photo goes');
+});
+
 test('native reminder occurrences keep the schedule version; external edits preserve locally changed fields',async()=>{
  const store=createStore(),workspace=await store.ensureServerWorkspace('server|1');
  await store.commitMutation(workspace,'reminder.upsert','reminder',{noteId:null,dueAtUtc:'2026-01-01T09:00:00.000Z',scheduleVersion:1,title:'Local title',body:'Old body',status:'pending'});

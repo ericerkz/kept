@@ -82,6 +82,10 @@ type SyncState = {
   serverOffsetMs: number;
 };
 
+// Photos added on this device: /__kept_local_media/<id>, in a note's images or body.
+const LOCAL_MEDIA = '/__kept_local_media/';
+const LOCAL_MEDIA_URLS = /\/__kept_local_media\/[\w.~%-]+/g;
+
 export interface ImportedNote {
   note: Partial<NoteI> & { pinned: boolean };
   labels: string[];
@@ -459,6 +463,36 @@ export class OfflineStoreService {
       ['notes', 'reminders', 'attachments', 'savedPlaces', 'outbox', 'blobs', 'labels', 'binders', 'preferences', 'baseline', 'receipts', 'conflicts', 'snapshotRows'].map(name => this.clearPartitionStore(db, name, partition))
     );
     await this.request(db.transaction('syncState', 'readwrite').objectStore('syncState').delete(partition));
+  }
+
+  /** Bytes a library's own records and files take. The browser's estimate covers the whole
+      origin, and on iOS it is the size of a database file that never shrinks, without photos. */
+  async librarySize(partition: string): Promise<number> {
+    const db = await this.open();
+    const names = [...Object.values(RESOURCE_STORES), 'blobs'];
+    const tx = db.transaction(names);
+    const rows = await Promise.all(names.map(name => this.request<Array<{ value: unknown }>>(
+      tx.objectStore(name).index('partition').getAll(partition))));
+    return rows.flat().reduce((total, { value }) =>
+      total + (value instanceof Blob ? value : new Blob([JSON.stringify(value ?? null)])).size, 0);
+  }
+
+  /** Removes photos no note in this device's library uses, such as those of notes deleted by older
+      versions. Only call this before notes can be edited: an unsaved photo isn't in a note yet. */
+  async removeUnusedPhotos(workspace: Workspace) {
+    await this.atomic(['notes', 'blobs', 'workspaces'], async tx => {
+      const current = await this.request<Workspace | undefined>(tx.objectStore('workspaces').get(workspace.id));
+      if (current?.mode !== 'local' || current.status !== 'active' || current.generation !== workspace.generation) return;
+      const prefix = `${current.partition}|media:`;
+      const keys = await this.request(tx.objectStore('blobs').getAllKeys(IDBKeyRange.bound(`${prefix}${LOCAL_MEDIA}`, `${prefix}${LOCAL_MEDIA}\uffff`)));
+      await this.deleteUnusedPhotos(tx, current.partition, keys.map(key => String(key).slice(prefix.length)));
+    });
+  }
+
+  private async deleteUnusedPhotos(tx: IDBTransaction, partition: string, urls: string[]) {
+    if (!urls.length) return;
+    const notes = JSON.stringify(await this.request<StoredResource<NoteI>[]>(tx.objectStore('notes').index('partition').getAll(partition)));
+    for (const url of urls) if (!notes.includes(url)) tx.objectStore('blobs').delete(`${partition}|media:${url}`);
   }
 
   async getWorkspace(id: string): Promise<Workspace | undefined> {
@@ -896,6 +930,10 @@ export class OfflineStoreService {
             tx.objectStore('blobs').delete(`${partition}|attachment:${syncId}`);
           }
           if (resource === 'note') {
+            if (meta.mode === 'local' && previous) {
+              const photos = JSON.stringify(previous.value).match(LOCAL_MEDIA_URLS) || [];
+              await this.deleteUnusedPhotos(tx, partition, [...new Set(photos)]);
+            }
             for (const related of ['reminders', 'attachments']) {
               const rows = await this.request<StoredResource<any>[]>(tx.objectStore(related).index('partition').getAll(partition));
               for (const row of rows) if ((previous && row.value.noteId === previous.value.id) || row.value.noteSyncId === syncId) {
