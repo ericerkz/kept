@@ -1,4 +1,5 @@
 import { cleanCodeBlocks, codeBlockHtml, codeText, pastedCodeCandidate } from '../../utils/code-blocks';
+import { selectionBarTop } from 'src/app/utils/selection-bar';
 import { CodeHighlightService } from '../../services/code-highlight.service';
 import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/app/i18n/messages';
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
@@ -168,6 +169,7 @@ export class InputComponent implements OnInit {
   private textHistoryTarget?: HTMLElement
   private textSelectionFrame?: number
   private textSelectionPointer?: number
+  private textSelectionTouch = false
   private readonly textSelectionChangeHandler = () => this.scheduleSelectionFormattingUpdate()
   private readonly textSelectionRepositionHandler = () => this.scheduleSelectionFormattingUpdate()
   private cboxHistory: CheckboxI[][] = []
@@ -3908,6 +3910,7 @@ export class InputComponent implements OnInit {
     if (!target || !this.noteMain?.nativeElement.contains(target) ||
       !target.closest('[contenteditable="true"]') || target.closest('pre, code')) return
     this.textSelectionPointer = event.pointerId
+    this.textSelectionTouch = event.pointerType !== 'mouse'
     // A floating bar must never intercept the pointer as the selection grows.
     this.showSelectionFormatting = false
   }
@@ -3968,9 +3971,12 @@ export class InputComponent implements OnInit {
     const minLeft = Math.max(8, noteRect.left + 8)
     const maxLeft = Math.max(minLeft, Math.min(window.innerWidth - 8, noteRect.right - 8) - width)
     const left = Math.min(maxLeft, Math.max(minLeft, rect.left + (rect.width - width) / 2))
-    let top = rect.top - height - 8
-    if (top < 8) top = rect.bottom + 8
-    top = Math.max(8, Math.min(window.innerHeight - height - 8, top))
+    const view = window.visualViewport
+    const viewTop = view?.offsetTop || 0
+    const top = selectionBarTop({
+      selectionTop: rect.top, selectionBottom: rect.bottom, barHeight: height, touch: this.textSelectionTouch,
+      viewTop, viewBottom: Math.min(window.innerHeight, viewTop + (view?.height || window.innerHeight))
+    })
     this.selectionFormattingStyle = {
       maxWidth: this.selectionFormattingStyle['maxWidth'],
       left: `${left - noteRect.left}px`,
