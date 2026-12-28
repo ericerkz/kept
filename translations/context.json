@@ -3143,6 +3143,12 @@
     "settings.markdown": [
       "src/app/components/settings/settings.component.html"
     ],
+    "settings.locked_note_not_in_export": [
+      "src/app/services/markdown-export.service.ts"
+    ],
+    "settings.markdown_export_missing_images": [
+      "src/app/components/settings/settings.component.ts"
+    ],
     "settings.markdown_zip_export_complete": [
       "src/app/components/settings/settings.component.ts"
     ],

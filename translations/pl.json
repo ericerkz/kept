@@ -950,6 +950,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "Zarządzaj uprawnieniami wymaganymi przez Kept dla przypomnień, przechwytywania głosu i funkcji opartych na lokalizacji.",
     "settings.managed_hosting": "Hosting zarządzany",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "Ta notatka jest zablokowana kodem dostępu, więc jej treść nie jest dołączona.",
+    "settings.markdown_export_missing_images": "Eksport do ZIP w formacie Markdown zakończony. Obrazy, których nie udało się dołączyć: {{value0}}.",
     "settings.markdown_zip_export_complete": "Eksport do ZIP w formacie Markdown zakończony.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Dopasuj jasny lub ciemny wygląd tego urządzenia. Użycie przełącznika motywu wyłącza tę opcję.",
     "settings.im_boring": "Wolę nudę",

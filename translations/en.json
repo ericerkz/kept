@@ -972,6 +972,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "Manage the permissions Kept needs for reminders, voice capture, and location-based features.",
     "settings.managed_hosting": "Managed hosting",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "This note is locked with a passcode, so its content isn't included.",
+    "settings.markdown_export_missing_images": "Markdown ZIP export complete. Images that couldn't be included: {{value0}}.",
     "settings.markdown_zip_export_complete": "Markdown ZIP export complete.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Match this device's light or dark appearance. Using the theme toggle turns this off.",
     "settings.im_boring": "I'm boring",

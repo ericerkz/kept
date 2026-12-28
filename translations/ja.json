@@ -972,6 +972,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "リマインダー、音声入力、位置情報を使う機能に必要な権限を管理します。",
     "settings.managed_hosting": "マネージドホスティング",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "このメモはパスコードでロックされているため、内容は含まれていません。",
+    "settings.markdown_export_missing_images": "MarkdownのZIPの書き出しが完了しました。含められなかった画像：{{value0}}件。",
     "settings.markdown_zip_export_complete": "MarkdownのZIPの書き出しが完了しました。",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "端末のライト・ダーク設定に合わせます。テーマを手動で切り替えると、この設定はオフになります。",
     "settings.im_boring": "退屈でいい",

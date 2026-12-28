@@ -986,6 +986,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "ניהול ההרשאות ש-Kept צריך עבור תזכורות, קליטה קולית ותכונות מבוססות מיקום.",
     "settings.managed_hosting": "אירוח מנוהל",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "הפתק הזה נעול בקוד גישה, ולכן התוכן שלו לא כלול.",
+    "settings.markdown_export_missing_images": "ייצוא ZIP של Markdown הושלם. תמונות שלא ניתן היה לכלול: {{value0}}.",
     "settings.markdown_zip_export_complete": "ייצוא ZIP של Markdown הושלם.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "התאמה למראה הבהיר או הכהה של המכשיר הזה. שימוש במתג ערכת הנושא מכבה את האפשרות הזו.",
     "settings.im_boring": "מצב משעמם",

@@ -1,9 +1,7 @@
-import { codeBlocksToMarkdown } from '../../utils/code-blocks';
+import { MarkdownExportService } from '../../services/markdown-export.service';
 import { openSignInPage } from 'src/app/utils/sign-in-browser';
-import { createNoteHtmlContainer, sanitizeNoteHtml } from '../../utils/note-html';
 import { SharedService } from 'src/app/services/shared.service';
 import { uiText } from 'src/app/i18n/messages';
-import { checklistBodyParts, checklistId } from '../../utils/checklist-placement';
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { I18nService } from 'src/app/i18n/i18n.service';
 import { TakeoutImportService } from 'src/app/services/takeout-import.service';
@@ -14,7 +12,6 @@ import { OfflineStoreService } from 'src/app/services/offline-store.service';
 import { NativeWorkspaceService } from 'src/app/services/native-workspace.service';
 import { Workspace } from 'src/app/interfaces/workspace';
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import * as JSZip from 'jszip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { GoogleCalendarStatusI, IcsFeedI } from 'src/app/interfaces/reminder';
 import { serverApiUrl } from 'src/app/utils/server-links';
@@ -189,7 +186,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
     public offlineSync: OfflineSyncService,
     private managedHosting: ManagedHostingService,
     public deviceMove: DeviceServerMoveService,
-    public takeoutImport: TakeoutImportService
+    public takeoutImport: TakeoutImportService,
+    private markdownExport: MarkdownExportService
   ) {}
 
   managedHostingInfo: ManagedHostingInfo | null = null;
@@ -999,49 +997,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
   async exportMarkdown() {
     this.isExporting = true;
     try {
-      const notes = await this.notesService.getAll();
-      const zip = new JSZip();
-
-      notes.forEach(n => {
-        let md = '';
-        md += `# ${n.noteTitle || 'Untitled Note'}\n`;
-        md += `**Created:** ${n.createdAt} | **Updated:** ${n.updatedAt}\n`;
-        if (n.labels?.length) {
-          md += `**Labels:** ${n.labels.map(l => `\`${l.name}\``).join(' ')}\n`;
-        }
-        md += '\n';
-
-        for (const part of checklistBodyParts(n.noteBody || '', n.checkBoxes, !!n.isCbox)) {
-          if (part.type === 'text') { if (part.html) {
-            const content = createNoteHtmlContainer(); content.innerHTML = sanitizeNoteHtml(part.html);
-            md += `${codeBlocksToMarkdown(content)}\n`;
-          } }
-          else for (const cb of (n.checkBoxes || []).filter(row => checklistId(row) === part.id)) {
-            md += `${'  '.repeat(Math.min(8, Math.max(0, Number(cb.indentLevel) || 0)))}- [${cb.done ? 'x' : ' '}] ${cb.data}\n`;
-          }
-        }
-
-        if (n.images?.length) {
-          md += '\n### Images & Drawings\n';
-          n.images.forEach((img, idx) => {
-            const alt = img.dataUrl.startsWith('data:') ? `Drawing ${idx + 1}` : `Image ${idx + 1}`;
-            // Include full data URL for drawings so they are preserved
-            md += `![${alt}](${img.dataUrl})\n\n`;
-          });
-        }
-
-        // Generate safe filename: YYYY-MM-DD - Title.md
-        const date = n.createdAt ? n.createdAt.split('T')[0] : 'unknown-date';
-        const title = (n.noteTitle || 'Untitled').replace(/[/\\?%*:|"<>]/g, '-').trim();
-        const filename = `${date} - ${title}.md`;
-        
-        // Add to zip
-        zip.file(filename, md);
-      });
-
-      const blob = await zip.generateAsync({ type: 'blob' });
-      this.downloadFile(blob, 'kept-markdown-export.zip');
-      this.success = uiText('settings.markdown_zip_export_complete');
+      const { zip, missingImages } = await this.markdownExport.export();
+      this.downloadFile(zip, 'kept-markdown-export.zip');
+      this.success = missingImages ? uiText('settings.markdown_export_missing_images', { value0: missingImages })
+        : uiText('settings.markdown_zip_export_complete');
     } catch (e: any) {
       this.error = uiText('settings.failed_to_export_markdown_zip');
       console.error(e);

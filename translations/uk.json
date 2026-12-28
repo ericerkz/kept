@@ -1003,6 +1003,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "Керуйте дозволами, потрібними Kept для нагадувань, голосового введення та функцій на основі місцезнаходження.",
     "settings.managed_hosting": "Керований хостинг",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "Цю нотатку заблоковано кодом-паролем, тому її вміст не включено.",
+    "settings.markdown_export_missing_images": "Експорт Markdown ZIP завершено. Зображення, які не вдалося включити: {{value0}}.",
     "settings.markdown_zip_export_complete": "Експорт Markdown ZIP завершено.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Відповідати світлому чи темному вигляду цього пристрою. Використання перемикача теми вимикає це.",
     "settings.im_boring": "Хочу нудно",

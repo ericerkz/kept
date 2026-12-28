@@ -91,24 +91,6 @@ export function codePreview(root: HTMLElement, budget = CODE_PREVIEW_LINES, read
   return previews;
 }
 
-/** Fences longer than any run in the snippet preserve literal backticks in Markdown exports. */
-export function codeBlocksToMarkdown(root: HTMLElement): string {
-  const blocks: string[] = [];
-  let marker = 'KEPT_CODE_EXPORT_';
-  while (root.innerHTML.includes(marker)) marker += '_';
-  for (const pre of root.querySelectorAll<HTMLElement>(CODE_SELECTOR)) {
-    const text = codeText(pre.querySelector('code') || pre);
-    let length = 3;
-    for (const match of text.matchAll(/`+/g)) length = Math.max(length, match[0].length + 1);
-    const fence = '`'.repeat(length);
-    const language = readCodeLanguage(pre);
-    const placeholder = root.ownerDocument.createTextNode(`${marker}${blocks.length}_END`);
-    blocks.push(`\n${fence}${['auto', 'plaintext'].includes(language) ? '' : language}\n${text}\n${fence}\n`);
-    pre.replaceWith(placeholder);
-  }
-  return root.innerHTML.replace(new RegExp(`${marker}(\\d+)_END`, 'g'), (_, index) => blocks[Number(index)]);
-}
-
 /** Indent selected lines without replacing the selection's source code. */
 export function indentCode(text: string, start: number, end: number, outdent = false) {
   if (start === end && !outdent) return { text: text.slice(0, start) + '  ' + text.slice(end), start: start + 2, end: end + 2 };

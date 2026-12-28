@@ -972,6 +972,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "管理 Kept 在提醒、语音速记和基于位置的功能中所需的权限。",
     "settings.managed_hosting": "托管服务",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "此笔记已使用锁定密码锁定，因此不包含其内容。",
+    "settings.markdown_export_missing_images": "Markdown ZIP 导出完成。未能包含的图片：{{value0}} 张。",
     "settings.markdown_zip_export_complete": "Markdown ZIP 导出完成。",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "跟随此设备的浅色或深色外观。使用主题切换按钮将关闭此选项。",
     "settings.im_boring": "我很无趣",

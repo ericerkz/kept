@@ -15,7 +15,7 @@ const wait = async (fn, label) => {
   for (let attempt = 0; attempt < 100; attempt++) { if (await fn()) return; await new Promise(resolve => setTimeout(resolve, 100)); }
   throw new Error(label);
 };
-const helper = buildSync({ entryPoints: ['src/app/utils/code-blocks.ts'], bundle: true, format: 'iife', globalName: 'codeHelpers', write: false }).outputFiles[0].text;
+const helper = buildSync({ stdin: { contents: "export * from './src/app/utils/code-blocks'; export { noteHtmlToMarkdown } from './src/app/utils/note-markdown';", resolveDir: process.cwd() }, bundle: true, format: 'iife', globalName: 'codeHelpers', write: false }).outputFiles[0].text;
 let browser;
 try {
   await api('/setup/admin', { username: 'owner', password });
@@ -55,7 +55,7 @@ try {
       const header = document.createElement('div'); header.textContent = 'Copy JavaScript'; pre.prepend(header);
       window.codeHelpers.cleanCodeBlocks(root);
       const roundtrip = root.querySelector('code').textContent;
-      const markdown = window.codeHelpers.codeBlocksToMarkdown(root);
+      const markdown = window.codeHelpers.noteHtmlToMarkdown(root.innerHTML);
       return { roundtrip, markdown };
     }, exact);
     assert.equal(result.roundtrip, exact); assert.ok(result.markdown.includes(exact)); assert.ok(!result.markdown.includes('&lt;script'));

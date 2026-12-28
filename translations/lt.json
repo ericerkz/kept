@@ -1006,6 +1006,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "Tvarkykite leidimus, kurių Kept reikia priminimams, įrašymui balsu ir vietovės funkcijoms.",
     "settings.managed_hosting": "Valdomas talpinimas",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "Šis užrašas užrakintas prieigos kodu, todėl jo turinys neįtrauktas.",
+    "settings.markdown_export_missing_images": "Markdown ZIP eksportas baigtas. Nepavyko įtraukti vaizdų: {{value0}}.",
     "settings.markdown_zip_export_complete": "Markdown ZIP eksportas baigtas.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Atitikti šio įrenginio šviesiąją arba tamsiąją išvaizdą. Naudojant temos jungiklį, ši parinktis išjungiama.",
     "settings.im_boring": "Nuobodus režimas",

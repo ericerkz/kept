@@ -986,6 +986,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "Gérez les autorisations dont Kept a besoin pour les rappels, la capture vocale et les fonctionnalités basées sur la localisation.",
     "settings.managed_hosting": "Hébergement géré",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "Cette note est verrouillée par un code d'accès, son contenu n'est donc pas inclus.",
+    "settings.markdown_export_missing_images": "Export ZIP Markdown terminé. Images qui n'ont pas pu être incluses : {{value0}}.",
     "settings.markdown_zip_export_complete": "Export ZIP Markdown terminé.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Adapter à l'apparence claire ou sombre de cet appareil. L'utilisation du sélecteur de thème désactive cette option.",
     "settings.im_boring": "Je suis rasoir",

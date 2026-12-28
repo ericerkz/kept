@@ -989,6 +989,8 @@
     "settings.manage_the_permissions_kept_needs_for_reminders_voice_capture_and": "Gestiona los permisos que Kept necesita para los recordatorios, la captura de voz y las funciones basadas en la ubicación.",
     "settings.managed_hosting": "Alojamiento gestionado",
     "settings.markdown": "Markdown",
+    "settings.locked_note_not_in_export": "Esta nota está bloqueada con un código de acceso, por lo que su contenido no se incluye.",
+    "settings.markdown_export_missing_images": "Exportación ZIP de Markdown completada. Imágenes que no se han podido incluir: {{value0}}.",
     "settings.markdown_zip_export_complete": "Exportación ZIP de Markdown completada.",
     "settings.match_this_device_s_light_or_dark_appearance_using_the_theme_togg": "Usa el aspecto claro u oscuro de este dispositivo. Si usas el selector de tema, se desactiva.",
     "settings.im_boring": "Prefiero lo aburrido",
