@@ -945,6 +945,7 @@
     "settings.takeout_zip_is_not_a_kept_backup": "这是 Google Takeout ZIP 文件，不是 Kept 备份。请使用“数据与迁移”下的“从 Google Keep 导入”。",
     "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "导入上传未能到达 Kept，或在完成前被中断。较大的 Takeout ZIP 文件可能会被 Cloudflare、Nginx 或其他代理拦截，或者上传可能已停滞或超过一小时。请在更快的网络下重试，或直接通过 LAN/SSH 导入。",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "从 Google Takeout 导出文件中导入你的笔记。颜色、图片、链接、清单和标签将尽可能保留。如果你的代理或 CDN 限制了上传大小，大型导入可能需要直接通过 LAN/SSH 连接。",
+    "settings.import_your_notes_on_this_device": "从 Google Takeout 导出文件中导入你的笔记。颜色、图片、链接、清单和标签将尽可能保留。",
     "settings.imported": "已导入",
     "settings.importing": "正在导入…",
     "settings.in_your_project": "（在你的项目中）。",

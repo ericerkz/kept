@@ -127,7 +127,7 @@
       <section class="settings-section takeout-section">
         <div class="section-title"><span dir="auto">{{ 'settings.import_from_google_keep' | translate }}</span></div>
         <p class="section-desc">
-          {{ 'settings.import_your_notes_from_a_google_takeout_export_colors_images_link' | translate }}
+          {{ (authService.isLocal ? 'settings.import_your_notes_on_this_device' : 'settings.import_your_notes_from_a_google_takeout_export_colors_images_link') | translate }}
         </p>
 
         <div class="instruction-group">

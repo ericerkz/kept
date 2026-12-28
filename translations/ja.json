@@ -945,6 +945,7 @@
     "settings.takeout_zip_is_not_a_kept_backup": "これはGoogle TakeoutのZIPで、Keptのバックアップではありません。「データと移行」の「Google Keepからインポート」を使用してください。",
     "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "インポートのアップロードがKeptに到達しなかったか、完了前に中断されました。大きなTakeoutのZIPは、Cloudflare、Nginx、またはその他のプロキシにブロックされたか、アップロードが止まったか、1時間以上かかった可能性があります。より速い接続で再試行するか、LANやSSHで直接接続してインポートしてください。",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "Google Takeoutで書き出したメモを取り込みます。色、画像、リンク、チェックリスト、ラベルは可能な限り保持されます。プロキシやCDNにアップロード上限がある場合、大容量のデータを取り込むにはLANやSSHで直接接続する必要があります。",
+    "settings.import_your_notes_on_this_device": "Google Takeoutで書き出したメモを取り込みます。色、画像、リンク、チェックリスト、ラベルは可能な限り保持されます。",
     "settings.imported": "インポート済み",
     "settings.importing": "インポート中…",
     "settings.in_your_project": "を有効にします。",

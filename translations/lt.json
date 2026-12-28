@@ -979,6 +979,7 @@
     "settings.takeout_zip_is_not_a_kept_backup": "Tai „Google Takeout“ ZIP failas, o ne Kept atsarginė kopija. Naudokite „Importuoti iš Google Keep“ skiltyje „Duomenys ir perkėlimas“.",
     "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "Importuojamas failas nepasiekė Kept arba įkėlimas nutrūko jam nepasibaigus. Didelius Takeout ZIP failus gali blokuoti Cloudflare, Nginx ar kitas tarpinis serveris, arba įkėlimas galėjo sustoti ar užtrukti ilgiau nei valandą. Bandykite dar kartą per spartesnį ryšį arba importuokite tiesiogiai per LAN/SSH.",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "Importuokite užrašus iš Google Takeout eksporto. Spalvos, vaizdai, nuorodos, kontroliniai sąrašai ir etiketės išsaugomi, kiek įmanoma. Dideliems importams gali prireikti tiesioginio LAN/SSH ryšio, jei jūsų tarpinis serveris ar CDN riboja įkėlimo dydį.",
+    "settings.import_your_notes_on_this_device": "Importuokite užrašus iš Google Takeout eksporto. Spalvos, vaizdai, nuorodos, kontroliniai sąrašai ir etiketės išsaugomi, kiek įmanoma.",
     "settings.imported": "Importuota",
     "settings.importing": "Importuojama…",
     "settings.in_your_project": "savo projekte.",

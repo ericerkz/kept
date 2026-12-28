@@ -53,6 +53,7 @@ try {
   assert.equal(await page.locator('.export-section').count(), 0, 'only the import is added to device-only settings');
   await page.locator('.takeout-section .instruction-toggle').click();
   await page.getByText('nothing is uploaded').waitFor();
+  assert.ok(!/LAN|proxy/i.test(await page.locator('.takeout-section').innerText()), 'no advice about servers');
   const result = page.locator('.takeout-result');
 
   await input.setInputFiles(takeout(notes));

@@ -923,6 +923,7 @@
     "settings.takeout_zip_is_not_a_kept_backup": "To plik ZIP z Google Takeout, a nie kopia zapasowa Kept. Użyj opcji „Importuj z Google Keep” w sekcji „Dane i migracja”.",
     "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "Przesyłany plik importu nie dotarł do Kept lub przesyłanie zostało przerwane przed ukończeniem. Duże archiwa ZIP z Takeout mogą być blokowane przez Cloudflare, Nginx lub inne proxy albo przesyłanie mogło się zawiesić lub trwać dłużej niż godzinę. Spróbuj ponownie przy szybszym połączeniu lub zaimportuj bezpośrednio przez LAN/SSH.",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "Importuj notatki z eksportu Google Takeout. Kolory, obrazy, linki, listy kontrolne i etykiety są zachowywane tam, gdzie to możliwe. Duże importy mogą wymagać bezpośredniego połączenia LAN/SSH, jeśli proxy lub CDN ogranicza rozmiar przesyłanych plików.",
+    "settings.import_your_notes_on_this_device": "Importuj notatki z eksportu Google Takeout. Kolory, obrazy, linki, listy kontrolne i etykiety są zachowywane tam, gdzie to możliwe.",
     "settings.imported": "Zaimportowano",
     "settings.importing": "Importowanie…",
     "settings.in_your_project": "w swoim projekcie.",

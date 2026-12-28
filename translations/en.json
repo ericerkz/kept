@@ -945,6 +945,7 @@
     "settings.takeout_zip_is_not_a_kept_backup": "This is a Google Takeout ZIP, not a Kept backup. Use Import from Google Keep, under Data & Migration.",
     "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": "Import upload could not reach Kept, or was interrupted before it finished. Large Takeout ZIPs may be blocked by Cloudflare, Nginx, or another proxy, or the upload may have stalled or taken longer than an hour. Try again on a faster connection, or import directly over LAN/SSH.",
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": "Import your notes from a Google Takeout export. Colors, images, links, checklists, and labels are preserved where possible. Large imports may need a direct LAN/SSH connection if your proxy or CDN limits upload size.",
+    "settings.import_your_notes_on_this_device": "Import your notes from a Google Takeout export. Colors, images, links, checklists, and labels are preserved where possible.",
     "settings.imported": "Imported",
     "settings.importing": "Importing…",
     "settings.in_your_project": "in your project.",

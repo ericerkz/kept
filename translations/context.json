@@ -3058,6 +3058,9 @@
     "settings.import_upload_could_not_reach_kept_large_takeout_zips_may_be_bloc": [
       "src/app/components/settings/settings.component.ts"
     ],
+    "settings.import_your_notes_on_this_device": [
+      "src/app/components/settings/settings.component.html"
+    ],
     "settings.import_your_notes_from_a_google_takeout_export_colors_images_link": [
       "src/app/components/settings/settings.component.html"
     ],
