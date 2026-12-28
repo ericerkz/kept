@@ -10,7 +10,7 @@ function harness({ supported = true, local = false } = {}) {
   const exports = {}, values = new Map(), events = [];
   const manifest = { languages: [
     {code:'en',direction:'ltr'}, {code:'he',direction:'rtl'},
-    {code:'fr',direction:'ltr'}, {code:'zh-Hant',direction:'ltr'}
+    {code:'fr',direction:'ltr'}, {code:'zh-Hant',direction:'ltr'}, {code:'zh-CN',direction:'ltr'}
   ] };
   const document = { documentElement:{}, visibilityState:'visible',baseURI:'https://localhost/',addEventListener(){} };
   const translate = {
@@ -49,6 +49,8 @@ test('system, regional fallback, all registered languages, explicit override and
   const h=harness();await h.service.initialize();
   assert.equal(h.exports.resolveUiLanguage('system',['he-IL']).code,'he');
   assert.equal(h.exports.resolveUiLanguage('system',['zh-Hant-TW']).code,'zh-Hant');
+  for(const code of ['zh-CN','zh','zh-Hans','zh-Hans-CN','zh-SG'])assert.equal(h.exports.resolveUiLanguage('system',[code,'fr']).code,'zh-CN',code);
+  assert.equal(h.exports.resolveUiLanguage('system',['zh-TW','fr']).code,'fr');
   assert.equal(h.exports.resolveUiLanguage('en',['he']).code,'en');
   assert.equal(h.exports.resolveUiLanguage('fr',['fr']).code,'fr');
   assert.equal(h.exports.resolveUiLanguage('system',['fr-CA']).code,'fr');

@@ -17,12 +17,15 @@ export interface UiLanguage {
 }
 export const UI_LANGUAGES = manifest.languages as UiLanguage[];
 
+// Devices also report Simplified Chinese as zh, zh-Hans-CN or zh-SG.
+const SIMPLIFIED_CHINESE = /^zh(-hans(-.+)?|-(cn|sg|my))?$/i;
+
 export function resolveUiLanguage(preference: string, deviceLanguages: readonly string[]): UiLanguage {
   const requested = preference === 'system' ? deviceLanguages : [preference];
   for (const candidate of requested) {
     // Preserve script variants (for example zh-Hant) before falling back to
     // the base language when the device reports a more specific region.
-    const parts = candidate.toLowerCase().split('-');
+    const parts = (SIMPLIFIED_CHINESE.test(candidate) ? 'zh-CN' : candidate).toLowerCase().split('-');
     while (parts.length) {
       const language = UI_LANGUAGES.find(item => item.code.toLowerCase() === parts.join('-'));
       if (language) return language;
