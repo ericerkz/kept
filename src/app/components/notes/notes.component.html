@@ -212,7 +212,8 @@
             </div>
             }
             <div class="note-images"></div>
-              <section class="body-segments" [class.min]="cardBodyLength(note) > 68">
+              <!-- Not a <section>: the iOS app offsets those below the status bar (#272). -->
+              <div class="body-segments" [class.min]="cardBodyLength(note) > 68">
                 @for (segment of noteBodySegments(note); track trackBodySegment($index, segment)) {
                   @if (segment.type === 'code') {
                     <div class="body-code" [innerHTML]="segment.value"></div>
@@ -242,7 +243,7 @@
                 @if (extraLinks) {
                   <div class="link-overflow-chip">{{ 'counts.extra_links' | uiPlural: extraLinks }}</div>
                 }
-              </section>
+              </div>
             } <!-- end @else (not link-only) -->
             </div>
             </div>
