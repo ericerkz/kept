@@ -3,6 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import uploadLimits from '../../../shared/upload-limits.json';
 import { filesByName, findKeepJsonEntries, importedNoteFingerprint, keptNoteFromKeep, readTakeoutEntries } from '../../../shared/takeout-notes';
 import { uiText } from '../i18n/messages';
+import { blockFileReader } from '../utils/block-file-reader';
 import { createNoteHtmlContainer, safeNoteUrl, sanitizeNoteHtml } from '../utils/note-html';
 import { createUuid } from '../utils/uuid';
 import type { TakeoutImportResult } from './notes.service';
@@ -35,8 +36,8 @@ export class TakeoutImportService {
     let archive: { close(): Promise<void> } | undefined;
     let saved = false;
     try {
-      const { BlobReader, ZipReader } = await import('@zip.js/zip.js');
-      const reader = new ZipReader(new BlobReader(zip), { useWebWorkers: false, checkSignature: true, checkOverlappingEntry: true });
+      const { ZipReader } = await import('@zip.js/zip.js');
+      const reader = new ZipReader(await blockFileReader(zip), { useWebWorkers: false, checkSignature: true, checkOverlappingEntry: true });
       archive = reader;
       const entries = await readTakeoutEntries(reader, { maxEntryBytes: uploadLimits.maxFileBytes });
       const found = await findKeepJsonEntries(entries);
