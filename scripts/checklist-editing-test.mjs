@@ -38,6 +38,7 @@ try {
       { name: 'join', rows: [row('<b>Alpha</b>', 0), row('<i>Beta</i> tail', 1, 1), row('Child', 2, 2), row('Last', 3)] },
       { name: 'keyboard', rows: [row('First row', 0), row('', 1), row('Wrapped checklist text '.repeat(20), 2), row('Last row', 3)] },
       { name: 'drag', rows: [row('Parent', 0), row('Movable', 1), row('Last', 2)] },
+      { name: 'drag-both', rows: [row('One', 0), row('Two', 1), row('Three', 2), row('Four', 3)] },
       { name: 'completed-nesting', rows: [row('Milk', 0), row('Eggs', 1, 0, true), row('Bread', 2)] },
       { name: 'undo-typing', rows: [row('Milk', 0), row('Second', 1)] },
       { name: 'touch-selection', rows: [row('Long press this checklist text', 0)] }
@@ -237,6 +238,55 @@ try {
     assert.deepEqual(await fields.allTextContents(), ['Parent', 'Movable', 'Last'], 'horizontal dragging must preserve row order');
     await close();
     assert.deepEqual((await api(`/notes/${drag.id}`, 'GET', undefined, token)).checkBoxes.map(cb => cb.indentLevel), [0, 0, 0]);
+
+    // One drag can both indent and reorder: nobody drags perfectly straight.
+    const both = seeded.find(test => test.name === 'drag-both');
+    const dragTwo = async (points, expected, message) => {
+      await open(both.id);
+      const grip = editor.locator('[data-cbox-row-id="1"] .cbox-move-icon');
+      await grip.hover();
+      const rect = await grip.boundingBox();
+      const rowHeight = (await editor.locator('[data-cbox-row-id="2"]').boundingBox()).y - (await editor.locator('[data-cbox-row-id="1"]').boundingBox()).y;
+      const start = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      // Points are [pixels right, rows down] from where the drag started.
+      const path = points.map(([right, down]) => ({ x: start.x + right, y: start.y + down * rowHeight }));
+      const steps = path.flatMap((to, index) => { const from = path[index - 1] || start; return [1, 2, 3, 4, 5, 6].map(n => ({ x: from.x + (to.x - from.x) * n / 6, y: from.y + (to.y - from.y) * n / 6 })); });
+      if (mobile) {
+        const cdp = await context.newCDPSession(page);
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        await send('touchStart', [start]);
+        await page.waitForTimeout(300);
+        for (const point of steps) { await send('touchMove', [point]); await page.waitForTimeout(25); }
+        await page.waitForTimeout(200);
+        await send('touchMove', [steps.at(-1)]);
+        await send('touchEnd', []);
+        await cdp.detach();
+      } else {
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.waitForFunction(() => document.querySelector('app-input .note-main:not([hidden]) [data-cbox-row-id="1"]')?.draggable === true);
+        for (const point of steps) { await page.mouse.move(point.x, point.y); await page.waitForTimeout(25); }
+        await page.waitForTimeout(200);
+        await page.mouse.move(steps.at(-1).x, steps.at(-1).y);
+        await page.mouse.up();
+      }
+      const shown = await editor.locator('[data-cbox-row-id]').evaluateAll(rows => rows.map(row =>
+        row.querySelector('[data-cbox-id]').textContent + ':' + parseFloat(row.querySelector('.cbox-move-icon').style.marginInlineStart || '0') / 32));
+      assert.deepEqual(shown, expected, `${label}: ${message}`);
+      await close();
+      await eventually(async () => assert.deepEqual((await api(`/notes/${both.id}`, 'GET', undefined, token)).checkBoxes.map(cb => `${cb.data}:${cb.indentLevel}`), expected));
+      await api(`/notes/${both.id}`, 'PATCH', { checkBoxes: both.rows }, token);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+    };
+    const start = ['One:0', 'Two:0', 'Three:0', 'Four:0'], moved = ['One:0', 'Three:0', 'Two:0', 'Four:0'];
+    await dragTwo([[60, 0], [60, 1.2]], moved, 'drifting right first still lets the row move down');
+    await dragTwo([[60, 1.2]], moved, 'a diagonal drag moves the row');
+    await dragTwo([[60, 0], [60, 1.2], [0, 1.2]], moved, 'coming back from the drift does not outdent or move it again');
+    await dragTwo([[60, 0.25]], ['One:0', 'Two:1', 'Three:0', 'Four:0'], 'letting go to the right indents');
+    await dragTwo([[60, 0], [60, 1.2], [110, 1.2]], ['One:0', 'Three:0', 'Two:1', 'Four:0'], 'a new sideways drag indents it in its new place');
+    await dragTwo([[0, 1.2], [50, 1.2]], ['One:0', 'Three:0', 'Two:1', 'Four:0'], 'moving first and then indenting works too');
+    await dragTwo([[60, 0], [60, 1.2], [60, -0.2]], start, 'and it can go back up');
+
     const nesting = seeded.find(test => test.name === 'completed-nesting');
     await open(nesting.id);
     const bread = editor.locator('[data-cbox-id="2"]');

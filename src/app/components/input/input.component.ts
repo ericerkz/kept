@@ -72,6 +72,9 @@ type PlaceListItem = LocationSavedPlace | { id: 'home-prompt' | 'work-prompt'; n
 type EditorAppPlugin = {
   addListener(event: 'pause' | 'appStateChange', callback: (state: { isActive?: boolean }) => void): Promise<PluginListenerHandle>
 };
+// How far one checklist nesting level is, and how far a drag must go to change it.
+const CBOX_INDENT_WIDTH = 32
+
 @Component({
     selector: 'app-input',
     templateUrl: './input.component.html',
@@ -319,6 +322,10 @@ export class InputComponent implements OnInit {
   private cboxTouchStartY = 0;
   private cboxTouchIndentHandled = false;
   private cboxTouchStartIndent = 0;
+  // Sideways drift made while moving a row up or down, which isn't an indent.
+  private cboxDragDrift = { left: 0, right: 0 };
+  // The rows before this drag started indenting, for when it turns into a move.
+  private cboxesBeforeDragIndent?: CheckboxI[];
   private pendingCboxFocusPoint?: { id: number, x: number, y: number };
   private pendingCboxFocusRange?: Range;
   private cboxTextTouch?: ChecklistTextTouch;
@@ -1471,21 +1478,23 @@ export class InputComponent implements OnInit {
     return true
   }
 
-  private applyCboxIndentFromDrag(rawDx: number, rawDy: number) {
+  private applyCboxIndentFromDrag(clientX: number, clientY: number) {
     if (this.draggedCboxId === undefined) return false
+    const { left, right } = this.cboxDragDrift
+    const rawDx = clientX > right ? clientX - right : Math.min(0, clientX - left)
     const absDx = Math.abs(rawDx)
-    const absDy = Math.abs(rawDy)
-    const indentWidth = 32
+    const absDy = Math.abs(clientY - this.cboxTouchStartY)
     const activationDistance = 24
 
     if (!this.cboxTouchIndentHandled) {
       if (absDx < activationDistance || absDx < absDy * 1.15) return false
       this.cboxTouchIndentHandled = true
+      this.cboxesBeforeDragIndent = this.checkBoxes
     }
 
     const levelDelta = absDx < activationDistance
       ? 0
-      : Math.min(Math.round(absDx / indentWidth), MAX_INDENT_LEVEL)
+      : Math.min(Math.round(absDx / CBOX_INDENT_WIDTH), MAX_INDENT_LEVEL)
     const targetIndent = this.cboxTouchStartIndent + (rawDx < 0 ? -levelDelta : levelDelta)
     const changed = this.setCboxIndentLevel(this.draggedCboxId, targetIndent, { commit: false })
     if (changed) {
@@ -1493,6 +1502,35 @@ export class InputComponent implements OnInit {
       try { (navigator as any).vibrate?.(8) } catch {}
     }
     return true
+  }
+
+  // One drag can do both: sideways indents, up or down moves. People rarely
+  // drag straight, so passing another row while indenting moves the row there
+  // at its own level, and a new sideways drag indents it in its new place.
+  private moveDraggedCbox(id: number | undefined, isDone: boolean, clientX: number, clientY: number) {
+    if (this.cboxTouchIndentHandled && id !== undefined && Math.abs(clientY - this.cboxTouchStartY) >= CBOX_INDENT_WIDTH &&
+        this.cboxDropIndex(id, isDone, clientY) >= 0) {
+      this.checkBoxes = [...this.cboxesBeforeDragIndent!]
+      this.cd.detectChanges()
+      this.restartCboxIndentDrag(clientX, clientY)
+      id = this.cboxRowIdAt(clientX, clientY)
+    }
+    if (this.applyCboxIndentFromDrag(clientX, clientY) || id === undefined) return
+    if (this.reorderCboxAround(id, isDone, clientY)) this.restartCboxIndentDrag(clientX, clientY)
+  }
+
+  private restartCboxIndentDrag(clientX: number, clientY: number) {
+    this.cboxTouchIndentHandled = false
+    this.cboxesBeforeDragIndent = undefined
+    this.cboxTouchStartY = clientY
+    this.cboxDragDrift = { left: Math.min(this.cboxTouchStartX, clientX), right: Math.max(this.cboxTouchStartX, clientX) }
+    this.cboxTouchStartIndent = displayedIndentLevelAt(this.checkBoxes, this.checkBoxes.findIndex(cb => cb.id === this.draggedCboxId), this.indentOptions())
+  }
+
+  private cboxRowIdAt(clientX: number, clientY: number) {
+    const row = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-cbox-row-id]')
+    const id = Number(row?.dataset['cboxRowId'])
+    return Number.isNaN(id) ? undefined : id
   }
 
   private cloneCheckBoxes(checkBoxes: CheckboxI[] = []) {
@@ -3112,6 +3150,7 @@ export class InputComponent implements OnInit {
     this.cboxTouchIndentHandled = false
     this.cboxTouchStartX = event.clientX
     this.cboxTouchStartY = event.clientY
+    this.cboxDragDrift = { left: event.clientX, right: event.clientX }
     this.cboxTouchStartIndent = displayedIndentLevelAt(this.checkBoxes, this.checkBoxes.findIndex(cb => cb.id === id), this.indentOptions())
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move'
@@ -4854,7 +4893,7 @@ export class InputComponent implements OnInit {
     this.moveCboxDragImage(event)
     // Outdenting can take the pointer left of the row's drop target.
     if (event.clientX !== 0 || event.clientY !== 0) {
-      this.applyCboxIndentFromDrag(event.clientX - this.cboxTouchStartX, event.clientY - this.cboxTouchStartY)
+      this.applyCboxIndentFromDrag(event.clientX, event.clientY)
     }
   }
 
@@ -4866,8 +4905,7 @@ export class InputComponent implements OnInit {
     event.stopPropagation()
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
     this.moveCboxDragImage(event)
-    if (this.applyCboxIndentFromDrag(event.clientX - this.cboxTouchStartX, event.clientY - this.cboxTouchStartY)) return
-    this.reorderCboxAround(id, isDone, event.clientY)
+    this.moveDraggedCbox(id, isDone, event.clientX, event.clientY)
   }
 
   cboxTouchStart(id: number, isDone: boolean, event: TouchEvent) {
@@ -4877,6 +4915,7 @@ export class InputComponent implements OnInit {
     if (!touch) return
     this.cboxTouchStartX = touch.clientX
     this.cboxTouchStartY = touch.clientY
+    this.cboxDragDrift = { left: touch.clientX, right: touch.clientX }
     this.cboxTouchIsDone = isDone
     this.cboxTouchDragging = false
     this.cboxTouchIndentHandled = false
@@ -4900,10 +4939,8 @@ export class InputComponent implements OnInit {
   cboxTouchMove(event: TouchEvent) {
     const touch = event.touches[0]
     if (!touch) return
-    const rawDx = touch.clientX - this.cboxTouchStartX
-    const rawDy = touch.clientY - this.cboxTouchStartY
-    const dx = Math.abs(rawDx)
-    const dy = Math.abs(rawDy)
+    const dx = Math.abs(touch.clientX - this.cboxTouchStartX)
+    const dy = Math.abs(touch.clientY - this.cboxTouchStartY)
 
     if (!this.cboxTouchDragging) {
       if ((dx > 14 || dy > 14) && this.cboxTouchTimer) {
@@ -4916,11 +4953,7 @@ export class InputComponent implements OnInit {
     event.preventDefault()
     event.stopPropagation()
     this.moveCboxDragImageToPoint(touch.clientX, touch.clientY)
-    if (this.applyCboxIndentFromDrag(rawDx, rawDy)) return
-    const row = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('[data-cbox-row-id]') as HTMLElement | null
-    const id = Number(row?.dataset['cboxRowId'])
-    if (Number.isNaN(id)) return
-    this.reorderCboxAround(id, this.cboxTouchIsDone, touch.clientY)
+    this.moveDraggedCbox(this.cboxRowIdAt(touch.clientX, touch.clientY), this.cboxTouchIsDone, touch.clientX, touch.clientY)
   }
 
   cboxTouchEnd() {
@@ -4933,37 +4966,43 @@ export class InputComponent implements OnInit {
     this.cboxTouchDragging = false
   }
 
-  private reorderCboxAround(id: number, isDone: boolean, clientY: number) {
-    if (this.draggedCboxId === undefined) return
+  /** Where the dragged row would go if dropped around this one, or -1 if it would stay put. */
+  private cboxDropIndex(id: number, isDone: boolean, clientY: number) {
+    if (this.draggedCboxId === undefined || id === this.draggedCboxId) return -1
     const draggedCb = this.checkBoxes.find(cb => cb.id === this.draggedCboxId)
-    if (!draggedCb || !this.cboxSectionMatches(draggedCb, isDone) || checklistId(draggedCb) !== checklistId(this.checkBoxes.find(cb => cb.id === id))) return
-    if (id === this.draggedCboxId || checklistId(draggedCb) !== checklistId(this.checkBoxes.find(cb => cb.id === id))) return
+    if (!draggedCb || !this.cboxSectionMatches(draggedCb, isDone) || checklistId(draggedCb) !== checklistId(this.checkBoxes.find(cb => cb.id === id))) return -1
 
     const row = document.querySelector<HTMLElement>(`[data-cbox-row-id="${id}"]`)
-    if (!row) return
+    if (!row) return -1
     const rect = row.getBoundingClientRect()
     const placement: 'before' | 'after' = clientY < rect.top + rect.height / 2 ? 'before' : 'after'
 
     const fromIdx = this.checkBoxes.indexOf(draggedCb)
     const targetIdx = this.checkBoxes.findIndex(cb => cb.id === id)
-    if (fromIdx < 0 || targetIdx < 0) return
+    if (fromIdx < 0 || targetIdx < 0) return -1
+    const insertBeforeIdx = placement === 'after' ? targetIdx + 1 : targetIdx
+    const adjustedInsertIdx = insertBeforeIdx > fromIdx ? insertBeforeIdx - 1 : insertBeforeIdx
+    return adjustedInsertIdx === fromIdx ? -1 : adjustedInsertIdx
+  }
 
+  private reorderCboxAround(id: number, isDone: boolean, clientY: number) {
     // Cheap early-out: figure out the destination index without touching the
     // array, and bail if it'd be a no-op. dragover fires dozens of times per
     // second even when the cursor hasn't crossed a row midpoint, so doing
     // the splice + Angular change detection + FLIP-style row animations on
     // every event is what was causing the lag.
-    const insertBeforeIdx = placement === 'after' ? targetIdx + 1 : targetIdx
-    const adjustedInsertIdx = insertBeforeIdx > fromIdx ? insertBeforeIdx - 1 : insertBeforeIdx
-    if (adjustedInsertIdx === fromIdx) return
+    const toIdx = this.cboxDropIndex(id, isDone, clientY)
+    if (toIdx < 0) return false
+    const fromIdx = this.checkBoxes.findIndex(cb => cb.id === this.draggedCboxId)
 
     const previousRects = this.getCboxRowRects(isDone)
     const [moved] = this.checkBoxes.splice(fromIdx, 1)
-    this.checkBoxes.splice(adjustedInsertIdx, 0, moved)
+    this.checkBoxes.splice(toIdx, 0, moved)
     this.checkBoxes = normalizeIndentLevels(this.checkBoxes)
     this.checkBoxes = [...this.checkBoxes]
-    this.animateCboxRows(previousRects, this.draggedCboxId)
+    this.animateCboxRows(previousRects, moved.id)
     this.cboxDragOrderChanged = true
+    return true
   }
 
   cboxDrop(id: number, isDone: boolean, event: DragEvent) {
@@ -4998,6 +5037,7 @@ export class InputComponent implements OnInit {
     this.cboxDragOrderChanged = false
     this.cboxTouchIndentHandled = false
     this.cboxTouchStartIndent = 0
+    this.cboxesBeforeDragIndent = undefined
     this.cboxDragImage?.remove()
     this.cboxDragImage = undefined
   }
