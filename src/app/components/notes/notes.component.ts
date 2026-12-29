@@ -2936,9 +2936,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       const noteId = pending.note.id!
       const timer = setTimeout(() => {
         this.pendingPermanentDeletes.delete(noteId)
-        this.notesService.delete(noteId)
+        void this.finishPermanentDelete(noteId)
       }, 5000)
       this.pendingPermanentDeletes.set(noteId, { ...pending, timer })
+      this.Shared.deletingNoteIds.add(noteId)
       this.removePendingDeletedNoteFromView(noteId)
     }
     Snackbar.show({
@@ -2954,6 +2955,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
           if (!current) continue
           clearTimeout(current.timer)
           this.pendingPermanentDeletes.delete(noteId)
+          this.Shared.deletingNoteIds.delete(noteId)
           this.restorePendingDeletedNoteToView(current)
         }
         Snackbar.show({
@@ -2963,6 +2965,18 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
         })
       }
     })
+  }
+
+  private async finishPermanentDelete(noteId: number) {
+    try {
+      await this.notesService.delete(noteId)
+      this.Shared.deletingNoteIds.delete(noteId)
+    } catch (error) {
+      // Not deleted after all, so show it again.
+      console.error(error)
+      this.Shared.deletingNoteIds.delete(noteId)
+      await this.notesService.load().catch(console.error)
+    }
   }
 
   private removePendingDeletedNoteFromView(noteId: number) {

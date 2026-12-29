@@ -61,7 +61,7 @@ export class SharedService {
       next: (result: NoteI[] | null) => {
         if (result === null) return;
         this.ngZone.run(() => {
-          const ordered = [...result]
+          const ordered = result.filter(note => !this.deletingNoteIds.has(note.id!))
           this.note.pinned = ordered.filter(x => x.pinned === true)
           this.note.unpinned = ordered.filter(x => x.pinned === false)
           this.note.all = ordered
@@ -122,6 +122,9 @@ export class SharedService {
   openSelectedReminder = new Subject<void>()
   deleteSelectedForever = new Subject<void>()
   selectAllNotes = new Subject<void>()
+  // Deleted forever in the app, but still stored: the Undo time isn't over or
+  // the delete is still being saved. A list reload must not show them again.
+  readonly deletingNoteIds = new Set<number>()
   changeSelectedLocks = new Subject<'lock' | 'relock' | 'removeLock'>()
   saveNote = new Subject<boolean>()
   closeModal = new Subject<boolean>()

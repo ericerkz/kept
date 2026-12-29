@@ -31,6 +31,7 @@
     "test:selection-bar": "node --test src/app/utils/selection-bar.test.ts",
     "test:markdown-export": "node scripts/note-markdown-test.mjs",
     "test:markdown-export:ui": "node scripts/markdown-export-ui-test.mjs",
+    "test:trash-delete:ui": "node scripts/trash-delete-ui-test.mjs",
     "test:selection-lock:ui": "node scripts/selection-lock-ui-test.mjs",
     "test:selection-bar:ui": "node scripts/selection-bar-ui-test.mjs",
     "test:device-takeout-import:ui": "node scripts/device-takeout-import-ui-test.mjs",

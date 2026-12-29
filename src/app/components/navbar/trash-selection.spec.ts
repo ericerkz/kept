@@ -24,6 +24,7 @@ describe('Trash selection deletion', () => {
     shared = {
       selectedNoteIds: new BehaviorSubject([1, 2]),
       deleteSelectedForever: new Subject<void>(),
+      deletingNoteIds: new Set<number>(),
       bulkTrashSelected: jasmine.createSpy('bulkTrashSelected'),
       clearNoteSelection() { this.selectedNoteIds.next([]); },
       selectionOrganizationHint: () => '',
@@ -141,6 +142,27 @@ describe('Trash selection deletion', () => {
     expect(shared.note.all.map((note: any) => note.id)).toEqual([1, 2, 3, 4, 5]);
     expect(notes.notesService.delete).not.toHaveBeenCalled();
     expect(notes.pendingPermanentDeletes.size).toBe(0);
+  }));
+
+  it('keeps deleted notes hidden from reloads until each delete finishes, and shows one that failed', fakeAsync(() => {
+    const { notes } = notesHarness();
+    const hidden = () => [...shared.deletingNoteIds];
+    const reload = notes.notesService.load = jasmine.createSpy('load').and.resolveTo();
+    notes.notesService.delete.and.callFake((id: number) => new Promise<void>((resolve, reject) =>
+      setTimeout(() => id === 2 ? reject(new Error('refused')) : resolve(), 300)));
+    spyOn(console, 'error');
+    notes.removeNotes([shared.note.all[0]]);
+    tick(1000);
+    notes.removeNotes([shared.note.all[0]]);
+    expect(hidden()).toEqual([1, 2]);
+    tick(4000);
+    expect(hidden()).toEqual([1, 2]);
+    tick(300);
+    expect(hidden()).toEqual([2]);
+    expect(reload).not.toHaveBeenCalled();
+    tick(1000);
+    expect(hidden()).toEqual([]);
+    expect(reload).toHaveBeenCalledTimes(1);
   }));
 
   it('uses the same permanent HTTP DELETE path as cards, not a Trash update', fakeAsync(() => {
