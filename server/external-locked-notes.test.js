@@ -1,7 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { startFixture } = require('../test-support/session-fixture.cjs');
+const { eventually } = require('../test-support/eventually.cjs');
 
 async function setup(t) {
   const fixture = await startFixture();
@@ -132,16 +135,30 @@ test('files and reminders require external unlock; approval is connection-specif
   });
   assert.equal(attachmentResponse.status, 201);
   const attachment = await attachmentResponse.json();
-  const reminder = (await request('/api/reminders', { method: 'POST', status: 201,
+  const createReminder = async () => (await request('/api/reminders', { method: 'POST', status: 201,
     body: { noteId: note.id, dueAtUtc: '2099-01-01T00:00:00Z', body: 'SECRET-REMINDER-7391', imageUrl: image.url }
   })).payload;
+  let reminder = await createReminder();
+  async function attach(token, name) {
+    const form = new FormData();
+    form.append('file', new Blob([name], { type: 'text/plain' }), name);
+    const response = await fetch(fixture.origin + `/api/notes/${note.id}/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+    return { status: response.status, payload: await response.json() };
+  }
+  const files = () => fs.readdirSync(path.join(fixture.directory, 'attachments')).sort();
   async function denied(token) {
+    const kept = files();
     await request(image.url, { token, status: 423 });
     await request(`/api/attachments/${attachment.id}`, { token, status: 423 });
     assert.equal((await request('/api/reminders', { token })).payload.some(item => item.id === reminder.id), false);
     await request('/api/reminders', { token, method: 'POST', status: 423, body: { noteId: note.id, dueAtUtc: '2099-01-02T00:00:00Z' } });
     await request(`/api/reminders/${reminder.id}`, { token, method: 'PATCH', status: 423, body: { status: 'dismissed' } });
+    await request(`/api/reminders/${reminder.id}`, { token, method: 'DELETE', status: 423 });
     await request(`/api/notes/${note.id}/collaborators`, { token, method: 'PUT', status: 423, body: { userIds: [] } });
+    assert.equal((await attach(token, 'added.txt')).status, 423);
+    // The same answer whether or not the attachment exists, so its ID can't be probed.
+    for (const id of [attachment.id, 9999]) await request(`/api/notes/${note.id}/attachments/${id}`, { token, method: 'DELETE', status: 423 });
+    await eventually(async () => assert.deepEqual(files(), kept));
   }
   for (const token of [mcpToken, oauth]) await denied(token);
   for (const path of ['/api/notes', '/api/notes?view=card']) {
@@ -174,6 +191,12 @@ test('files and reminders require external unlock; approval is connection-specif
   assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()), imageBytes);
   assert.equal((await request('/api/reminders', { token: mcpToken })).payload.some(item => item.id === reminder.id), true);
   await request(`/api/notes/${note.id}/collaborators`, { token: mcpToken, method: 'PUT', body: { userIds: [] } });
+  // An approved unlock allows these too.
+  const added = await attach(mcpToken, 'approved.txt');
+  assert.equal(added.status, 201);
+  await request(`/api/notes/${note.id}/attachments/${added.payload.id}`, { token: mcpToken, method: 'DELETE', status: 204 });
+  await request(`/api/reminders/${reminder.id}`, { token: mcpToken, method: 'DELETE', status: 204 });
+  reminder = await createReminder();
   await denied(oauth);
   const approved = (await fixture.sql('SELECT expiresAt FROM external_unlock_challenges WHERE token = ?', [unlockPath.split('/').pop()]))[0].expiresAt;
   await request(unlockPath, { method: 'POST', form: { passcode: 'correct passcode' } });

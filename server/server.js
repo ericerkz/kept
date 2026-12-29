@@ -5902,6 +5902,9 @@ app.post('/api/notes/:noteId/attachments', requireAuth, uploadAttachment.single(
       const note = await getAccessibleNote(noteId, req.user.id);
       if (!note) return { status: 404, error: 'Note not found.' };
       if (note.viewOnly) return { status: 403, error: VIEW_ONLY_ERROR };
+      if (!await externalNoteAccessAllowed(req, note)) {
+        return { status: 423, error: 'Unlock the note before changing its attachments through external access.' };
+      }
       // An encrypted note's files are sealed in the app; never store one in the clear.
       if (isEncryptedLock(note) && !isEncryptedFileName(req.file.originalname)) {
         return { status: 409, error: 'This note is encrypted. Add files to it in Kept so they are encrypted too.' };
@@ -6011,6 +6014,9 @@ app.delete('/api/notes/:noteId/attachments/:attachmentId', requireAuth, database
   const note = await getAccessibleNote(noteId, req.user.id);
   if (!note) return res.status(404).json({ error: 'Note not found.' });
   if (note.viewOnly) return res.status(403).json({ error: VIEW_ONLY_ERROR });
+  if (!await externalNoteAccessAllowed(req, note)) {
+    return res.status(423).json({ error: 'Unlock the note before changing its attachments through external access.' });
+  }
 
   const attachment = await get(
     `SELECT na.* FROM note_attachments na
@@ -8780,6 +8786,12 @@ app.patch('/api/reminders/:id', requireAuth, databaseRoute(async (req, res) => {
 app.delete('/api/reminders/:id', requireAuth, databaseRoute(async (req, res) => {
   const reminder = await get('SELECT * FROM reminders WHERE id = ? AND userId = ?', [Number(req.params.id), req.user.id]);
   if (!reminder) return res.status(404).json({ error: 'Reminder not found.' });
+  if (req.mcpToken && reminder.noteId) {
+    const note = await getAccessibleNote(reminder.noteId, req.user.id);
+    if (!note || !await externalNoteAccessAllowed(req, note)) {
+      return res.status(423).json({ error: 'Unlock the note before modifying its reminders through external access.' });
+    }
+  }
   const stamp = serverLwwStamp();
   reminder.syncId = reminder.syncId || `reminder-${crypto.randomUUID()}`;
   reminder.lwwPhysicalMs = stamp.physicalMs;
