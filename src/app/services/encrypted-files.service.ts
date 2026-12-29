@@ -10,7 +10,7 @@ import {
 import { previewThumbnailDataUrl } from '../utils/link-preview-thumbnail';
 import { environment } from 'src/environments/environment';
 import { AuthService } from './auth.service';
-import { NoteLockService } from './note-lock.service';
+import { NoteLockService, type SharedPasscode } from './note-lock.service';
 import { NotesService } from './notes.service';
 
 // Images and attachments of encrypted notes (issue #27). Each file is
@@ -106,9 +106,9 @@ export class EncryptedFilesService {
   // `note` must be the full note. `content` overrides the note's saved
   // content (the editor passes what it shows, including unsaved edits).
   // The mapping says which old image URLs now have encrypted references.
-  async lock(note: NoteI, content?: NoteSecretContent): Promise<LockChange | null> {
+  async lock(note: NoteI, content?: NoteSecretContent, several?: SharedPasscode): Promise<LockChange | null> {
     await this.notes.requireEncryptionSupport(note);
-    const fields = await this.noteLock.createLockFields(note, content);
+    const fields = await this.noteLock.createLockFields(note, content, several);
     if (!fields) return null;
     try {
       const migrated = await this.encryptFiles(note, this.noteLock.content(note)!);
@@ -243,15 +243,15 @@ export class EncryptedFilesService {
 
   // Removes the lock: every file is decrypted and uploaded again
   // unencrypted, then the content is saved in the clear.
-  async removeLock(note: NoteI): Promise<LockChange | null> {
+  async removeLock(note: NoteI, several?: SharedPasscode): Promise<LockChange | null> {
     if (!this.noteLock.isEncrypted(note)) {
-      const fields = await this.noteLock.removeLockFields(note);
+      const fields = await this.noteLock.removeLockFields(note, undefined, several);
       if (!fields) return null;
       await this.notes.updateKey(fields, note.id!);
       this.noteLock.clearUnlocked(note);
       return { fields, mapping: new Map() };
     }
-    if (!await this.noteLock.ensureUnlocked(note)) return null;
+    if (!await this.noteLock.ensureUnlocked(note, several)) return null;
     this.noteLock.rememberRows(note);
     const plain = await this.decryptFiles(note);
     const encryptedRows = this.noteLock.attachmentRows(note).filter(isEncryptedRow);

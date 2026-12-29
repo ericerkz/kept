@@ -31,6 +31,11 @@ export interface NoteCardContent {
   attachments: NoteAttachmentI[];
 }
 
+// One lock change across several notes. The passcode entered for one is used
+// for the rest, so it's asked for again only when a note has a different one;
+// `title` then says which note that is. Held only while the change runs.
+export type SharedPasscode = { passcode?: string; title?: string };
+
 @Injectable({
   providedIn: 'root'
 })
@@ -115,9 +120,11 @@ export class NoteLockService {
     return Object.values(previews).find(preview => withoutTrailingPunctuation(preview.url) === trimmed) || null;
   }
 
-  async ensureUnlocked(note: NoteI) {
+  async ensureUnlocked(note: NoteI, several?: SharedPasscode) {
     if (!this.isLocked(note) || this.isUnlocked(note)) return true;
-    const passcode = window.prompt(uiText('note_lock.enter_this_note_s_passcode'));
+    if (several?.passcode && await this.unlockWith(note, several.passcode)) return true;
+    const question = uiText('note_lock.enter_this_note_s_passcode');
+    const passcode = window.prompt(several?.title ? `${several.title}\n\n${question}` : question);
     if (!passcode) return false;
     if (this.isEncrypted(note)) {
       if (!globalThis.crypto?.subtle) {
@@ -128,26 +135,27 @@ export class NoteLockService {
         window.alert(uiText('note_lock.encrypted_content_unreadable'));
         return false;
       }
+    }
+    if (!await this.unlockWith(note, passcode)) {
+      window.alert(uiText('note_lock.incorrect_passcode'));
+      return false;
+    }
+    if (several) several.passcode = passcode;
+    // Opening an existing lock must not silently change its storage format:
+    // other installed bundles may still use the legacy lock. Encryption is
+    // enabled explicitly when creating a lock or changing its passcode.
+    return true;
+  }
+
+  private async unlockWith(note: NoteI, passcode: string) {
+    if (this.isEncrypted(note)) {
       try {
         const keys = await unlockNoteKeys(passcode, note.encryptedContent!);
         const content = await openNoteContent(keys, note.encryptedContent!);
         this.remember(note, { keys, content, envelope: note.encryptedContent });
-      } catch {
-        window.alert(uiText('note_lock.incorrect_passcode'));
-        return false;
-      }
-      this.markUnlocked(note);
-      return true;
-    }
-    const ok = await this.verify(note, passcode);
-    if (!ok) {
-      window.alert(uiText('note_lock.incorrect_passcode'));
-      return false;
-    }
+      } catch { return false; }
+    } else if (!await this.verify(note, passcode)) return false;
     this.markUnlocked(note);
-    // Opening an existing lock must not silently change its storage format:
-    // other installed bundles may still use the legacy lock. Encryption is
-    // enabled explicitly when creating a lock or changing its passcode.
     return true;
   }
 
@@ -249,12 +257,13 @@ export class NoteLockService {
   // Locks with encryption under a new random note key. The content is sealed
   // when the fields are saved (NotesService calls sealOutgoing). Pass the
   // full note, not a card preview.
-  async createLockFields(note?: NoteI | null, content?: NoteSecretContent | null) {
+  async createLockFields(note?: NoteI | null, content?: NoteSecretContent | null, several?: SharedPasscode) {
     if (!globalThis.crypto?.subtle) throw new Error(uiText('note_lock.secure_context_required'));
     const resolved = content || (note ? this.plainContent(note) : null);
     if (note && !resolved) throw new Error(uiText('note_lock.open_the_note_to_lock_it'));
-    const passcode = this.promptNewPasscode();
+    const passcode = several?.passcode || this.promptNewPasscode();
     if (!passcode) return null;
+    if (several) several.passcode = passcode;
     const keys = await createNoteKeys(passcode);
     if (note) this.remember(note, { keys, content: resolved! });
     return {
@@ -299,8 +308,8 @@ export class NoteLockService {
   // re-uploaded unencrypted (EncryptedFilesService.removeLock). A legacy
   // lock's content is already readable on the server, so only the lock
   // fields are sent (a card preview's body is truncated).
-  async removeLockFields(note: NoteI, plainContent?: NoteSecretContent) {
-    const unlocked = await this.ensureUnlocked(note);
+  async removeLockFields(note: NoteI, plainContent?: NoteSecretContent, several?: SharedPasscode) {
+    const unlocked = await this.ensureUnlocked(note, several);
     if (!unlocked) return null;
     const content = this.isEncrypted(note) ? plainContent : null;
     if (this.isEncrypted(note) && !content) return null;

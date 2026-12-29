@@ -122,6 +122,7 @@ export class SharedService {
   openSelectedReminder = new Subject<void>()
   deleteSelectedForever = new Subject<void>()
   selectAllNotes = new Subject<void>()
+  changeSelectedLocks = new Subject<'lock' | 'relock' | 'removeLock'>()
   saveNote = new Subject<boolean>()
   closeModal = new Subject<boolean>()
   drawingNoteRequested = new Subject<void>()

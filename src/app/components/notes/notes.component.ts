@@ -28,7 +28,7 @@ import { NotesService } from 'src/app/services/notes.service';
 import { TimepickerUI, type ConfirmEventData } from 'timepicker-ui';
 import { NotesToolsPipe } from 'src/app/pipes/notes-tools.pipe';
 import { isExpandedNativeFoldable, isNativePhonePlatform, shouldUseFullscreenNoteEditor } from 'src/app/utils/platform';
-import { NoteLockService } from 'src/app/services/note-lock.service';
+import { NoteLockService, type SharedPasscode } from 'src/app/services/note-lock.service';
 import { EncryptedFilesService, type LockChange } from 'src/app/services/encrypted-files.service';
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
@@ -2509,14 +2509,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.Shared.note.db.clone()
       },
       lock: async () => {
-        if (!this.canManageActiveNoteLock()) return
-        const note = this.activeNote!
-        const full = await this.fullNoteForLock(note)
-        if (!full) return this.showMessage(uiText('note_lock.open_the_note_to_lock_it'))
-        const change = await this.runLockChange(() => this.encryptedFiles.lock(full))
-        if (!change) return
-        Object.assign(note, change.fields)
-        this.noteLock.markUnlocked(note)
+        if (this.canManageActiveNoteLock()) await this.lockNote(this.activeNote!)
       },
       changeLock: async () => {
         if (!this.canManageActiveNoteLock()) return
@@ -2529,15 +2522,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.noteLock.markUnlocked(note)
       },
       removeLock: async () => {
-        if (!this.canManageActiveNoteLock()) return
-        const note = this.activeNote!
-        const full = await this.fullNoteForLock(note)
-        if (!full) return this.showMessage(uiText('note_lock.open_the_note_to_lock_it'))
-        const change = await this.runLockChange(() => this.encryptedFiles.removeLock(full))
-        if (!change) return
-        // The decrypted content belongs in the editor, not on the card object.
-        const { noteBody, checkBoxes, images, ...lockFields } = change.fields
-        Object.assign(note, lockFields)
+        if (this.canManageActiveNoteLock()) await this.removeNoteLock(this.activeNote!)
       },
       relock: () => {
         if (!this.activeNote?.locked) return
@@ -2596,6 +2581,54 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       console.warn('Could not change this note’s lock.', error)
       this.showMessage(error instanceof Error && error.message ? error.message : uiText('note_lock.could_not_encrypt_this_note'))
       return null
+    }
+  }
+
+  // Both return whether the lock changed.
+  private async lockNote(note: NoteI, several?: SharedPasscode) {
+    const full = await this.fullNoteForLock(note)
+    if (!full) { this.showMessage(uiText('note_lock.open_the_note_to_lock_it')); return false }
+    const change = await this.runLockChange(() => this.encryptedFiles.lock(full, undefined, several))
+    if (!change) return false
+    Object.assign(note, change.fields)
+    this.noteLock.markUnlocked(note)
+    return true
+  }
+
+  private async removeNoteLock(note: NoteI, several?: SharedPasscode) {
+    const full = await this.fullNoteForLock(note)
+    if (!full) { this.showMessage(uiText('note_lock.open_the_note_to_lock_it')); return false }
+    const change = await this.runLockChange(() => this.encryptedFiles.removeLock(full, several))
+    if (!change) return false
+    // The decrypted content belongs in the editor, not on the card object.
+    const { noteBody, checkBoxes, images, ...lockFields } = change.fields
+    Object.assign(note, lockFields)
+    return true
+  }
+
+  // The selection menu's lock actions. Stops when a passcode is cancelled or
+  // wrong, or a change fails, leaving the notes still to do selected.
+  private changingSelectedLocks = false
+  private async changeSelectedLocks(change: 'lock' | 'relock' | 'removeLock') {
+    if (this.changingSelectedLocks) return
+    const notes = this.Shared.note.all.filter(note => this.Shared.isNoteSelected(note.id) &&
+      (!note.ownerUserId || note.ownerUserId === this.auth.currentUser?.id) && !!note.locked === (change !== 'lock'))
+    this.changingSelectedLocks = true
+    try {
+      const several: SharedPasscode = {}
+      for (const note of notes) {
+        if (change === 'relock') this.noteLock.clearUnlocked(note)
+        else {
+          if (notes.length > 1) several.title = this.htmlPlainText(note.noteTitle)
+          if (!await (change === 'lock' ? this.lockNote(note, several) : this.removeNoteLock(note, several))) return
+        }
+        this.Shared.selectedNoteIds.next(this.Shared.selectedNoteIds.value.filter(id => id !== note.id))
+      }
+      // Any left are notes this didn't apply to, such as ones already locked.
+      this.Shared.clearNoteSelection()
+    } finally {
+      this.changingSelectedLocks = false
+      this.scheduleBuildMasonry(true)
     }
   }
 
@@ -3616,6 +3649,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.Shared.openSelectedReminder.subscribe(() => this.openReminderForSelectedNote()),
       this.Shared.deleteSelectedForever.subscribe(() => this.removeSelectedNotes()),
       this.Shared.selectAllNotes.subscribe(() => { void this.selectAllNotes() }),
+      this.Shared.changeSelectedLocks.subscribe(change => { void this.changeSelectedLocks(change) }),
       this.Shared.noteViewType.subscribe(() => {
         setTimeout(() => this.scheduleBuildMasonry(true), 300);
         this.scheduleIPadMasonrySettle()

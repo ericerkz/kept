@@ -8,6 +8,7 @@ import { bgColors, bgImages } from 'src/app/interfaces/tooltip';
 import { LabelI } from 'src/app/interfaces/labels';
 import { NoteI } from 'src/app/interfaces/notes';
 import { OfflineSyncService } from 'src/app/services/offline-sync.service';
+import { NoteLockService } from 'src/app/services/note-lock.service';
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { describeSyncStatus } from 'src/app/utils/sync-status';
 import { noteLinksAsIds } from 'src/app/utils/note-link';
@@ -39,7 +40,7 @@ export class NavbarComponent implements OnInit {
   wasdIndex = 0;
 
   constructor(public Shared: SharedService, public auth: AuthService, private router: Router, private cdr: ChangeDetectorRef,
-    public offlineSync: OfflineSyncService, public preferences: UserPreferencesService) { }
+    public offlineSync: OfflineSyncService, public preferences: UserPreferencesService, private noteLock: NoteLockService) { }
 
   @ViewChild("form23zSaZ") form23zSaZ?: ElementRef<HTMLDivElement>
   @ViewChild("searchInput") searchInput?: ElementRef<HTMLInputElement>
@@ -304,9 +305,25 @@ export class NavbarComponent implements OnInit {
       openMerge: () => {
         this.Shared.closeTooltip(tooltipEl)
         this.openMergeDialog()
+      },
+      changeLocks: (change: 'lock' | 'relock' | 'removeLock') => {
+        this.Shared.closeTooltip(tooltipEl)
+        this.Shared.changeSelectedLocks.next(change)
       }
     }
     return actions
+  }
+
+  /** Which lock actions apply to the selection. Only a note's owner can change its lock. */
+  get selectionLocks() {
+    if (!this.selectedCount || this.isTrashRoute) return { lock: false, relock: false, remove: false }
+    const owned = this.Shared.note.all.filter(note => note.id && this.Shared.selectedNoteIds.value.includes(note.id) &&
+      (!note.ownerUserId || note.ownerUserId === this.auth.currentUser?.id))
+    return {
+      lock: owned.some(note => !note.locked),
+      relock: owned.some(note => note.locked && this.noteLock.isUnlocked(note)),
+      remove: owned.some(note => note.locked)
+    }
   }
 
   get selectionHasSharedBinder() {

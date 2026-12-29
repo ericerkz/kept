@@ -58,6 +58,23 @@ describe('Trash selection deletion', () => {
 
   afterEach(() => { (window as any).Snackbar = originalSnackbar; });
 
+  it('offers only the lock actions that apply to notes you own', () => {
+    const fixture = TestBed.createComponent(NavbarComponent), navbar = fixture.componentInstance;
+    (TestBed.inject(AuthService) as any).currentUser = { id: 7 };
+    const locks = (...notes: any[]) => {
+      shared.note.all = notes.map((note, index) => ({ id: index + 1, ownerUserId: 7, ...note }));
+      const { lock, relock, remove } = navbar.selectionLocks;
+      return [lock && 'lock', relock && 'relock', remove && 'remove'].filter(Boolean).join(' ');
+    };
+    const locked = { locked: true, lockSalt: 'salt', lockHash: 'e2e:v1' };
+    expect(locks({}, {})).toBe('lock');
+    expect(locks({}, locked)).toBe('lock remove');
+    expect(locks(locked, locked)).toBe('remove');
+    expect(locks({ ownerUserId: 8 }, { ...locked, ownerUserId: 8 })).toBe('');
+    shared.selectedNoteIds.next([]);
+    expect(locks({}, {})).toBe('');
+  });
+
   for (const url of ['/trash', '/trash?search=test', '/notes']) {
     it(`labels and routes the bulk delete action on ${url}`, () => {
       spyOnProperty(TestBed.inject(Router), 'url', 'get').and.returnValue(url);

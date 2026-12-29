@@ -337,6 +337,10 @@
   <div (click)="selectionMoreMenu(selectionMoreTt).openBinderMenu(binderMenuTt,labelMenuTt)">{{ 'binders.move_to_binder' | translate }}</div>
   <div (click)="selectionMoreMenu(selectionMoreTt).clone()">{{ 'notes.make_a_copy' | translate }}</div>
   <div (click)="selectionMoreMenu(selectionMoreTt).openMerge()">{{ 'navbar.merge' | translate }}</div>
+  @let locks = selectionLocks;
+  @if (locks.lock) { <div (click)="selectionMoreMenu(selectionMoreTt).changeLocks('lock')">{{ 'input.lock_note' | translate }}</div> }
+  @if (locks.relock) { <div (click)="selectionMoreMenu(selectionMoreTt).changeLocks('relock')">{{ 'input.relock_note' | translate }}</div> }
+  @if (locks.remove) { <div (click)="selectionMoreMenu(selectionMoreTt).changeLocks('removeLock')">{{ 'input.remove_lock' | translate }}</div> }
 </div>
 
 @if (isMergeDialogOpen) {
