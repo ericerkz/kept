@@ -15,7 +15,7 @@
     }
 
     @media (max-width: 599px), (max-height: 500px) and (orientation: landscape) {
-        &[data-is-tooltip-open="true"]:not(.selectionMoreMenu):not(.colorMenu) {
+        &[data-is-tooltip-open="true"]:not(.selectionMoreMenu):not(.colorMenu):not(.attach-menu) {
             position: fixed !important;
             top: 50% !important;
             left: 50% !important;

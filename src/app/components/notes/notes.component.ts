@@ -7,6 +7,7 @@ import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { BinderDropService } from 'src/app/services/binder-drop.service';
 import { NativeWorkspaceService } from 'src/app/services/native-workspace.service';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
+import { audioAttachmentType } from './../../utils/attachments';
 import { CheckboxI, NoteAttachmentI, NoteI, NoteImageI } from './../../interfaces/notes';
 import { AfterViewChecked, ChangeDetectorRef, Component, HostListener, NgZone, OnDestroy, OnInit, ViewChild, ElementRef, ViewChildren, QueryList, inject } from '@angular/core';
 import { NoteMarquee } from 'src/app/utils/note-marquee';
@@ -3908,6 +3909,21 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     } catch (error: any) {
       this.showMessage(error?.error?.error || 'Could not download attachment.')
     }
+  }
+
+  isAudioAttachment(attachment: NoteAttachmentI) { return !!audioAttachmentType(attachment.originalName) }
+
+  // One loader per attachment: a new function on every check would look like a
+  // changed input to the player.
+  private readonly audioLoaders = new WeakMap<NoteAttachmentI, () => Promise<Blob>>()
+  audioLoader(note: NoteI, attachment: NoteAttachmentI) {
+    let load = this.audioLoaders.get(attachment)
+    if (!load) this.audioLoaders.set(attachment, load = () => {
+      if (!attachment.encrypted || !this.noteLock.isEncrypted(note)) return this.notesService.fetchAttachmentBlob(attachment)
+      this.noteLock.rememberRows(note)
+      return this.encryptedFiles.decrypted(note, attachment)
+    })
+    return load
   }
 
   canOpenAttachment(attachment: NoteAttachmentI) {

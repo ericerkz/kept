@@ -10,7 +10,7 @@
     <div class="picture H pop" [attr.data-pop]="'accessibility.new_note_with_image' | translate" (mousedown)="rememberBodySelection()" (click)="openImagePicker($event)"></div>
   </div>
   <!--? new note -->
-  <div #noteMain class="note-main" [class.detail-bg]="isEditing && hasBackgroundImage"
+  <div #noteMain class="note-main" [class.voice-recording]="!!voiceSession" [class.detail-bg]="isEditing && hasBackgroundImage"
     [class.has-note-art]="!!illustrationBase" [style.--note-art-base]="illustrationBase || null"
     [style.--hl]="noteHighlight()" [class.drawing-note]="isDrawingNote" [class.drawing-fullscreen]="isDrawingFullscreen"
     (dragstart)="dragInlineImage($event)" (dragend)="dragEndInlineImage()" (dragover)="dragOverImages($event)"
@@ -338,7 +338,7 @@
           (click)="openTooltip(colorMenuTtBtn,colorMenuTt)">
         </div>
         <div class="image H pop" [attr.data-pop]="'input.add_image' | translate" (mousedown)="rememberBodySelection()" (click)="openImagePicker($event)"></div>
-        <div class="attachment H pop" [attr.data-pop]="'common.attachments' | translate" (click)="openAttachmentPicker($event)"></div>
+        <div #attachMenuBtn class="attachment H pop" [attr.data-pop]="'common.attachments' | translate" (click)="openAttachmentMenu(attachMenuBtn, attachMenuTt, $event)"></div>
         @let inChecklist = !!cursorChecklistId();
         @let checklistLabel = checklistToggleLabel();
         <div class="checklist-action H pop" role="button" tabindex="0" [class.active]="inChecklist"
@@ -393,7 +393,7 @@
         <div class="mobile-icon image" (mousedown)="rememberBodySelection()" (click)="openImagePicker($event)" [attr.title]="'input.add_image' | translate">
           <div class="glyph picture"></div>
         </div>
-        <div class="mobile-icon attachment" (click)="openAttachmentPicker($event)" [attr.title]="'common.attachments' | translate">
+        <div #attachMenuBtnMobile class="mobile-icon attachment" (click)="openAttachmentMenu(attachMenuBtnMobile, attachMenuTt, $event)" [attr.title]="'common.attachments' | translate">
           <div class="glyph attachment"></div>
         </div>
         <button type="button" class="mobile-icon format" [class.active]="showTextFormatting" [disabled]="!canFormatText()"
@@ -447,6 +447,10 @@
   }
   <!--? icons if trashed -->
 
+  @if (voiceSession) {
+    <app-voice-recorder [session]="voiceSession" (click)="$event.stopPropagation()"
+      (stopped)="stopVoiceNote()" (discarded)="discardVoiceNote()" (pauseToggled)="pauseVoiceNote()"></app-voice-recorder>
+  }
 
   @if (showReminderPicker && getDisplayedReminder(); as displayedReminder) {
     <div class="reminder-picker reminder-picker--inline"
@@ -828,9 +832,16 @@
 </ng-template>
 <!--* attachments template -->
 <ng-template #attachmentsTemplate>
+  @if (voiceNotice) {
+    <div class="voice-notice" role="status"><strong>{{ 'voice.ended_title' | translate }}</strong>{{ voiceNotice | translate }}</div>
+  }
   @if (attachments.length || pendingAttachmentFiles.length || isUploadingAttachment) {
     <div class="attachments-list">
       @for (attachment of attachments; track attachment.syncId || attachment.id) {
+        @if (isAudioAttachment(attachment)) {
+        <app-audio-player [filename]="attachment.originalName" [sizeLabel]="formatFileSize(attachment.fileSize)" [load]="audioLoader(attachment)"
+          [removable]="!viewOnly" (download)="downloadAttachment(attachment, $event)" (remove)="deleteAttachment(attachment, $event)"></app-audio-player>
+        } @else {
         <div class="attachment-card" role="button" tabindex="0"
           [attr.title]="canOpenAttachment(attachment) ? ('input.open_attachment' | translate) : null"
           (click)="openAttachment(attachment, $event)"
@@ -848,6 +859,7 @@
             <span class="material-symbols-outlined">close</span>
           </button>
         </div>
+        }
       }
       @for (file of pendingAttachmentFiles; track file.name + file.size + file.lastModified) {
         <div class="attachment-card pending">
@@ -882,7 +894,7 @@
   @if (showMobileNewNoteStarters()) {
     <section class="mobile-new-note-starters" [attr.aria-label]="'input.start_note_as' | translate">
       <div class="mobile-new-note-starters-label">{{ 'input.or_start_as' | translate }}</div>
-      <div class="mobile-new-note-starter-actions">
+      <div class="mobile-new-note-starter-actions" [class.with-voice]="voice.available">
         <button type="button" (click)="startMobileChecklist()">
           <span class="material-symbols-outlined">check_box</span>
           <span>{{ 'input.list' | translate }}</span>
@@ -895,6 +907,12 @@
           <span class="material-symbols-outlined">image</span>
           <span>{{ 'input.image' | translate }}</span>
         </button>
+        @if (voice.available) {
+          <button type="button" (click)="startVoiceNote($event)">
+            <span class="material-symbols-outlined" aria-hidden="true">graphic_eq</span>
+            <span>{{ 'voice.voice' | translate }}</span>
+          </button>
+        }
       </div>
     </section>
   }
@@ -1038,6 +1056,15 @@
     <div (click)="removeCurrentNoteLock(moreMenuTt)">{{ 'input.remove_lock' | translate }}</div>
   }
   <!-- <div [hidden]="moreMenuEls.gdocs.disabled">{{moreMenuEls.gdocs.value}}</div> -->
+</div>
+<!--? attachment MENU -->
+<div #attachMenuTt data-tooltip="true" data-is-tooltip-open="false" class="moreMenu attach-menu" role="menu">
+  <div role="menuitem" tabindex="0" (click)="Shared.closeTooltip(attachMenuTt); openAttachmentPicker($event)">
+    <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>{{ 'voice.add_file' | translate }}
+  </div>
+  <div role="menuitem" tabindex="0" (click)="Shared.closeTooltip(attachMenuTt); startVoiceNote($event)">
+    <span class="material-symbols-outlined" aria-hidden="true">graphic_eq</span>{{ 'voice.record_voice' | translate }}
+  </div>
 </div>
 <!--? binder MENU -->
 <div #binderMenuTt data-tooltip="true" data-is-tooltip-open="false" class="labelMenu binderMenu">

@@ -472,6 +472,7 @@
       "src/app/components/notes/notes.component.ts"
     ],
     "common.delete": [
+      "src/app/components/audio-player/audio-player.component.html",
       "src/app/components/input/input.component.html",
       "src/app/components/navbar/navbar.component.html",
       "src/app/components/auth/user-management/user-management.component.html"
@@ -492,6 +493,7 @@
       "src/app/components/sidenav/sidenav.component.html"
     ],
     "common.download": [
+      "src/app/components/audio-player/audio-player.component.html",
       "src/app/components/auth/user-management/user-management.component.html"
     ],
     "common.email": [
@@ -515,6 +517,7 @@
       "src/app/components/notes/notes.component.ts"
     ],
     "common.more": [
+      "src/app/components/audio-player/audio-player.component.html",
       "src/app/components/input/input.component.html",
       "src/app/components/navbar/navbar.component.html",
       "src/app/components/notes/notes.component.html"
@@ -4162,6 +4165,100 @@
     ],
     "uuid.secure_random_number_generation_is_unavailable": [
       "src/app/utils/uuid.ts"
+    ],
+    "voice.add_file": [
+      "src/app/components/input/input.component.html"
+    ],
+    "voice.could_not_pause": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.could_not_play": [
+      "src/app/components/audio-player/audio-player.component.ts"
+    ],
+    "voice.could_not_start": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.discard": [
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.discard_confirm": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.ended_background": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.ended_error": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.ended_interrupted": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.ended_limit": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.ended_title": [
+      "src/app/components/input/input.component.html"
+    ],
+    "voice.format_not_playable": [
+      "src/app/components/audio-player/audio-player.component.ts"
+    ],
+    "voice.keep_open": [
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.kept_for_later": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.microphone_needed": [
+      "src/app/components/input/input.component.ts"
+    ],
+    "voice.minutes_left.one": [
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.minutes_left.other": [
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.pause": [
+      "src/app/components/audio-player/audio-player.component.html",
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.paused": [
+      "src/app/components/voice-recorder/voice-recorder.component.ts"
+    ],
+    "voice.play": [
+      "src/app/components/audio-player/audio-player.component.html"
+    ],
+    "voice.position": [
+      "src/app/components/audio-player/audio-player.component.html"
+    ],
+    "voice.record_voice": [
+      "src/app/components/input/input.component.html"
+    ],
+    "voice.recording": [
+      "src/app/components/voice-recorder/voice-recorder.component.ts"
+    ],
+    "voice.recovered": [
+      "src/app/components/main/main.component.ts"
+    ],
+    "voice.resume": [
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.saving": [
+      "src/app/components/voice-recorder/voice-recorder.component.ts"
+    ],
+    "voice.stop": [
+      "src/app/components/voice-recorder/voice-recorder.component.html"
+    ],
+    "voice.transcription_getting_ready": [
+      "src/app/components/voice-recorder/voice-recorder.component.ts"
+    ],
+    "voice.transcription_stopped": [
+      "src/app/components/voice-recorder/voice-recorder.component.ts"
+    ],
+    "voice.transcription_unavailable": [
+      "src/app/components/voice-recorder/voice-recorder.component.ts"
+    ],
+    "voice.voice": [
+      "src/app/components/input/input.component.html"
     ],
     "welcome.add_unlimited_people_everyone_shares_one_subscription_and_5_gb": [
       "src/app/components/auth/welcome/welcome.component.html"

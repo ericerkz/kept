@@ -1,5 +1,7 @@
 import { CodeBlocksDirective } from './components/code-blocks/code-blocks.directive';
 import { NotePreviewDirective } from './components/notes/note-preview.directive';
+import { AudioPlayerComponent } from './components/audio-player/audio-player.component';
+import { VoiceRecorderComponent } from './components/voice-recorder/voice-recorder.component';
 import { NotePreviewImagesComponent } from './components/notes/note-preview-images.component';
 import { APP_INITIALIZER, NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
@@ -54,6 +56,8 @@ import { UiTextPipe, UiPluralPipe, UiDatePipe } from './i18n/ui-text.pipe';
         NotePreviewDirective,
         CodeBlocksDirective,
         NotePreviewImagesComponent,
+        AudioPlayerComponent,
+        VoiceRecorderComponent,
         InputComponent,
         LocationMapPickerComponent,
         ph,

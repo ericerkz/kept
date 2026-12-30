@@ -2,7 +2,7 @@ import { uiText } from '../i18n/messages';
 import { parseDateSearch } from '../../../shared/note-search-date';
 import { MAX_FILE_BYTES, prepareNoteImage } from '../utils/note-images';
 import { applyBinderMembership, applyPersonalOrganization, projectSharedOrganization } from '../utils/shared-note-organization';
-import { attachmentMimeType, viewableAttachmentType } from '../utils/attachments';
+import { attachmentMimeType, audioAttachmentType, uploadTimeoutMs, viewableAttachmentType } from '../utils/attachments';
 import { NoteLockService } from './note-lock.service';
 import { Injectable } from '@angular/core';
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -56,7 +56,6 @@ const KeptDownloads = registerPlugin<KeptDownloadsPlugin>('KeptDownloads');
 export class NotesService {
   private readonly apiUrl = `${environment.apiUrl}/notes`;
   private readonly noteWriteTimeoutMs = 5500;
-  private readonly mediaUploadTimeoutMs = 12000;
   notesList$ = new BehaviorSubject<NoteI[] | null>(null);
   activeEditors$ = new BehaviorSubject<{noteId: number, editors: any[]} | null>(null);
   private realtimeSocket?: WebSocket;
@@ -856,7 +855,7 @@ export class NotesService {
           formData,
           { headers: this.auth.authHeaders() }
         )),
-        this.mediaUploadTimeoutMs
+        uploadTimeoutMs(file.size)
       );
       this.offlineSync.clearConnectionDegraded();
       await this.auth.prepareImageUrl(uploaded.url);
@@ -885,6 +884,9 @@ export class NotesService {
     const syncId = `attachment-${createUuid()}`;
     const note = await this.cachedOrLoadedNote(noteId);
     const resolvedName = filename || (file instanceof File ? file.name : 'attachment');
+    // Browsers name audio types differently; send the one the server stores.
+    const audioType = audioAttachmentType(resolvedName);
+    if (audioType && file.type !== audioType) file = file.slice(0, file.size, audioType);
     const queueLocalAttachment = async () => {
       if (!this.offlineSync.partition || !note?.syncId) throw new Error('No offline note available for attachment upload.');
       const blobKey = createUuid();
@@ -926,7 +928,7 @@ export class NotesService {
           formData,
           { headers: this.auth.authHeaders() }
         )),
-        this.mediaUploadTimeoutMs
+        uploadTimeoutMs(file.size)
       );
       this.offlineSync.clearConnectionDegraded();
       if (this.offlineSync.partition) await this.offlineStore.putAttachment(this.offlineSync.partition, attachment);

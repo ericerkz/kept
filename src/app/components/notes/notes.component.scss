@@ -688,6 +688,8 @@
     gap: 5px;
     padding: 0 10px 10px;
   }
+  // On a card with nothing above it, the first file would sit under the pin.
+  .attachments-list.below-pin { padding-top: 34px; }
 
   .attachment-card {
     align-items: center;

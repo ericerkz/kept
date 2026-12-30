@@ -28,6 +28,8 @@
     "test:binder-sharing-backdrop:ui": "node scripts/binder-sharing-backdrop-ui-test.mjs",
     "test:boring-mode:ui": "node scripts/boring-mode-ui-test.mjs",
     "test:archive-undo:ui": "node scripts/archive-undo-ui-test.mjs",
+    "test:voice-notes": "node --test src/app/utils/attachments.test.ts server/audio-attachments.test.js",
+    "test:voice-notes:ui": "node scripts/voice-notes-ui-test.mjs",
     "test:selection-bar": "node --test src/app/utils/selection-bar.test.ts",
     "test:markdown-export": "node scripts/note-markdown-test.mjs",
     "test:markdown-export:ui": "node scripts/markdown-export-ui-test.mjs",

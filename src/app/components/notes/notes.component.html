@@ -270,8 +270,12 @@
           }
         </div>
         @if (!lockedHidden && cardAttachments(note).length) {
-          <div class="attachments-list min">
+          <div class="attachments-list min" [class.below-pin]="!noteHasTitle && !cardBodyLength(note) && !overviewChecklistItems(note).length && !overviewCompletedChecklistCount(note) && !noteCoverImages(note).length">
             @for (attachment of cardAttachments(note); track attachment.syncId || attachment.id) {
+              @if (isAudioAttachment(attachment)) {
+              <app-audio-player class="compact" [compact]="true" [filename]="attachment.originalName" [sizeLabel]="formatFileSize(attachment.fileSize)"
+                [load]="audioLoader(note, attachment)" (mousedown)="$event.stopPropagation()"></app-audio-player>
+              } @else {
               <div class="attachment-card min" role="button" tabindex="0"
                 (mousedown)="$event.stopPropagation()"
                 [attr.title]="canOpenAttachment(attachment) ? ('input.open_attachment' | translate) : null"
@@ -286,6 +290,7 @@
                   <span class="material-symbols-outlined">download</span>
                 </button>
               </div>
+              }
             }
           </div>
         }

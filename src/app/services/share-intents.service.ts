@@ -360,18 +360,24 @@ export class ShareIntentsService {
   private mimeTypeFromFilename(filename: string) {
     const ext = filename.split('.').pop()?.toLowerCase() || '';
     const types: Record<string, string> = {
+      aac: 'audio/aac',
       csv: 'text/csv',
+      flac: 'audio/flac',
       gif: 'image/gif',
       heic: 'image/heic',
       heif: 'image/heif',
       jpg: 'image/jpeg',
       jpeg: 'image/jpeg',
       json: 'application/json',
+      m4a: 'audio/mp4',
       md: 'text/markdown',
+      mp3: 'audio/mpeg',
+      ogg: 'audio/ogg',
       pdf: 'application/pdf',
       png: 'image/png',
       svg: 'image/svg+xml',
       txt: 'text/plain',
+      wav: 'audio/wav',
       webp: 'image/webp',
       zip: 'application/zip'
     };

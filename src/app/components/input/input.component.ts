@@ -42,6 +42,8 @@ import { environment } from 'src/environments/environment';
 import { createUuid } from 'src/app/utils/uuid';
 import { noteLink } from 'src/app/utils/note-link';
 import { beginTouchTap, endedAsTap } from 'src/app/utils/touch-tap';
+import { VoiceNotesService, type VoiceNoteOwner, type VoiceRecording, type VoiceSession, type VoiceStopReason } from 'src/app/services/voice-notes.service';
+import { audioAttachmentType } from 'src/app/utils/attachments';
 import type { LocationPin } from '../location-map-picker/location-map-picker.component';
 
 declare var Snackbar: any;
@@ -106,7 +108,7 @@ export class InputComponent implements OnInit {
     return this.preferences.value.notePreviewTextSize === 'huge';
   }
 
-  constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService, private labelsService: LabelsService) { }
+  constructor(private cd: ChangeDetectorRef, public Shared: SharedService, public auth: AuthService, private notesService: NotesService, private push: PushNotificationService, private reminderService: ReminderService, public keptPlugins: KeptPluginsService, private savedPlacesService: LocationSavedPlacesService, private zone: NgZone, private router: Router, public noteLock: NoteLockService, public preferences: UserPreferencesService, private hostElement: ElementRef<HTMLElement>, private codeHighlight: CodeHighlightService, private encryptedFiles: EncryptedFilesService, private labelsService: LabelsService, public voice: VoiceNotesService) { }
 
   @ViewChild("main") main!: ElementRef<HTMLDivElement>
   //? Placeholder  ----------------------------------------------------
@@ -152,7 +154,8 @@ export class InputComponent implements OnInit {
     '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
     '.txt', '.csv', '.md', '.json', '.xml',
     '.zip', '.rar', '.7z', '.gz', '.tar',
-    '.odt', '.ods', '.odp'
+    '.odt', '.ods', '.odp',
+    '.m4a', '.mp3', '.wav', '.ogg', '.aac', '.flac'
   ].join(',')
   labels: LabelI[] = []
   private labelsDirty = false
@@ -465,6 +468,7 @@ export class InputComponent implements OnInit {
 
   openMobileComposer() {
     if (this.isEditing) return
+    void this.voice.refresh()
     this.mobileComposeMode = true
     this.lockBodyScroll()
     this.notePhClick()
@@ -941,6 +945,7 @@ export class InputComponent implements OnInit {
       && !this.mobileNewNoteStarterDismissed
       && !this.isCbox.value
       && !this.isDrawingNote
+      && !this.voiceSession
       && !(length.title || length.body || length.cb)
       && !this.images.length
       && !this.attachments.length
@@ -1036,6 +1041,8 @@ export class InputComponent implements OnInit {
   private async persistNote(closeAfterSave: boolean): Promise<boolean | void> {
     if (this.lockChangePending) return false
     if (closeAfterSave) this.cboxInput?.nativeElement.blur()
+    // Closing the note while recording keeps the recording.
+    if (closeAfterSave && this.voiceSession) await this.finishVoiceNote()
     const labelsForSave = await this.labelsForSave()
     if (this.isDrawingNote) this.syncDrawingImage()
     if (closeAfterSave && this.isCbox.value) for (const draft of this.checklistDrafts()) {
@@ -1655,6 +1662,7 @@ export class InputComponent implements OnInit {
 
   reset() {
     this.cancelCboxTextTouch()
+    this.releaseVoiceNote()
     this.editorGeneration++
     this.checklistModeUndo = []
     this.checklistModeRedo = []
@@ -2107,7 +2115,10 @@ export class InputComponent implements OnInit {
       this.showAttachmentMessage('Attachments must be 100 MiB or smaller.')
       return
     }
+    await this.attachFiles(files)
+  }
 
+  private async attachFiles(files: File[]) {
     if (!this.isEditing || !this.noteToEdit.id) {
       const existingKeys = new Set(this.pendingAttachmentFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`))
       this.pendingAttachmentFiles = [
@@ -2126,6 +2137,7 @@ export class InputComponent implements OnInit {
           ? await this.encryptedFiles.uploadAttachment(this.noteToEdit, file)
           : await this.Shared.note.db.uploadAttachment(this.noteToEdit.id, file)
         this.attachments = [attachment, ...this.attachments]
+        await this.voice.stored(file)
       }
       await this.notesService.load()
     } catch (error: any) {
@@ -2143,6 +2155,7 @@ export class InputComponent implements OnInit {
         const attachment = await this.Shared.note.db.uploadAttachment(noteId, file)
         this.attachments = [attachment, ...this.attachments]
         this.pendingAttachmentFiles = this.pendingAttachmentFiles.filter(item => item !== file)
+        await this.voice.stored(file)
       }
       await this.notesService.load()
     } catch (error: any) {
@@ -2150,6 +2163,210 @@ export class InputComponent implements OnInit {
     } finally {
       this.isUploadingAttachment = false
     }
+  }
+
+  isAudioAttachment(attachment: NoteAttachmentI) { return !!audioAttachmentType(attachment.originalName) }
+
+  // One loader per attachment: a new function on every check would look like a
+  // changed input to the player.
+  private readonly audioLoaders = new WeakMap<NoteAttachmentI, () => Promise<Blob>>()
+  audioLoader(attachment: NoteAttachmentI) {
+    let load = this.audioLoaders.get(attachment)
+    if (!load) this.audioLoaders.set(attachment, load = () => attachment.encrypted
+      ? this.encryptedFiles.decrypted(this.noteToEdit, attachment) : this.notesService.fetchAttachmentBlob(attachment))
+    return load
+  }
+
+  //? voice notes (#236) ----------------------------------------------
+
+  voiceSession?: VoiceSession | null
+  voiceNotice = ''
+  private voiceStarting = false
+  private voiceRecoveredSubscription?: Subscription
+  private voiceFinishing?: Promise<void>
+  // The words of the current recording, a paragraph at a time, and the ones
+  // still being worked out at the end of the last paragraph.
+  private voiceParagraphs: { element: HTMLElement, text: string, gap?: HTMLElement }[] = []
+  private voicePartial?: HTMLElement
+  private readonly voiceOwner: VoiceNoteOwner = {
+    transcript: (text, isFinal) => this.addTranscript(text, isFinal),
+    ended: (recording, reason) => void this.voiceNoteEnded(recording, reason)
+  }
+
+  openAttachmentMenu(button: HTMLElement, menu: HTMLDivElement, event?: Event) {
+    if (!this.voice.available || this.viewOnly) return this.openAttachmentPicker(event)
+    this.openTooltip(button, menu)
+  }
+
+  async startVoiceNote(event?: Event) {
+    event?.preventDefault()
+    if (this.viewOnly || this.voiceSession || this.voiceStarting) return
+    this.voiceStarting = true
+    const generation = this.editorGeneration
+    try {
+      if (this.noteMain.nativeElement.hidden) this.notePhClick()
+      this.voiceNotice = ''
+      ;(document.activeElement as HTMLElement | null)?.blur?.()
+      // A new note may have nothing to save yet, but the recording has to know
+      // which note it belongs to.
+      if (!this.isEditing) this.newNoteSyncId ||= `note-${createUuid()}`
+      const syncId = this.isEditing ? this.noteToEdit.syncId : this.newNoteSyncId
+      const session = await this.voice.start(syncId || '', this.voiceOwner)
+      if (!session) { this.showAttachmentMessage('voice.microphone_needed'); return }
+      this.voiceParagraphs = []
+      this.voicePartial = undefined
+      this.voiceSession = session
+      // The note was closed while the phone asked about the microphone.
+      if (this.destroyed || generation !== this.editorGeneration) await this.dropVoiceNote()
+    } catch (error) {
+      console.error('Could not start recording', error)
+      this.showAttachmentMessage('voice.could_not_start')
+    } finally {
+      this.voiceStarting = false
+      if (!this.destroyed) this.cd.detectChanges()
+    }
+  }
+
+  async pauseVoiceNote() {
+    try { await this.voice.togglePause() }
+    catch (error) { console.error('Could not pause recording', error); this.showAttachmentMessage('voice.could_not_pause') }
+  }
+
+  async stopVoiceNote() {
+    await this.finishVoiceNote()
+    if (!this.isEditing) await this.saveNote(false)
+    if (!this.destroyed) this.cd.detectChanges()
+  }
+
+  async discardVoiceNote() {
+    if (!this.voiceSession || !confirm(uiText('voice.discard_confirm'))) return
+    await this.dropVoiceNote()
+  }
+
+  private async dropVoiceNote() {
+    // It may have reached its limit and been kept while the question was open.
+    if (!this.voiceSession) return
+    this.voiceSession = null
+    this.voicePartial?.remove()
+    // Remove its words too, but never a paragraph that has been edited since.
+    for (const { element, text, gap } of this.voiceParagraphs) {
+      if (element.textContent !== text) continue
+      element.remove()
+      if (!gap?.textContent) gap?.remove()
+    }
+    this.voiceParagraphs = []
+    const body = this.editorBodies()[0]
+    if (body) this.onNoteBodyInput(body)
+    // Offer the ways to start a note again if it's still empty.
+    this.mobileNewNoteStarterDismissed = false
+    try { await this.voice.discard() } catch (error) { console.warn('Could not discard the recording', error) }
+  }
+
+  // Stops recording and attaches the file. If anything goes wrong the phone
+  // still has the recording, and VoiceNotesService.recover() tries again.
+  private async finishVoiceNote() {
+    if (!this.voiceSession) return
+    await this.keepVoiceNote(() => this.voice.stop())
+  }
+
+  // Closing the note while a recording is being stored waits for that, rather
+  // than storing it a second time.
+  private keepVoiceNote(recording: () => Promise<VoiceRecording | undefined>): Promise<void> {
+    return this.voiceFinishing ||= (async () => {
+      try {
+        const kept = await recording()
+        if (!kept) throw new Error('No recording was returned.')
+        await this.attachFiles([await this.voice.file(kept)])
+      } catch (error) {
+        console.error('Could not keep the recording', error)
+        this.showAttachmentMessage('voice.kept_for_later')
+      } finally {
+        this.voiceFinishing = undefined
+        this.endVoiceNote()
+      }
+    })()
+  }
+
+  private async voiceNoteEnded(recording: VoiceRecording | undefined, reason: VoiceStopReason) {
+    this.voiceNotice = !recording ? 'voice.ended_error' : reason === 'limit' ? 'voice.ended_limit'
+      : reason === 'background' ? 'voice.ended_background' : 'voice.ended_interrupted'
+    if (recording) await this.keepVoiceNote(async () => recording)
+    else this.endVoiceNote()
+    if (!this.isEditing) await this.saveNote(false)
+    if (!this.destroyed) this.cd.detectChanges()
+  }
+
+  private endVoiceNote() {
+    this.voiceSession = null
+    // Words the phone hadn't settled on are still the best it had.
+    if (this.voicePartial?.isConnected) this.addTranscript(this.voicePartial.textContent || '', true)
+    this.voicePartial = undefined
+    this.voiceParagraphs = []
+  }
+
+  // Adds what was said to the end of the note, leaving the cursor and anything
+  // typed meanwhile alone.
+  private addTranscript(text: string, isFinal: boolean) {
+    text = text.replace(/\s+/g, ' ').trim()
+    this.voicePartial?.remove()
+    this.voicePartial = undefined
+    if (!text) return
+    const body = this.transcriptBody()
+    if (!body) return
+    // Keep the newest words in view, unless the person has scrolled away.
+    const before = body.lastElementChild?.getBoundingClientRect().bottom ?? 0
+    const following = before <= this.voicePanelTop() + 24
+    let paragraph = this.voiceParagraphs[this.voiceParagraphs.length - 1]
+    // A long recording would otherwise be one unreadable block of text.
+    if (!paragraph?.element.isConnected || !body.contains(paragraph.element) || (paragraph.element.textContent || '').length > 400) {
+      const element = document.createElement('div')
+      let gap: HTMLElement | undefined
+      if (this.hasMeaningfulBody(body.innerHTML)) {
+        gap = document.createElement('div')
+        gap.append(document.createElement('br'))
+        body.append(gap)
+      } else body.replaceChildren()
+      body.append(element)
+      this.voiceParagraphs.push(paragraph = { element, text: '', gap })
+    }
+    const words = (paragraph.element.textContent ? ' ' : '') + text
+    if (isFinal) {
+      paragraph.element.append(words)
+      paragraph.element.normalize()
+      paragraph.text += words
+      this.onNoteBodyInput(body)
+    } else {
+      this.voicePartial = document.createElement('span')
+      this.voicePartial.dataset['voicePartial'] = ''
+      this.voicePartial.textContent = words
+      paragraph.element.append(this.voicePartial)
+      this.updateInputLength({ body: body.innerHTML.length })
+    }
+    const hidden = paragraph.element.getBoundingClientRect().bottom + 16 - this.voicePanelTop()
+    if (following && hidden > 0) this.noteMain.nativeElement.scrollTop += hidden
+  }
+
+  private voicePanelTop() {
+    return this.noteMain.nativeElement.querySelector('app-voice-recorder')?.getBoundingClientRect().top ?? window.innerHeight
+  }
+
+  private releaseVoiceNote() {
+    this.voiceSession = null
+    this.voiceNotice = ''
+    this.voiceParagraphs = []
+    this.voicePartial = undefined
+    this.voice.release(this.voiceOwner)
+  }
+
+  private transcriptBody() {
+    const last = this.checklistBlocks[this.checklistBlocks.length - 1]
+    if (!this.isCbox.value || !last) return this.noteBody?.nativeElement
+    if (!last.showText) {
+      last.showText = true
+      this.showTextAfterChecklist = true
+      this.cd.detectChanges()
+    }
+    return this.bodyAfterChecklist(last.id)
   }
 
   removePendingAttachment(file: File, event?: Event) {
@@ -2229,6 +2446,7 @@ export class InputComponent implements OnInit {
     const name = 'name' in attachment ? attachment.name : attachment.originalName
     const mime = 'type' in attachment ? attachment.type : attachment.mimeType
     const ext = name.split('.').pop()?.toLowerCase() || ''
+    if (audioAttachmentType(name)) return 'graphic_eq'
     if (mime.startsWith('image/')) return 'image'
     if (mime.includes('pdf')) return 'picture_as_pdf'
     if (['txt', 'md', 'csv', 'json', 'xml'].includes(ext)) return 'description'
@@ -3676,6 +3894,13 @@ export class InputComponent implements OnInit {
 
   private cleanEditorBodyForSave(html: string) {
     const div = createNoteHtmlContainer()
+    // The end of a transcript the phone hasn't settled on yet isn't part of the
+    // note. Remove it first: sanitizing drops the attribute that marks it.
+    if (html?.includes('data-voice-partial')) {
+      div.innerHTML = html
+      div.querySelectorAll('[data-voice-partial]').forEach(el => el.remove())
+      html = div.innerHTML
+    }
     div.innerHTML = sanitizeNoteHtml(this.auth.canonicalImageHtml(html || ''))
     cleanCodeBlocks(div)
     this.removePreviewMarkup(div)
@@ -5890,6 +6115,14 @@ export class InputComponent implements OnInit {
       }
     })
     if (this.isEditing) {
+      // A locked note's interrupted recording waits until the note is opened.
+      void this.voice.refresh()
+      void this.voice.recover()
+      this.voiceRecoveredSubscription = this.voice.recovered$.subscribe(({ noteId, attachment }) => {
+        if (noteId !== this.noteToEdit.id || this.attachments.some(item => item.syncId === attachment.syncId)) return
+        this.attachments = [attachment, ...this.attachments]
+        this.cd.detectChanges()
+      })
       this.innerData(this.noteToEdit)
     }
     if (this.autoOpenImagePicker) {
@@ -6022,6 +6255,8 @@ export class InputComponent implements OnInit {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.releaseVoiceNote();
+    this.voiceRecoveredSubscription?.unsubscribe();
     this.clearComposerDraft();
     this.cancelCboxTextTouch();
     this.cancelBodyLinkTouch();

@@ -249,9 +249,27 @@ const SAFE_ATTACHMENT_TYPES = new Map([
   ['application/vnd.oasis.opendocument.text', '.odt'],
   ['application/vnd.oasis.opendocument.spreadsheet', '.ods'],
   ['application/vnd.oasis.opendocument.presentation', '.odp'],
+  // Audio, played in the app (#236). Several names per format: browsers and
+  // phones don't agree on them.
+  ['audio/mp4', '.m4a'],
+  ['audio/x-m4a', '.m4a'],
+  ['audio/m4a', '.m4a'],
+  ['audio/mpeg', '.mp3'],
+  ['audio/mp3', '.mp3'],
+  ['audio/wav', '.wav'],
+  ['audio/x-wav', '.wav'],
+  ['audio/wave', '.wav'],
+  ['audio/vnd.wave', '.wav'],
+  ['audio/ogg', '.ogg'],
+  ['audio/aac', '.aac'],
+  ['audio/x-aac', '.aac'],
+  ['audio/vnd.dlna.adts', '.aac'],
+  ['audio/flac', '.flac'],
+  ['audio/x-flac', '.flac'],
   // Images and attachments of encrypted notes, sealed in the app (issue #27).
   ['application/octet-stream', '.keptenc']
 ]);
+const ATTACHMENT_TYPE_ERROR = 'This file type is not allowed. Supported formats: PDF, Office documents, text files, audio, and archives.';
 const ENCRYPTED_FILE_EXTENSION = '.keptenc';
 function isEncryptedFileName(name) {
   return path.extname(String(name || '')).toLowerCase() === ENCRYPTED_FILE_EXTENSION;
@@ -326,7 +344,7 @@ const uploadAttachment = multer({
     destination: (_req, _file, cb) => cb(null, attachmentDir),
     filename: (_req, file, cb) => {
       const ext = safeAttachmentExtension(file);
-      if (!ext) return cb(new Error('This file type is not allowed. Supported formats: PDF, Office documents, text files, and archives.'));
+      if (!ext) return cb(new Error(ATTACHMENT_TYPE_ERROR));
       // Generate randomized filename to prevent direct file access guessing
       cb(null, `att-${Date.now()}-${randomHex(16)}${ext}`);
     }
@@ -334,7 +352,7 @@ const uploadAttachment = multer({
   limits: { ...MULTIPART_FIELD_LIMITS, fileSize: MAX_FILE_BYTES }, // 100 MiB per file (inclusive in Multer 2.5)
   fileFilter: (_req, file, cb) => {
     if (!safeAttachmentExtension(file)) {
-      return cb(new Error('This file type is not allowed. Supported formats: PDF, Office documents, text files, and archives.'));
+      return cb(new Error(ATTACHMENT_TYPE_ERROR));
     }
     cb(null, true);
   }
@@ -6837,7 +6855,7 @@ async function applyReminderOccurrenceAction(userId, payload) {
 app.get('/api/client/capabilities', requireAuth, (_req, res) => res.json({
   serverVersion: KEPT_VERSION, nativeProtocolVersion: 3, noteRevisions: false,
   personalReminders: true, reminderOccurrences: true, reminderScheduleDefinitions: true,
-  idempotentMutations: false, idempotentUploads: true
+  idempotentMutations: false, idempotentUploads: true, audioAttachments: true
 }));
 app.get('/api/native/reminders/occurrences', requireAuth, asyncRoute(async (req, res) => {
   res.json(await nativeOccurrencesForUser(req.user.id));
@@ -9738,7 +9756,7 @@ app.use((error, _req, res, _next) => {
       : error.message;
     return res.status(400).json({ error: message });
   }
-  if (String(error?.message || '').startsWith('Only PNG, JPG, GIF, and WEBP uploads are supported.') || error.message === 'Only ZIP files are supported.' || error.message === 'This file type is not allowed. Supported formats: PDF, Office documents, text files, and archives.') {
+  if (String(error?.message || '').startsWith('Only PNG, JPG, GIF, and WEBP uploads are supported.') || error.message === 'Only ZIP files are supported.' || error.message === ATTACHMENT_TYPE_ERROR) {
     return res.status(400).json({ error: error.message });
   }
 

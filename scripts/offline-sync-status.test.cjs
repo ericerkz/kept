@@ -126,6 +126,7 @@ function harness(t, platform = 'web', initiallyOnline = true) {
     if (name.endsWith('/i18n/messages')) return require('../test-support/i18n.cjs');
   if(name.endsWith('/note-images'))return require('../test-support/note-images.cjs').loadNoteImages();
     if (name.endsWith('/note-conflict')) return loadNoteConflict();
+    if (name.endsWith('/utils/attachments')) return require('../src/app/utils/attachments.ts');
       if (name === '@angular/core') return { Injectable: () => target => target };
       if (name === '@angular/common/http') return { HttpErrorResponse, HttpEventType };
       if (name === '@capacitor/core') return {

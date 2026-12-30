@@ -14,7 +14,8 @@ const ATTACHMENT_MIME_BY_EXT = new Map([
   ['.txt', 'text/plain'], ['.csv', 'text/csv'], ['.md', 'text/markdown'], ['.json', 'application/json'], ['.xml', 'application/xml'],
   ['.zip', 'application/zip'], ['.rar', 'application/x-rar-compressed'], ['.7z', 'application/x-7z-compressed'],
   ['.gz', 'application/gzip'], ['.tar', 'application/x-tar'], ['.odt', 'application/vnd.oasis.opendocument.text'],
-  ['.ods', 'application/vnd.oasis.opendocument.spreadsheet'], ['.odp', 'application/vnd.oasis.opendocument.presentation']
+  ['.ods', 'application/vnd.oasis.opendocument.spreadsheet'], ['.odp', 'application/vnd.oasis.opendocument.presentation'],
+  ['.m4a', 'audio/mp4'], ['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.ogg', 'audio/ogg'], ['.aac', 'audio/aac'], ['.flac', 'audio/flac']
 ]);
 const IMAGE_MIME_TYPES = new Set(IMAGE_MIME_BY_EXT.values());
 const ATTACHMENT_MIME_TYPES = new Set(ATTACHMENT_MIME_BY_EXT.values());

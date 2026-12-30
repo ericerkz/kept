@@ -20,7 +20,11 @@ import { OfflineSyncService } from 'src/app/services/offline-sync.service';
 import { OfflineSmartCaptureService } from 'src/app/services/offline-smart-capture.service';
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
+import { VoiceNotesService } from 'src/app/services/voice-notes.service';
+import { filter, firstValueFrom } from 'rxjs';
 import { QuickAddService, quickAddBodyHtml } from 'src/app/services/quick-add.service';
+
+declare var Snackbar: any;
 
 interface SmartCaptureEstimateAction {
   type: string;
@@ -217,7 +221,8 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     private preferences: UserPreferencesService,
     private deviceMove: DeviceServerMoveService,
     private router: Router,
-    private quickAdd: QuickAddService
+    private quickAdd: QuickAddService,
+    private voice: VoiceNotesService
   ) {}
 
   openMobileComposer() {
@@ -371,6 +376,17 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
       this.scheduleSidenavTop();
     });
     void this.openQuickAdd();
+    void this.recoverVoiceNotes();
+  }
+
+  // Recordings left from when Kept was closed or stopped by the phone (#236).
+  private async recoverVoiceNotes() {
+    await this.auth.workspace.ready;
+    await firstValueFrom(this.notes.notesList$.pipe(filter(notes => !!notes)));
+    if (this.destroyed) return;
+    await this.voice.refresh();
+    if (!await this.voice.recover()) return;
+    try { Snackbar.show({ pos: 'bottom-left', text: uiText('voice.recovered'), duration: 6000 }); } catch {}
   }
 
   // A quick add link (/new#…) that waited for sign-in: open its note.

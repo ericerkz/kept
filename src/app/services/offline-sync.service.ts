@@ -5,6 +5,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { BehaviorSubject, firstValueFrom, Subject, Subscription } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { NoteAttachmentI, NoteI } from '../interfaces/notes';
+import { uploadTimeoutMs } from '../utils/attachments';
 import { ReminderI } from '../interfaces/reminder';
 import { AuthService } from './auth.service';
 import { OfflineStoreService, OutboxEntry } from './offline-store.service';
@@ -451,7 +452,7 @@ export class OfflineSyncService implements OnDestroy {
       if (!body) { await this.setUploadAside(workspace, entry); continue; }
       const form = new FormData(); form.append('image',body,payload.filename || 'image'); form.append('operationId',entry.operationId);
       try {
-        const uploaded = await this.withTimeout(firstValueFrom(this.http.post<{url:string}>(`${this.apiUrl}/uploads/images`,form,{headers:this.requestHeaders()})),this.syncRequestTimeoutMs);
+        const uploaded = await this.withTimeout(firstValueFrom(this.http.post<{url:string}>(`${this.apiUrl}/uploads/images`,form,{headers:this.requestHeaders()})),uploadTimeoutMs(body.size));
         await this.store.acknowledgeImage(workspace,entry,uploaded.url);
       } catch (error) {
         await this.keepBlockedUpload(error, workspace, entry);
@@ -661,7 +662,7 @@ export class OfflineSyncService implements OnDestroy {
             formData,
             { headers: this.requestHeaders() }
           )),
-          this.syncRequestTimeoutMs
+          uploadTimeoutMs(body.size)
         );
         await this.store.putBlob(workspace.partition, `attachment:${entry.syncId}`, blob);
         await this.store.reconcile(workspace,{sent:[entry],results:[{ok:true,operationId:entry.operationId,canonical:attachment as any}]});

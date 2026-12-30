@@ -1364,6 +1364,8 @@
         gap: 8px;
         grid-template-columns: 0.9fr 1.15fr 0.95fr;
         max-width: 390px;
+
+        &.with-voice { grid-template-columns: 1fr 1fr; }
       }
 
       button {
@@ -1443,7 +1445,7 @@
 
 // Fullscreen editors also run at unfolded widths, beyond the phone media query.
 // Their menus are siblings of the editor surface and must sit above it.
-:host(.mobile-active) [data-tooltip="true"][data-is-tooltip-open="true"]:not(.colorMenu) {
+:host(.mobile-active) [data-tooltip="true"][data-is-tooltip-open="true"]:not(.colorMenu):not(.attach-menu) {
   position: fixed !important;
   top: 50% !important;
   left: 50% !important;
@@ -1511,7 +1513,7 @@
 }
 
 @media (max-width: 599px) and (orientation: portrait) {
-  .moreMenu[data-is-tooltip-open="true"] {
+  .moreMenu[data-is-tooltip-open="true"]:not(.attach-menu) {
     bottom: auto !important;
     right: auto !important;
     height: auto !important;
@@ -1778,4 +1780,29 @@
 
 :host-context(body:not(.light-theme)) .view-only-pill {
   color: var(--note-ink, #bdc1c6);
+}
+
+// Voice notes (#236): the recording panel takes the toolbar's place.
+// Named twice to outweigh the phone layouts that force the toolbar on.
+:host .note-main.voice-recording.voice-recording.voice-recording {
+  .icons-container, .mobile-bottom-bar { display: none !important; }
+}
+
+.voice-notice {
+  background: color-mix(in srgb, #fbbc04 20%, transparent);
+  border-radius: 8px;
+  font: 400 14px/20px "Google Sans", Roboto, Arial, sans-serif;
+  margin: 0 12px 12px;
+  padding: 10px 14px;
+
+  strong { display: block; font-weight: 500; }
+}
+
+.note-body ::ng-deep [data-voice-partial] { opacity: 0.55; }
+
+.attach-menu {
+  z-index: 2100 !important;
+
+  > div { align-items: center; display: flex !important; gap: 12px; }
+  .material-symbols-outlined { font-size: 20px; }
 }

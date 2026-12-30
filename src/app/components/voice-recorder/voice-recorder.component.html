@@ -1,0 +1,24 @@
+<div class="voice-head">
+  <span class="voice-dot" [class.still]="session.state !== 'recording'" aria-hidden="true"></span>
+  <span role="status">{{ status | translate }}</span>
+  <span class="voice-time" dir="ltr">{{ timeLabel }} <small>/ {{ limitLabel }}</small></span>
+</div>
+<div class="voice-levels" dir="ltr" aria-hidden="true">
+  @for (bar of bars; track bar) { <i [class.off]="level(bar) < 0" [style.height.%]="height(bar)"></i> }
+</div>
+@if (minutesLeft) {
+  <p class="voice-warning" role="status">{{ 'voice.minutes_left' | uiPlural: minutesLeft }}</p>
+}
+<p class="voice-hint">
+  @if (transcriptionNote) { <span>{{ transcriptionNote | translate }}</span> }
+  <span>{{ 'voice.keep_open' | translate }}</span>
+</p>
+<div class="voice-controls">
+  <button type="button" class="voice-text" [disabled]="session.state === 'saving'" (click)="discarded.emit()">
+    <span class="material-symbols-outlined" aria-hidden="true">delete</span>{{ 'voice.discard' | translate }}
+  </button>
+  <button type="button" class="voice-stop" [disabled]="session.state === 'saving'" [attr.aria-label]="'voice.stop' | translate" (click)="stopped.emit()"><i></i></button>
+  <button type="button" class="voice-text voice-pause" [disabled]="session.state === 'saving'" (click)="pauseToggled.emit()">
+    <span class="material-symbols-outlined" aria-hidden="true">{{ session.state === 'paused' ? 'mic' : 'pause' }}</span>{{ (session.state === 'paused' ? 'voice.resume' : 'voice.pause') | translate }}
+  </button>
+</div>

@@ -1,0 +1,32 @@
+<button type="button" class="audio-play" (click)="toggle($event)" [disabled]="loading"
+  [attr.aria-label]="(playing ? 'voice.pause' : 'voice.play') | translate">
+  <span class="material-symbols-outlined" aria-hidden="true" [class.waiting]="loading">{{ loading ? 'progress_activity' : playing ? 'pause' : 'play_arrow' }}</span>
+</button>
+<div class="audio-track">
+  @if (!isRecording) { <span class="audio-name" dir="auto">{{ filename }}</span> }
+  @if (compact) {
+    <span class="audio-bar" aria-hidden="true"><i [style.width.%]="progress"></i></span>
+  } @else {
+    <input type="range" class="audio-seek" dir="ltr" min="0" step="1" [max]="duration || 1" [value]="position" [disabled]="!duration"
+      [style.--progress]="seekProgress" [attr.aria-label]="'voice.position' | translate" [attr.aria-valuetext]="timeLabel"
+      (input)="seek($event)" (click)="$event.stopPropagation()">
+  }
+</div>
+<span class="audio-time" dir="ltr">{{ timeLabel }}</span>
+@if (!compact) {
+  <button type="button" class="audio-more" (click)="toggleMenu($event)" [attr.aria-label]="'common.more' | translate" [attr.aria-expanded]="menuOpen">
+    <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+  </button>
+  @if (menuOpen) {
+    <div class="audio-menu" role="menu">
+      <button type="button" role="menuitem" (click)="choose(download, $event)">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ 'common.download' | translate }}
+      </button>
+      @if (removable) {
+        <button type="button" role="menuitem" class="audio-delete" (click)="choose(remove, $event)">
+          <span class="material-symbols-outlined" aria-hidden="true">delete</span>{{ 'common.delete' | translate }}
+        </button>
+      }
+    </div>
+  }
+}
