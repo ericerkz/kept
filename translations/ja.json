@@ -1315,7 +1315,6 @@
     "voice.discard": "破棄",
     "voice.discard_confirm": "この録音を破棄しますか？元に戻すことはできません。",
     "voice.ended_background": "Kept が画面から離れました。それまでの録音は保存されています。",
-    "voice.ended_error": "問題が発生し、録音が失われました。",
     "voice.ended_interrupted": "ほかの機能がマイクを使用しました。それまでの録音は保存されています。",
     "voice.ended_limit": "1 時間の上限に達したため、保存しました。",
     "voice.ended_title": "録音を停止しました",

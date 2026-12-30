@@ -1264,7 +1264,6 @@
     "voice.discard": "Odrzuć",
     "voice.discard_confirm": "Odrzucić to nagranie? Nie będzie można go odzyskać.",
     "voice.ended_background": "Kept zniknął z ekranu. Wszystko do tego momentu zostało zapisane.",
-    "voice.ended_error": "Coś poszło nie tak i nagranie zostało utracone.",
     "voice.ended_interrupted": "Mikrofon był potrzebny gdzie indziej. Wszystko do tego momentu zostało zapisane.",
     "voice.ended_limit": "Osiągnięto limit jednej godziny. Nagranie zostało zapisane.",
     "voice.ended_title": "Nagrywanie zatrzymane",

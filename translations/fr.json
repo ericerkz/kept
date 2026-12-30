@@ -1327,7 +1327,6 @@
     "voice.discard": "Supprimer",
     "voice.discard_confirm": "Supprimer cet enregistrement ? Il ne pourra pas être récupéré.",
     "voice.ended_background": "Kept n’était plus à l’écran. Tout ce qui précède a été enregistré.",
-    "voice.ended_error": "Un problème est survenu et l’enregistrement a été perdu.",
     "voice.ended_interrupted": "Le micro a été utilisé par autre chose. Tout ce qui précède a été enregistré.",
     "voice.ended_limit": "La limite d’une heure a été atteinte. L’enregistrement a été sauvegardé.",
     "voice.ended_title": "Enregistrement arrêté",

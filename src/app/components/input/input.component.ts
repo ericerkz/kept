@@ -2288,7 +2288,7 @@ export class InputComponent implements OnInit {
   }
 
   private async voiceNoteEnded(recording: VoiceRecording | undefined, reason: VoiceStopReason) {
-    this.voiceNotice = !recording ? 'voice.ended_error' : reason === 'limit' ? 'voice.ended_limit'
+    this.voiceNotice = !recording ? 'voice.kept_for_later' : reason === 'limit' ? 'voice.ended_limit'
       : reason === 'background' ? 'voice.ended_background' : 'voice.ended_interrupted'
     if (recording) await this.keepVoiceNote(async () => recording)
     else this.endVoiceNote()

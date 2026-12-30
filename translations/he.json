@@ -1327,7 +1327,6 @@
     "voice.discard": "ביטול ההקלטה",
     "voice.discard_confirm": "לבטל את ההקלטה? לא ניתן יהיה לשחזר אותה.",
     "voice.ended_background": "האפליקציה Kept יצאה מהמסך. כל מה שהוקלט עד אז נשמר.",
-    "voice.ended_error": "משהו השתבש וההקלטה אבדה.",
     "voice.ended_interrupted": "המיקרופון נדרש לשימוש אחר. כל מה שהוקלט עד אז נשמר.",
     "voice.ended_limit": "ההקלטה הגיעה למגבלה של שעה ונשמרה.",
     "voice.ended_title": "ההקלטה נעצרה",

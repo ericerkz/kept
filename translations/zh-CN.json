@@ -1315,7 +1315,6 @@
     "voice.discard": "放弃",
     "voice.discard_confirm": "要放弃此录音吗？放弃后无法恢复。",
     "voice.ended_background": "Kept 已离开屏幕。此前的录音已保存。",
-    "voice.ended_error": "出现问题，录音已丢失。",
     "voice.ended_interrupted": "麦克风被其他功能占用。此前的录音已保存。",
     "voice.ended_limit": "已达到一小时上限，录音已保存。",
     "voice.ended_title": "录音已停止",

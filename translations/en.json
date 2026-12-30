@@ -1315,7 +1315,6 @@
     "voice.discard": "Discard",
     "voice.discard_confirm": "Discard this recording? It can’t be recovered.",
     "voice.ended_background": "Kept left the screen. Everything up to then was saved.",
-    "voice.ended_error": "Something went wrong and the recording was lost.",
     "voice.ended_interrupted": "Something else needed the microphone. Everything up to then was saved.",
     "voice.ended_limit": "It reached the one-hour limit and was saved.",
     "voice.ended_title": "Recording stopped",

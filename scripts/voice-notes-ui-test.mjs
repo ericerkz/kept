@@ -45,6 +45,7 @@ function phone({ m4a, transcription }) {
     all, active: () => active,
     say: (text, isFinal) => emit('voiceTranscript', { recordingId: active.recordingId, text, isFinal }),
     at: durationMs => { active.durationMs = durationMs; for (let i = 0; i < 48; i++) emit('voiceLevel', { recordingId: active.recordingId, durationMs, level: Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.43)) }); },
+    fail: () => { const { recordingId, durationMs } = active; finish(); emit('voiceState', { recordingId, state: 'stopped', durationMs, reason: 'error' }); },
     transcriptionStopped: () => emit('voiceTranscriptionStopped', { recordingId: active.recordingId }),
     end: reason => { const recording = finish(); emit('voiceState', { recordingId: recording.recordingId, state: 'stopped', durationMs: recording.durationMs, reason, recording }); }
   };
@@ -140,6 +141,20 @@ try {
       assert.equal(await body(page).innerText().then(text => text.trim()), 'The cabinets arrive on the 14th. he wants us to pick <b>tile</b>', 'speech is text, never markup');
       assert.match(await panel(page).innerText(), /2:14/);
       await shot(page, '2-recording');
+      // The phone's navigation buttons or home indicator cover the bottom edge.
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 48, bottomMax: 48 } });
+      await page.waitForTimeout(200);
+      const [stop, note] = await Promise.all([panel(page).locator('.voice-stop').boundingBox(), panel(page).boundingBox()]);
+      assert.ok(stop.y + stop.height <= 780 - 48, `the buttons clear the navigation bar (${stop.y + stop.height})`);
+      assert.ok(Math.abs(note.y + note.height - 780) < 2, 'and the panel still fills the space behind it');
+      await shot(page, '2b-navigation-bar');
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+      // With the keyboard up, the panel sits on top of it.
+      await page.evaluate(() => document.documentElement.style.setProperty('--keyboard-offset', '300px'));
+      const lifted = await panel(page).boundingBox();
+      assert.ok(Math.abs(lifted.y + lifted.height - 480) < 2, `the panel is above the keyboard (${lifted.y + lifted.height})`);
+      await page.evaluate(() => document.documentElement.style.setProperty('--keyboard-offset', '0px'));
       await page.waitForTimeout(1200);
       const draft = await until(async () => (await api('/notes')).notes?.[0] || (await api('/notes'))[0], 'the words are saved while recording');
       assert.match((await stored(draft.id)).noteBody, /14th\./);
@@ -212,6 +227,20 @@ try {
       await back(page);
       await until(async () => (await stored(target.id)).attachments.length === 1, 'attached on close');
       await until(async () => await left(page) === 0, 'and removed from the phone');
+      await context.close();
+    },
+    async 'a recording the phone could not finish is added later'() {
+      const target = await note('Unfinished', 'x');
+      const { context, page } = await open();
+      await openNote(page, 'Unfinished');
+      await page.locator('app-input .mobile-icon.attachment:visible').last().tap();
+      await page.locator('.attach-menu[data-is-tooltip-open="true"]').getByText('Record voice').tap();
+      await panel(page).waitFor();
+      await page.evaluate(() => window.testPhone.fail());
+      await page.locator('.voice-notice').getByText('The recording is safe on this phone.').waitFor();
+      assert.equal(await panel(page).count(), 0);
+      await back(page);
+      await until(async () => (await stored(target.id)).attachments.length === 1, 'added once the phone can read it');
       await context.close();
     },
     async 'closing while a recording that ended by itself is being stored keeps it once'() {

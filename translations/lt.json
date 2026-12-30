@@ -1359,7 +1359,6 @@
     "voice.discard": "Atmesti",
     "voice.discard_confirm": "Atmesti šį įrašą? Jo nebus galima atkurti.",
     "voice.ended_background": "Kept nebebuvo ekrane. Viskas iki to momento išsaugota.",
-    "voice.ended_error": "Kažkas nepavyko ir įrašas prarastas.",
     "voice.ended_interrupted": "Mikrofono prireikė kitur. Viskas iki to momento išsaugota.",
     "voice.ended_limit": "Pasiekta vienos valandos riba, įrašas išsaugotas.",
     "voice.ended_title": "Įrašymas sustabdytas",

@@ -1248,7 +1248,6 @@
     "voice.discard": "Verwerfen",
     "voice.discard_confirm": "Diese Aufnahme verwerfen? Sie kann nicht wiederhergestellt werden.",
     "voice.ended_background": "Kept war nicht mehr auf dem Bildschirm. Alles bis dahin wurde gespeichert.",
-    "voice.ended_error": "Etwas ist schiefgelaufen und die Aufnahme ging verloren.",
     "voice.ended_interrupted": "Das Mikrofon wurde anderweitig benötigt. Alles bis dahin wurde gespeichert.",
     "voice.ended_limit": "Das Limit von einer Stunde wurde erreicht. Die Aufnahme wurde gespeichert.",
     "voice.ended_title": "Aufnahme beendet",

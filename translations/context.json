@@ -4187,9 +4187,6 @@
     "voice.ended_background": [
       "src/app/components/input/input.component.ts"
     ],
-    "voice.ended_error": [
-      "src/app/components/input/input.component.ts"
-    ],
     "voice.ended_interrupted": [
       "src/app/components/input/input.component.ts"
     ],

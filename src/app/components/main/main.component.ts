@@ -21,7 +21,7 @@ import { OfflineSmartCaptureService } from 'src/app/services/offline-smart-captu
 import { UserPreferencesService } from 'src/app/services/user-preferences.service';
 import { ensureTimepickerWheelPlugin } from 'src/app/utils/timepicker-wheel';
 import { VoiceNotesService } from 'src/app/services/voice-notes.service';
-import { filter, firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom, type Subscription } from 'rxjs';
 import { QuickAddService, quickAddBodyHtml } from 'src/app/services/quick-add.service';
 
 declare var Snackbar: any;
@@ -366,6 +366,10 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
+    // Whichever part of Kept found the recording: a note open at startup may be first.
+    this.voiceRecovered = this.voice.recovered$.subscribe(() => {
+      try { Snackbar.show({ pos: 'bottom-left', text: uiText('voice.recovered'), duration: 6000 }); } catch {}
+    });
     this.ngZone.runOutsideAngular(() => {
       window.addEventListener('scroll', this.scheduleSidenavTop, { capture: true, passive: true });
       window.addEventListener('resize', this.scheduleSidenavTop, { passive: true });
@@ -385,8 +389,7 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     await firstValueFrom(this.notes.notesList$.pipe(filter(notes => !!notes)));
     if (this.destroyed) return;
     await this.voice.refresh();
-    if (!await this.voice.recover()) return;
-    try { Snackbar.show({ pos: 'bottom-left', text: uiText('voice.recovered'), duration: 6000 }); } catch {}
+    await this.voice.recover();
   }
 
   // A quick add link (/new#…) that waited for sign-in: open its note.
@@ -405,8 +408,11 @@ export class MainComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  private voiceRecovered?: Subscription;
+
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.voiceRecovered?.unsubscribe();
     window.removeEventListener('scroll', this.scheduleSidenavTop, { capture: true });
     window.removeEventListener('resize', this.scheduleSidenavTop);
     this.sidenavTopObserver?.disconnect();

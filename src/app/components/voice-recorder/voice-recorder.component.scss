@@ -4,13 +4,17 @@
   --voice-on-record: #202124;
   background: inherit;
   border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-  bottom: 0;
+  // Above the keyboard, like the toolbar this replaces.
+  bottom: var(--keyboard-offset, 0px);
   box-sizing: border-box;
   color: inherit;
   display: block;
   flex-shrink: 0;
   font-family: "Google Sans", Roboto, Arial, sans-serif;
-  padding: 14px 20px 18px;
+  // Clear of the phone's navigation buttons or home indicator, unless being
+  // lifted has already cleared them.
+  --voice-bottom-space: max(0px, env(safe-area-inset-bottom, 0px) - var(--keyboard-offset, 0px));
+  padding: 14px 20px calc(18px + var(--voice-bottom-space));
   position: sticky;
   width: 100%;
   z-index: 12;
@@ -132,7 +136,7 @@ button {
 }
 
 @media (max-height: 500px) {
-  :host { padding: 8px 20px 10px; }
+  :host { padding: 8px max(20px, env(safe-area-inset-right, 0px)) calc(10px + var(--voice-bottom-space)) max(20px, env(safe-area-inset-left, 0px)); }
   .voice-levels { height: 26px; margin: 6px 0; }
   .voice-hint { margin-bottom: 6px; }
   .voice-stop { height: 48px; width: 48px; }

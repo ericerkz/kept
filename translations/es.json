@@ -1337,7 +1337,6 @@
     "voice.discard": "Descartar",
     "voice.discard_confirm": "¿Descartar esta grabación? No se podrá recuperar.",
     "voice.ended_background": "Kept dejó de estar en pantalla. Se guardó todo hasta ese momento.",
-    "voice.ended_error": "Se produjo un error y se perdió la grabación.",
     "voice.ended_interrupted": "Otra función necesitaba el micrófono. Se guardó todo hasta ese momento.",
     "voice.ended_limit": "Se alcanzó el límite de una hora y se guardó.",
     "voice.ended_title": "Grabación detenida",

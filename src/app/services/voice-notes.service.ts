@@ -82,7 +82,7 @@ export class VoiceNotesService {
   readonly recovered$ = new Subject<{ noteId: number; attachment: NoteAttachmentI }>();
   private owner?: VoiceNoteOwner;
   private listeners?: Promise<unknown>;
-  private recovering?: Promise<number>;
+  private recovering?: Promise<void>;
   // Recordings an open editor is still storing, so recovery leaves them alone.
   private readonly held = new Map<string, VoiceNoteOwner>();
   private readonly files = new WeakMap<File, string>();
@@ -189,23 +189,21 @@ export class VoiceNotesService {
   }
 
   // Attaches recordings left behind when Kept was closed or crashed, or that
-  // couldn't be stored. Returns how many were added to a note.
-  recover(): Promise<number> {
+  // couldn't be stored.
+  recover(): Promise<void> {
     return this.recovering ||= this.recoverRecordings().finally(() => { this.recovering = undefined; });
   }
 
   private async recoverRecordings() {
-    if (!this.plugin) return 0;
-    let recovered = 0;
+    if (!this.plugin) return;
     try {
       const { recordings } = await this.plugin.listRecordings();
       for (const recording of recordings) {
         if (this.held.has(recording.recordingId) || this.session?.recordingId === recording.recordingId) continue;
-        try { if (await this.recoverRecording(recording)) recovered++; }
+        try { await this.recoverRecording(recording); }
         catch (error) { console.warn('Could not recover a recording; it will be retried.', error); }
       }
     } catch (error) { console.warn('Could not look for recordings to recover', error); }
-    return recovered;
   }
 
   private async recoverRecording(recording: VoiceRecording) {
@@ -213,29 +211,30 @@ export class VoiceNotesService {
     let reference: { partition?: string; noteSyncId?: string } = {};
     try { reference = JSON.parse(recording.reference) || {}; } catch {}
     // Another account's recording waits on this phone until they're back.
-    if (!partition || reference.partition !== partition) return false;
-    if (!(recording.size > 0)) { await this.remove(recording.recordingId); return false; }
+    if (!partition || reference.partition !== partition) return;
+    if (!(recording.size > 0)) { await this.remove(recording.recordingId); return; }
     let note = reference.noteSyncId ? await this.store.getNoteBySyncId(partition, reference.noteSyncId) : undefined;
+    // Shared as view only since it was recorded: keep it in a note of its own.
+    if (note?.viewOnly) note = undefined;
     const encrypted = !!note && this.noteLock.isEncrypted(note);
     // Its file must be encrypted too, so it waits until the note is unlocked.
-    if (note && encrypted && !this.noteLock.isUnlocked(note)) return false;
+    if (note && encrypted && !this.noteLock.isUnlocked(note)) return;
     const file = await this.file(recording);
-    if (this.sync.partition !== partition) return false;
+    if (this.sync.partition !== partition) return;
     if (note) {
       const saved = encrypted ? this.noteLock.attachmentViews(note) : note.attachments || [];
-      if (saved.some(item => item.originalName === file.name)) { await this.stored(file); return false; }
+      if (saved.some(item => item.originalName === file.name)) { await this.stored(file); return; }
     } else {
-      // Nothing had been typed yet, or the note has since been deleted.
+      // Nothing had been typed yet, or the note can no longer take it.
       const id = await this.notes.add({ syncId: `note-${createUuid()}`, noteTitle: '', noteBody: '', isCbox: false, checkBoxes: [], images: [], labels: [],
         pinned: false, archived: false, trashed: false, bgImage: '' } as unknown as NoteI);
-      if (!id || id === -1) return false;
+      if (!id || id === -1) return;
       note = { id } as NoteI;
     }
     const attachment = encrypted ? await this.encryptedFiles.uploadAttachment(note, file) : await this.notes.uploadAttachment(note.id!, file);
     await this.stored(file);
     await this.notes.load();
     this.zone.run(() => this.recovered$.next({ noteId: note!.id!, attachment }));
-    return true;
   }
 
   private async remove(recordingId: string) {
