@@ -63,12 +63,12 @@
               <form #form23zSaZ class="form" (submit)="$event.preventDefault()">
                 <div class="input-container">
                   <input #searchInput class="input" autocomplete="off" [attr.placeholder]="'navbar.search_your_notes' | translate" type="text"
-                    [value]="Shared.searchQuery" (input)="updateSearch($event)" (paste)="pasteSearch($event)"
+                    [value]="displaySearchQuery" (input)="updateSearch($event)" (paste)="pasteSearch($event)"
                     (focus)="onSearchFocus()" (blur)="onSearchBlur()"
                     (keydown)="onSearchKeydown($event)">
                 </div>
                 <button class="btn" [attr.aria-label]="'navbar.clear_search' | translate" type="button" (click)="clearSearch()">
-                  <img class="pic H" [class.d-none]="!Shared.searchQuery" src="./assets/images/svg/x-btn.svg" [attr.alt]="'navbar.clear_search_7e04df' | translate">
+                  <img class="pic H" [class.d-none]="!displaySearchQuery" src="./assets/images/svg/x-btn.svg" [attr.alt]="'navbar.clear_search_7e04df' | translate">
                 </button>
                 <button class="btn left" [attr.aria-label]="'common.search' | translate" type="button">
                   <img class="pic H" src="./assets/images/svg/search.svg" [attr.alt]="'navbar.search' | translate">

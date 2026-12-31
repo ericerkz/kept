@@ -116,7 +116,7 @@ test('date filter controls apply, remove and clear the whole operand while prese
   const source = fs.readFileSync('src/app/components/navbar/navbar.component.ts', 'utf8');
   const ast = ts.createSourceFile('navbar.ts', source, ts.ScriptTarget.Latest, true);
   const component = ast.statements.find(node => ts.isClassDeclaration(node));
-  const names = ['applyDateFilter', 'clearDateFilter', 'clearAllFilters', 'hasDateFilter', 'toggleDateFilter', 'focusDateSearch', 'isDateExampleActive', 'onSearchFocus'];
+  const names = ['applyDateFilter', 'clearDateFilter', 'clearAllFilters', 'hasDateFilter', 'toggleDateFilter', 'focusDateSearch', 'isDateExampleActive', 'onSearchFocus', 'cancelSearchTimer', 'setSearchQueryImmediate'];
   const methods = component.members.filter(node => node.name && names.includes(node.name.getText(ast)))
     .map(node => node.getText(ast)).join('\n');
   const exports = {};
@@ -152,6 +152,36 @@ test('date filter controls apply, remove and clear the whole operand while prese
   navbar.applyDateFilter('2025');
   navbar.clearAllFilters();
   assert.equal(navbar.Shared.searchQuery, 'budget 1999');
+});
+
+test('filter actions cancel a pending debounced search update', () => {
+  const source = fs.readFileSync('src/app/components/navbar/navbar.component.ts', 'utf8');
+  const ast = ts.createSourceFile('navbar.ts', source, ts.ScriptTarget.Latest, true);
+  const component = ast.statements.find(node => ts.isClassDeclaration(node));
+  const names = ['updateSearch', 'applyFilter', 'clearSearch', 'cancelSearchTimer', 'setSearchQueryImmediate'];
+  const methods = component.members.filter(node => node.name && names.includes(node.name.getText(ast)))
+    .map(node => node.getText(ast)).join('\n');
+  let cleared = 0;
+  let scheduled;
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(`class Harness {${methods}}; exports.Harness = Harness;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 }
+  }).outputText, {
+    exports,
+    setTimeout: fn => { scheduled = fn; return 42; },
+    clearTimeout: id => { if (id === 42) cleared++; }
+  });
+  const navbar = new exports.Harness();
+  navbar.Shared = { searchQuery: '', setSearchQuery(value) { this.searchQuery = value; } };
+  navbar.updateSearch({ target: { value: 'abc' } });
+  assert.equal(navbar.searchDraft, 'abc');
+  assert.equal(navbar.Shared.searchQuery, '');
+  navbar.applyFilter('!todo');
+  assert.equal(cleared, 1);
+  assert.equal(navbar.Shared.searchQuery, '!todo');
+  assert.equal(navbar.searchDraft, '!todo');
+  assert.equal(navbar.searchInputTimer, undefined);
+  assert.ok(typeof scheduled === 'function');
 });
 
 for (const [name, query, text] of [

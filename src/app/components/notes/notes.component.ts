@@ -242,6 +242,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private cardLayoutAnimationUntil = 0
   private cardLayoutAnimationTimer?: ReturnType<typeof setTimeout>
   private noteMetaCache = new WeakMap<NoteI, NoteMeta>()
+  private noteMetaByKey = new Map<string, NoteMeta>()
   private reminderLookupCache?: { reminders: any[]; activeByNoteId: Map<number, any>; firedByNoteId: Map<number, any> }
   private trashCountdownCache = new WeakMap<NoteI, { trashedAt: string; bucket: string; value: string }>()
   private reminderDateCache = new Map<string, string>()
@@ -587,12 +588,17 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     const themeKey = document.body.classList.contains('light-theme') ? 'l' : 'd'
     const richLinkPreviews = this.preferences.value.richLinkPreviews && note.linkPreviews !== false
     const bgKey = `${note.bgColor || ''}|${note.bgImage || ''}|${note.pattern || ''}|${note.isCbox ? 1 : 0}|${themeKey}|links:${richLinkPreviews ? 1 : 0}|lists:${Array.from(new Set(checkBoxes.map(checklistId))).join(',')}|media:${this.noteLock.isEncrypted(note) ? this.encryptedImagesVersion : 0}`
-    const cached = this.noteMetaCache.get(note)
+    const userKey = this.auth.currentUser?.id ?? 'local'
+    const metaKey = note.syncId ? `u:${userKey}:s:${note.syncId}` : note.id != null ? `u:${userKey}:i:${note.id}` : ''
+    const cached = this.noteMetaCache.get(note) || (metaKey && this.noteMetaByKey?.get(metaKey))
     if (cached && cached.rawBody === rawBody && cached.title === title && cached.bgKey === bgKey
       && cached.imageState.length === images.length && cached.imageState.every((image, index) => {
         const current = images[index]
         return image.id === current.id && image.dataUrl === current.dataUrl && image.name === current.name && image.placement === current.placement
-      })) return cached
+      })) {
+      this.noteMetaCache.set(note, cached)
+      return cached
+    }
 
     const body = this.auth.authenticatedImageHtml(trimLongCardHtml(rawBody, CARD_TEXT_LIMIT))
     const orderedBody = checklistBodyParts(body, checkBoxes, !!note.isCbox)
@@ -621,6 +627,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     const displayBody = richLinkPreviews && urls.length ? this.hideLinksInHtml(body) : body
     const next = { rawBody, title, bgKey, urls, linkOnly, textColor, displayBody, bodySegments, hiddenLinkCount, visibleUrls, leadImage, leadImages: leadImage ? [leadImage] : [], photoCount, imageState: images.map(image => ({ ...image })) }
     this.noteMetaCache.set(note, next)
+    if (metaKey && this.noteMetaByKey) {
+      if (this.noteMetaByKey.size > 2000) this.noteMetaByKey.clear()
+      this.noteMetaByKey.set(metaKey, next)
+    }
     return next
   }
 
@@ -1082,7 +1092,9 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.searchLayoutQueued = false
         const filteredCount = this.pageNotes().length
         if (filteredCount) {
-          this.visibleNoteLimit = Math.max(this.visibleNoteLimit, filteredCount, this.initialNoteRenderChunk)
+          // Cap initial search render to avoid mounting hundreds of cards at once on 1-letter queries.
+          const initialTarget = Math.min(filteredCount, this.noteRenderChunk)
+          this.visibleNoteLimit = Math.max(this.visibleNoteLimit, initialTarget, this.initialNoteRenderChunk)
         }
         this.masonrySignatureToken++
         this.scheduleBuildMasonry(true)
@@ -3516,7 +3528,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     if (renderContext !== this.lastRenderContext) {
       this.lastRenderContext = renderContext
       if (this.isSearchActive()) {
-        this.visibleNoteLimit = Math.max(this.initialNoteRenderChunk, this.pageNotes().length)
+        // Keep initial search render bounded; infinite scroll / Load more reveals the rest.
+        this.visibleNoteLimit = Math.max(this.initialNoteRenderChunk, Math.min(this.pageNotes().length, this.noteRenderChunk))
         this.didInitialExpand = true
         this.suppressScrollPaginationUntil = Date.now() + 350
         window.scrollTo({ top: 0 })
@@ -3678,6 +3691,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.reminderService.reminders$.subscribe(() => { this.masonrySignatureToken++ }),
       this.preferences.preferences$.subscribe(() => {
         this.noteMetaCache = new WeakMap<NoteI, NoteMeta>()
+        this.noteMetaByKey.clear()
         this.reminderDateCache.clear()
         this.destroyTimePicker()
         this.scheduleBuildMasonry(true)
