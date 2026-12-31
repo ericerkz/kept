@@ -204,7 +204,7 @@
       }
       <div class="note-title-container">
         <div [hidden]="!!noteTitle.textContent?.trim() || viewOnly" class="note-title ph" aria-hidden="true">{{ 'input.title' | translate }}</div>
-        <div #noteTitle (input)="onNoteTitleInput()" (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteTitle)"
+        <div #noteTitle (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteTitle)"
           class="note-title" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" role="textbox" [attr.aria-label]="'input.title' | translate" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
         </div>
       </div>
@@ -224,7 +224,7 @@
             <ng-container [ngTemplateOutlet]="checkboxesTemplate" [ngTemplateOutletContext]="{ listId: block.id }"></ng-container>
           </div>
           <div class="checklist-text-section" [hidden]="!block.showText">
-            <div #sectionBody [attr.data-body-after]="block.id" appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(sectionBody)" (keydown)="codeShortcut($event)" (input)="onNoteBodyInput(sectionBody)" (paste)="pasteEvent($event)"
+            <div #sectionBody [attr.data-body-after]="block.id" appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(sectionBody)" (paste)="pasteEvent($event)"
               (focus)="rememberTextHistoryTarget(sectionBody)" (click)="onNoteBodyClick($event)" (contextmenu)="downloadInlineImage($event)"
               (touchstart)="bodyTouchStart($event)" (touchmove)="bodyTouchMove($event)" (touchend)="bodyTouchEnd($event)" (touchcancel)="cancelBodyLinkTouch()"
               class="note-body note-body-after" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" spellcheck="true" autocomplete="off"
@@ -884,9 +884,9 @@
 <!--* note template -->
 <ng-template #noteTemplate>
   @if (!isEditing && !isCbox.value) {
-  <div [hidden]="noteBody.innerHTML.length" class="note-body ph">{{ 'input.take_a_note' | translate }}</div>
+  <div [hidden]="noteBodyHasContent" class="note-body ph">{{ 'input.take_a_note' | translate }}</div>
   }
-  <div #noteBody appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(noteBody)" (keydown)="codeShortcut($event)" (input)="onNoteBodyInput(noteBody)" (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteBody)"
+  <div #noteBody appCodeBlocks="editor" (codeEditStart)="beginCodeEdit()" (codeEdited)="finishCodeEdit(noteBody)" (paste)="pasteEvent($event)" (focus)="rememberTextHistoryTarget(noteBody)"
     (click)="onNoteBodyClick($event)" (contextmenu)="downloadInlineImage($event)"
     (touchstart)="bodyTouchStart($event)" (touchmove)="bodyTouchMove($event)" (touchend)="bodyTouchEnd($event)" (touchcancel)="cancelBodyLinkTouch()"
     class="note-body" dir="auto" [attr.contenteditable]="viewOnly ? 'false' : 'true'" spellcheck="true" autocomplete="off" autocorrect="off" autocapitalize="sentences" inputmode="text">
@@ -996,8 +996,8 @@
           (click)="toggleCboxDone(cb.id, $event)"></div>
         <div class="cbox-note-container">
           <div #cboxInput [attr.data-cbox-last]="last" [attr.data-cbox-id]="cb.id" [class.cbox-done]="cb.done"
-            (input)="onCboxInput(cb.id, cboxInput)" (beforeinput)="cboxBeforeInput($event, cb.id)" (paste)="cboxPaste($event, cb.id)"
-            (blur)="cboxTools(cb.id).update(cboxInput); cboxInputBlur(cb.id)" (keydown)="cBoxKeyDown($event,cb.id)"
+            (paste)="cboxPaste($event, cb.id)"
+            (blur)="cboxTools(cb.id).update(cboxInput); cboxInputBlur(cb.id)"
             (touchstart)="cboxTextTouchStart($event, cb.id, cboxInput)" (touchmove)="cboxTextTouchMove($event, cb.id, cboxInput)"
             (touchcancel)="cboxTextTouchCancel(cb.id, cboxInput)" (contextmenu)="cboxTextContextMenu(cb.id, cboxInput)"
             (focus)="cboxInputFocus($event)" (touchend)="focusCboxFromTouch($event, cb.id, cboxInput)" (click)="cboxLinkClick($event, cboxInput)"

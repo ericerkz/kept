@@ -238,6 +238,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   private lastMasonrySignature = ''
   private masonrySignatureToken = 0
   private masonryQueued = false
+  private pendingMasonryAfterModalClose = false
   private packedNoteWidth = 0
   private cardLayoutAnimationUntil = 0
   private cardLayoutAnimationTimer?: ReturnType<typeof setTimeout>
@@ -991,6 +992,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   scheduleBuildMasonry(force = false) {
+    if (this.modalContainer?.nativeElement.style.display === 'block') {
+      this.pendingMasonryAfterModalClose = true
+      return
+    }
     if (!force) {
       const signature = this.masonrySignature()
       if (signature === this.lastMasonrySignature) return
@@ -1129,12 +1134,35 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     }))
   }
 
-  @HostListener('window:scroll')
-  onWindowScroll() {
+  private readonly outsideKeydownHandler = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      if (event.defaultPrevented) return
+      const isTooltipOpen = !!document.querySelector('[data-is-tooltip-open="true"]')
+      const willHandle = this.modalContainer?.nativeElement.style.display === 'block'
+        ? !isTooltipOpen
+        : (this.isDesktopKeyboardShortcutView() && !isTooltipOpen && !this.isTextEntryTarget(event.target) && this.Shared.selectedNoteIds.value.length > 0)
+      if (willHandle) this.zone.run(() => this.onEscapeKey(event))
+      return
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (!this.isDesktopKeyboardShortcutView() || event.defaultPrevented || event.repeat || this.keyboardTrashInFlight) return
+      if (!this.Shared.selectedNoteIds.value.length || this.currentPage.trash || this.isTextEntryTarget(event.target)) return
+      this.zone.run(() => { void this.onDeleteKey(event) })
+      return
+    }
+    if (event.defaultPrevented || event.repeat || event.altKey || event.shiftKey ||
+      !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'a') return
+    const target = event.target as HTMLElement | null
+    if (this.isTextEntryTarget(target) || target?.closest?.('app-input, [role="dialog"], dialog') ||
+      this.selectionDialogOpen()) return
+    this.zone.run(() => { void this.onSelectAllKey(event) })
+  }
+
+  private readonly outsideScrollHandler = () => {
     if (Date.now() < this.suppressScrollPaginationUntil) return
     if (this.modalContainer?.nativeElement?.style.display === 'block' || this.modalClosing) return
     const remaining = document.documentElement.scrollHeight - (window.innerHeight + window.scrollY)
-    if (remaining < 900) this.increaseVisibleNoteLimit()
+    if (remaining < 900) this.zone.run(() => this.increaseVisibleNoteLimit())
   }
 
   //? modal  -----------------------------------------------------------
@@ -1196,7 +1224,6 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   clickedNoteEl?: HTMLDivElement // needed in setModalStyling()
   private keyboardTrashInFlight = false
 
-  @HostListener('document:keydown', ['$event'])
   onSelectAllKey(event: KeyboardEvent) {
     if (event.defaultPrevented || event.repeat || event.altKey || event.shiftKey ||
       !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'a') return
@@ -1257,7 +1284,6 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     return !target.closest('.note-container, app-input, app-managed-notice-banner, button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [data-tooltip]')
   }
 
-  @HostListener('document:keydown.escape', ['$event'])
   onEscapeKey(event: Event) {
     if (event.defaultPrevented) return
     const isTooltipOpen = !!document.querySelector('[data-is-tooltip-open="true"]')
@@ -1283,8 +1309,6 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
    * only action left would be permanent deletion, which is too destructive to
    * hang off a bare keypress with no confirmation.
    */
-  @HostListener('document:keydown.delete', ['$event'])
-  @HostListener('document:keydown.backspace', ['$event'])
   async onDeleteKey(event: Event) {
     if (!this.isDesktopKeyboardShortcutView()) return
     if (event.defaultPrevented || (event as KeyboardEvent).repeat || this.keyboardTrashInFlight) return
@@ -1330,6 +1354,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.openImagePickerOnModal = false
       this.modal.nativeElement.removeAttribute('style')
       this.restoreModalScrollPosition()
+      if (this.pendingMasonryAfterModalClose) {
+        this.pendingMasonryAfterModalClose = false
+        this.scheduleBuildMasonry(true)
+      }
       this.scheduleIPadMasonrySettle()
       this.schedulePostModalPaginationCheck()
       this.suppressScrollPagination()
@@ -3646,6 +3674,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   ngOnInit(): void {
     window.addEventListener('online', this.cardImageRecoveryHandler)
     document.addEventListener('visibilitychange', this.cardImageRecoveryHandler)
+    this.zone.runOutsideAngular(() => {
+      document.addEventListener('keydown', this.outsideKeydownHandler)
+      window.addEventListener('scroll', this.outsideScrollHandler, { passive: true })
+    })
     this.syncCurrentPage(this.router.url)
     window.addEventListener('kept-smart-capture-notes-added', this.smartCaptureNotesAddedHandler)
     this.registerPullToRefresh()
@@ -3868,6 +3900,8 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.marquee.stop()
     window.removeEventListener('online', this.cardImageRecoveryHandler)
     document.removeEventListener('visibilitychange', this.cardImageRecoveryHandler)
+    document.removeEventListener('keydown', this.outsideKeydownHandler)
+    window.removeEventListener('scroll', this.outsideScrollHandler)
     if (this.cardImageRecoveryTimer) clearTimeout(this.cardImageRecoveryTimer)
     if (this.unlockExpiryTimer) clearTimeout(this.unlockExpiryTimer)
     this.onTouchCancel()

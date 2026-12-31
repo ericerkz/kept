@@ -5,7 +5,7 @@ import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
 import { newChecklistItemId } from '../../../../shared/checklist-merge';
 import { CollaboratorAccess, binderViewerAccess, isBinderViewer as isBinderViewerUser, usesCollaboratorAccessSheet, viewOnlyCollaboratorIds as viewOnlyIdsOf, withBinderViewerAccess } from '../../utils/collaborator-access';
-import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
+import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, safeNoteUrl, sanitizeNoteHtml } from '../../utils/note-html';
 import { checklistBodyParts, serializeChecklistBody, checklistId, DEFAULT_CHECKLIST_ID, type ChecklistBodyPart } from '../../utils/checklist-placement';
 import { NoteI, CheckboxI, NoteImageI, NoteAttachmentI } from '../../interfaces/notes';
 import { Component, OnInit, ViewChild, ElementRef, ChangeDetectorRef, Input, HostBinding, HostListener } from '@angular/core';
@@ -176,8 +176,12 @@ export class InputComponent implements OnInit {
   private textSelectionFrame?: number
   private textSelectionPointer?: number
   private textSelectionTouch = false
-  private readonly textSelectionChangeHandler = () => this.scheduleSelectionFormattingUpdate()
+  private readonly textSelectionChangeHandler = () => {
+    this.rememberBodySelection()
+    this.scheduleSelectionFormattingUpdate()
+  }
   private readonly textSelectionRepositionHandler = () => this.scheduleSelectionFormattingUpdate()
+  noteBodyHasContent = false
   private cboxHistory: CheckboxI[][] = []
   private cboxHistoryIndex = -1
   private lastCboxStructuralChangeAt = 0
@@ -870,6 +874,7 @@ export class InputComponent implements OnInit {
       if (preserveCursor) this.updateHtmlWithCursorPreservation(body, decorated)
       else body.innerHTML = decorated
     }
+    this.noteBodyHasContent = this.hasVisibleNoteBodyContent(this.noteBody?.nativeElement)
   }
 
   private splitBodyAtCursor() {
@@ -974,12 +979,23 @@ export class InputComponent implements OnInit {
     return !this.isDrawingNote
   }
 
-  private hasMeaningfulBody(value?: string | null) {
+  private hasMeaningfulBody(value?: string | null, alreadySanitized = false) {
+    if (!value) return false
     const div = createNoteHtmlContainer()
-    div.innerHTML = sanitizeNoteHtml(value || '')
+    div.innerHTML = alreadySanitized ? value : sanitizeNoteHtml(value)
     return (div.textContent || div.innerText || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim().length > 0
       || !!div.querySelector('img, hr, table, .editor-link-preview-slot')
 
+  }
+
+  private hasVisibleNoteBodyContent(el?: HTMLDivElement | null) {
+    if (!el || !el.firstChild) return false
+    return (el.textContent || '').length > 0 || el.firstElementChild !== null
+  }
+
+  private elementHasMeaningfulContent(el: HTMLDivElement) {
+    if ((el.textContent || '').replace(/[\u200b-\u200d\ufeff]/g, '').trim().length > 0) return true
+    return !!el.querySelector('img, hr, table, .editor-link-preview-slot')
   }
 
   //? note  -----------------------------------------------------
@@ -1093,7 +1109,7 @@ export class InputComponent implements OnInit {
     })
     let id = this.currentNoteId()
     const hasContent = !!(
-      this.hasMeaningfulBody(noteObj.noteTitle) || this.hasMeaningfulBody(noteObj.noteBody)
+      this.hasMeaningfulBody(noteObj.noteTitle) || this.hasMeaningfulBody(noteObj.noteBody, !this.viewOnly)
       || checkBoxesForSave.length || this.images.length || this.attachments.length
       || this.pendingAttachmentFiles.length || this.isDrawingNote
       || this.pendingReminderDate || this.pendingReminderLocation
@@ -1117,14 +1133,15 @@ export class InputComponent implements OnInit {
       return
     }
     if (id) {
-      const noteChanged = this.noteChangedForSave(noteObj)
+      const currentSnapshot = this.noteSaveSnapshot(noteObj, !this.viewOnly)
+      const noteChanged = this.noteChangedForSave(noteObj, currentSnapshot)
       if (noteChanged) {
         const baselineBeforeSave = this.saveBaselineSnapshot
         await this.notesService.update(noteObj, id)
         // A collaborator update received during this request is already the
         // editor's baseline; completing an older save must not replace it.
         if (this.saveBaselineSnapshot === baselineBeforeSave) {
-          this.saveBaselineSnapshot = this.noteSaveSnapshot(noteObj)
+          this.saveBaselineSnapshot = currentSnapshot
         }
         this.labelsDirty = false
       }
@@ -1141,7 +1158,7 @@ export class InputComponent implements OnInit {
         return false
       }
       this.newNoteId = id
-      this.saveBaselineSnapshot = this.noteSaveSnapshot(noteObj)
+      this.saveBaselineSnapshot = this.noteSaveSnapshot(noteObj, !this.viewOnly)
       this.labelsDirty = false
     }
 
@@ -1201,11 +1218,11 @@ export class InputComponent implements OnInit {
     return next
   }
 
-  private noteChangedForSave(noteObj: NoteI) {
+  private noteChangedForSave(noteObj: NoteI, currentSnapshot?: string) {
     if (!this.currentNoteId()) return true
     if (this.pendingAttachmentFiles.length) return true
     const baseline = this.saveBaselineSnapshot ?? this.noteSaveSnapshot(this.noteToEdit)
-    return this.noteSaveSnapshot(noteObj) !== baseline
+    return (currentSnapshot ?? this.noteSaveSnapshot(noteObj)) !== baseline
   }
 
   private flushPendingReminderSaves(noteId: number, noteObj: NoteI) {
@@ -1254,10 +1271,10 @@ export class InputComponent implements OnInit {
     }
   }
 
-  private noteSaveSnapshot(note: NoteI) {
+  private noteSaveSnapshot(note: NoteI, bodyAlreadyCanonical = false) {
     return JSON.stringify({
       noteTitle: note.noteTitle || '',
-      noteBody: this.auth.canonicalImageHtml(note.noteBody || ''),
+      noteBody: bodyAlreadyCanonical ? (note.noteBody || '') : this.auth.canonicalImageHtml(note.noteBody || ''),
       pinned: !!note.pinned,
       bgColor: note.bgColor || '',
       bgImage: note.bgImage || '',
@@ -1723,6 +1740,7 @@ export class InputComponent implements OnInit {
     this.isPanning = false
     this.drawingTransform = { scale: 1, x: 0, y: 0 }
     this.activePointers.clear()
+    this.noteBodyHasContent = false
     this.inputLength.next({ title: 0, body: 0, cb: 0 })
     this.collaboratorUsers = []
     this.selectedCollaboratorIds = []
@@ -1991,11 +2009,6 @@ export class InputComponent implements OnInit {
       .filter((file): file is File => !!file)
     if (files.length) return files
     return Array.from(event.clipboardData?.files || []).filter(file => isNoteImageFile(file))
-  }
-
-  @HostListener('document:selectionchange')
-  onDocumentSelectionChange() {
-    this.rememberBodySelection()
   }
 
   rememberBodySelection() {
@@ -3048,7 +3061,9 @@ export class InputComponent implements OnInit {
 
   onCboxInput(id: number, el?: HTMLDivElement) {
     if (!this.checkBoxes.some(candidate => candidate.id === id)) return
-    if (el) this.cboxSuggestionDraftValues.set(id, el.innerHTML)
+    if (el && this.activeCboxSuggestionRowId === id && this.cboxSuggestionEligibleIds.has(id)) {
+      this.cboxSuggestionDraftValues.set(id, el.innerHTML)
+    }
     this.dismissedCboxSuggestionIds.delete(id)
     this.lastCboxTextInputAt = Date.now()
     this.cboxTextDirty = true
@@ -3202,21 +3217,22 @@ export class InputComponent implements OnInit {
     }
   }
 
-  cboxBeforeInput(event: InputEvent, id: number) {
+  cboxBeforeInput(event: InputEvent, id: number, targetEl?: HTMLDivElement) {
     // Mobile keyboards may send beforeinput without a usable keydown.
     if (event.isComposing) return
+    const target = targetEl || (event.currentTarget as HTMLDivElement)
     if (['deleteContentBackward', 'deleteContentForward'].includes(event.inputType)
-      && this.removeEmptyChecklistFrom(event.currentTarget as HTMLDivElement)) {
+      && this.removeEmptyChecklistFrom(target)) {
       event.preventDefault()
       return
     }
     if (event.inputType === 'deleteContentBackward') {
-      if (this.joinCboxAtStart(id, event.currentTarget as HTMLDivElement)) event.preventDefault()
+      if (this.joinCboxAtStart(id, target)) event.preventDefault()
       return
     }
     if (!['insertParagraph', 'insertLineBreak'].includes(event.inputType)) return
     event.preventDefault()
-    this.splitCboxAtSelection(id, event.currentTarget as HTMLDivElement)
+    this.splitCboxAtSelection(id, target)
   }
 
   private visibleCboxInputs(listId?: string) {
@@ -3688,9 +3704,13 @@ export class InputComponent implements OnInit {
   onNoteBodyInput(body: HTMLDivElement) {
     this.bodyEditVersion++
     this.dismissMobileNewNoteStarters()
-    const saveHtml = this.cleanEditorBodyForSave(body.innerHTML)
-    this.updateInputLength({ body: this.editorBodies().reduce((length, editor) =>
-      length + (editor === body ? saveHtml.length : editor.innerHTML.length), 0) })
+    if (body === this.noteBody?.nativeElement) {
+      this.noteBodyHasContent = this.hasVisibleNoteBodyContent(body)
+    }
+    // Avoid running DOMPurify and serializing the full editor HTML on every
+    // keystroke; inputLength is only used as a non-empty indicator.
+    const hasBody = this.editorBodies().some(editor => this.elementHasMeaningfulContent(editor))
+    this.updateInputLength({ body: hasBody ? 1 : 0 })
     this.queueAutosave()
   }
 
@@ -3901,7 +3921,12 @@ export class InputComponent implements OnInit {
       div.querySelectorAll('[data-voice-partial]').forEach(el => el.remove())
       html = div.innerHTML
     }
-    div.innerHTML = sanitizeNoteHtml(this.auth.canonicalImageHtml(html || ''))
+    div.innerHTML = sanitizeNoteHtml(html || '')
+    div.querySelectorAll<HTMLImageElement>('img[src]').forEach(img => {
+      const canonical = safeNoteUrl(this.auth.canonicalImageUrl(img.getAttribute('src') || img.src), true)
+      if (canonical) img.setAttribute('src', canonical)
+      else img.removeAttribute('src')
+    })
     cleanCodeBlocks(div)
     this.removePreviewMarkup(div)
     // Strip editor-only chrome (e.g. the inline image delete button) that lives
@@ -4197,8 +4222,26 @@ export class InputComponent implements OnInit {
     if (this.textSelectionFrame) return
     this.textSelectionFrame = requestAnimationFrame(() => {
       this.textSelectionFrame = undefined
+      if (!this.shouldShowSelectionFormattingCandidate()) {
+        if (this.showSelectionFormatting) {
+          this.zone.run(() => { this.showSelectionFormatting = false })
+        }
+        return
+      }
       this.zone.run(() => this.updateSelectionFormatting())
     })
+  }
+
+  private shouldShowSelectionFormattingCandidate(): boolean {
+    if (this.destroyed || this.textSelectionPointer !== undefined || this.showTextFormatting || this.isDrawingNote || !this.canFormatText() || this.shouldUseMobileFormattingBar()) {
+      return false
+    }
+    const selection = window.getSelection()
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false
+    const range = selection.getRangeAt(0)
+    if (!this.selectionBelongsToTextEditor(range)) return false
+    const rect = range.getBoundingClientRect()
+    return !!(rect.width || rect.height)
   }
 
   private updateSelectionFormatting() {
@@ -4292,8 +4335,6 @@ export class InputComponent implements OnInit {
   // the event handled, so a handled event is left alone. These must not be a
   // plain 'keydown' listener: Angular keeps one host listener per event name,
   // so a second one would replace checklistModeHistoryKeyDown.
-  @HostListener('keydown.control.enter', ['$event'])
-  @HostListener('keydown.meta.enter', ['$event'])
   saveAndStartNextNoteKeyDown(keyEvent: Event) {
     const event = keyEvent as KeyboardEvent
     if (event.defaultPrevented || event.isComposing || event.key !== 'Enter') return
@@ -4313,7 +4354,6 @@ export class InputComponent implements OnInit {
     this.Shared.widgetCreateRequested.next({ requestId: createUuid(), type: 'plain' })
   }
 
-  @HostListener('keydown', ['$event'])
   checklistModeHistoryKeyDown(event: KeyboardEvent) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'z') return
     if (!(event.target instanceof HTMLElement) || !(event.target.isContentEditable || event.target.matches('.kept-code-input'))) return
@@ -6046,9 +6086,89 @@ export class InputComponent implements OnInit {
 
   //?  -----------------------------------------------------------
   // cuz we don't have the spread operator in the template, we need to do this : 
+  private readonly editorInputHandler = (event: Event) => {
+    const target = event.target as HTMLElement | null
+    if (!target) return
+    if (target === this.noteTitle?.nativeElement) {
+      const prevStarter = this.mobileNewNoteStarterDismissed
+      const prevLen = !!this.inputLength.value.title
+      this.onNoteTitleInput()
+      const nextLen = !!this.inputLength.value.title
+      // Only re-enter Angular when placeholder visibility or starter state flips.
+      if (prevStarter !== this.mobileNewNoteStarterDismissed || prevLen !== nextLen || !nextLen || (this.noteTitle.nativeElement.textContent?.length || 0) <= 2) {
+        this.zone.run(() => this.cd.markForCheck())
+      }
+      return
+    }
+    const body = target.closest<HTMLDivElement>('.note-body[contenteditable="true"]')
+    if (body && this.noteMain?.nativeElement.contains(body)) {
+      const prevHas = this.noteBodyHasContent
+      const prevStarter = this.mobileNewNoteStarterDismissed
+      const prevLen = !!this.inputLength.value.body
+      this.onNoteBodyInput(body)
+      if (prevHas !== this.noteBodyHasContent || prevStarter !== this.mobileNewNoteStarterDismissed || prevLen !== !!this.inputLength.value.body) {
+        this.zone.run(() => this.cd.markForCheck())
+      }
+      return
+    }
+    const cbox = target.closest<HTMLDivElement>('.cbox-note[data-cbox-id]')
+    if (cbox && this.noteMain?.nativeElement.contains(cbox)) {
+      const id = Number(cbox.dataset['cboxId'])
+      if (!Number.isFinite(id)) return
+      const showSuggestions = this.activeCboxSuggestionRowId === id && this.cboxSuggestionEligibleIds.has(id)
+      this.onCboxInput(id, cbox)
+      if (showSuggestions) this.zone.run(() => this.cd.markForCheck())
+    }
+  }
+
+  private readonly editorKeydownHandler = (event: KeyboardEvent) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const key = event.key.toLowerCase()
+      if (key === 'enter' && !event.shiftKey && !event.defaultPrevented && !event.isComposing) {
+        this.zone.run(() => this.saveAndStartNextNoteKeyDown(event))
+        return
+      }
+      if (key === 'z') {
+        this.zone.run(() => this.checklistModeHistoryKeyDown(event))
+        return
+      }
+    }
+    const target = event.target as HTMLElement | null
+    if (!target || target.matches('.kept-code-input')) return
+    const key = event.key
+    if (key === 'Tab' || key === 'Enter' || key === 'Backspace' || key === 'Escape') {
+      const body = target.closest<HTMLDivElement>('.note-body[contenteditable="true"]')
+      if (body && this.noteMain?.nativeElement.contains(body)) {
+        this.zone.run(() => this.codeShortcut(event))
+        return
+      }
+    }
+    if (key === 'Escape' || key === 'Tab' || key === 'Enter' || key === 'ArrowUp' || key === 'ArrowDown' || key === 'Backspace' || key === 'Delete') {
+      const cbox = target.closest<HTMLDivElement>('.cbox-note[data-cbox-id]')
+      if (cbox && this.noteMain?.nativeElement.contains(cbox)) {
+        const id = Number(cbox.dataset['cboxId'])
+        if (Number.isFinite(id)) this.zone.run(() => this.cBoxKeyDown(event, id))
+      }
+    }
+  }
+
+  private readonly editorBeforeInputHandler = (event: Event) => {
+    const inputEvent = event as InputEvent
+    if (inputEvent.isComposing) return
+    if (!['deleteContentBackward', 'deleteContentForward', 'insertParagraph', 'insertLineBreak'].includes(inputEvent.inputType)) return
+    const target = inputEvent.target as HTMLElement | null
+    const cbox = target?.closest<HTMLDivElement>('.cbox-note[data-cbox-id]')
+    if (!cbox || !this.noteMain?.nativeElement.contains(cbox)) return
+    const id = Number(cbox.dataset['cboxId'])
+    if (Number.isFinite(id)) this.zone.run(() => this.cboxBeforeInput(inputEvent, id, cbox))
+  }
+
   updateInputLength(type: InputLengthI) {
-    if (type.title != undefined) this.inputLength.next({ ...this.inputLength.value, title: type.title })
-    if (type.body != undefined) this.inputLength.next({ ...this.inputLength.value, body: type.body })
+    const cur = this.inputLength.value
+    const nextTitle = type.title != undefined ? type.title : cur.title
+    const nextBody = type.body != undefined ? type.body : cur.body
+    if (nextTitle === cur.title && nextBody === cur.body) return
+    this.inputLength.next({ ...cur, title: nextTitle, body: nextBody })
   }
 
 
@@ -6058,15 +6178,18 @@ export class InputComponent implements OnInit {
   ngAfterViewInit() {
     this.autoSaveSubscription = this.autoSaveSubject.pipe(debounceTime(550)).subscribe(generation => {
       // A closed draft's timer must not save the next, still-blank composer.
-      if (generation === this.editorGeneration) this.flushAutosave()
+      if (generation === this.editorGeneration) this.zone.run(() => this.flushAutosave())
     })
     document.addEventListener('visibilitychange', this.visibilitySave)
     window.addEventListener('pagehide', this.flushAutosave)
     void this.bindBackgroundSave()
-    document.addEventListener('selectionchange', this.textSelectionChangeHandler)
-    window.addEventListener('resize', this.textSelectionRepositionHandler)
-    document.addEventListener('scroll', this.textSelectionRepositionHandler, true)
     this.zone.runOutsideAngular(() => {
+      this.noteMain.nativeElement.addEventListener('input', this.editorInputHandler)
+      this.noteMain.nativeElement.addEventListener('keydown', this.editorKeydownHandler)
+      this.noteMain.nativeElement.addEventListener('beforeinput', this.editorBeforeInputHandler)
+      document.addEventListener('selectionchange', this.textSelectionChangeHandler)
+      window.addEventListener('resize', this.textSelectionRepositionHandler)
+      document.addEventListener('scroll', this.textSelectionRepositionHandler, { capture: true, passive: true })
       this.noteMain.nativeElement.addEventListener('scroll', this.alignTopBarPattern, { passive: true })
       this.topBarPatternObserver = new ResizeObserver(this.alignTopBarPattern)
       this.topBarPatternObserver.observe(this.noteMain.nativeElement)
@@ -6175,15 +6298,24 @@ export class InputComponent implements OnInit {
   private bindKeyboardOffset() {
     const vv = (window as any).visualViewport as VisualViewport | undefined;
     if (!vv) return;
+    let lastOffset = -1;
+    let lastHeight = -1;
+    let lastTop = -1;
     const update = () => {
-      const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const offset = Math.round(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+      const height = Math.round(vv.height);
+      const top = Math.round(vv.offsetTop);
+      if (offset === lastOffset && height === lastHeight && top === lastTop) return;
+      lastOffset = offset; lastHeight = height; lastTop = top;
       document.documentElement.style.setProperty('--keyboard-offset', `${offset}px`);
-      this.hostElement.nativeElement.style.setProperty('--kept-viewport-height', `${vv.height}px`);
-      this.hostElement.nativeElement.style.setProperty('--kept-viewport-offset-top', `${vv.offsetTop}px`);
+      this.hostElement.nativeElement.style.setProperty('--kept-viewport-height', `${height}px`);
+      this.hostElement.nativeElement.style.setProperty('--kept-viewport-offset-top', `${top}px`);
     };
     this.viewportListener = update;
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
+    this.zone.runOutsideAngular(() => {
+      vv.addEventListener('resize', update);
+      vv.addEventListener('scroll', update);
+    });
     update();
   }
 
@@ -6280,6 +6412,9 @@ export class InputComponent implements OnInit {
     this.widgetCreateSubscription?.unsubscribe();
     this.closeMobileComposerSubscription?.unsubscribe();
     this.preferencesSubscription?.unsubscribe();
+    this.noteMain?.nativeElement.removeEventListener('input', this.editorInputHandler);
+    this.noteMain?.nativeElement.removeEventListener('keydown', this.editorKeydownHandler);
+    this.noteMain?.nativeElement.removeEventListener('beforeinput', this.editorBeforeInputHandler);
     document.removeEventListener('selectionchange', this.textSelectionChangeHandler);
     window.removeEventListener('resize', this.textSelectionRepositionHandler);
     document.removeEventListener('scroll', this.textSelectionRepositionHandler, true);

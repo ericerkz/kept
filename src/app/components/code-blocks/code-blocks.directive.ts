@@ -39,7 +39,11 @@ export class CodeBlocksDirective implements AfterViewInit, OnDestroy {
   ngAfterViewInit() {
     const host = this.element.nativeElement;
     this.zone.runOutsideAngular(() => {
-      this.observer = new MutationObserver(() => this.schedule());
+      this.observer = new MutationObserver(mutations => {
+        // Skip scheduling a render pass on plain typing when no code blocks exist.
+        if (!this.blocks.size && !mutations.some(m => m.type === 'childList' && (m.addedNodes.length || m.removedNodes.length))) return;
+        this.schedule();
+      });
       this.observer.observe(host, { childList: true, subtree: true, characterData: true });
       if (typeof IntersectionObserver !== 'undefined') {
         this.intersection = new IntersectionObserver(entries => { this.visible = entries.some(entry => entry.isIntersecting); if (this.visible) this.schedule(); });
