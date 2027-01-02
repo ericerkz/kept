@@ -130,7 +130,7 @@ export class NotesToolsPipe implements PipeTransform {
       for (const note of NotesToolsPipe.searchQueue) {
         if (deadline ? deadline.timeRemaining() <= 1 : performance.now() >= until) break
         NotesToolsPipe.searchQueue.delete(note)
-        this.getNoteHaystack(note)
+        this.noteWords(this.getNoteHaystack(note))
       }
       if (NotesToolsPipe.searchQueue.size) this.outsideAngular(() => idle(step))
       else NotesToolsPipe.searchQueueRunning = false
@@ -327,7 +327,8 @@ export class NotesToolsPipe implements PipeTransform {
   private fuzzyIncludes(entry: HaystackEntry, token: string) {
     if (!token) return true
     if (entry.haystack.includes(token)) return true
-    if (token.length < 3) return false
+    // Shorter words must match exactly, which was just checked.
+    if (token.length < 5) return false
 
     const known = entry.fuzzy?.get(token)
     if (known !== undefined) return known
@@ -339,8 +340,8 @@ export class NotesToolsPipe implements PipeTransform {
   }
 
   private closeEnough(word: string, token: string) {
-    const limit = token.length > 7 ? 2 : (token.length > 4 ? 1 : 0)
-    if (limit === 0 || Math.abs(word.length - token.length) > limit) return false
+    const limit = token.length > 7 ? 2 : 1
+    if (Math.abs(word.length - token.length) > limit) return false
     return this.levenshtein(word, token, limit) <= limit
   }
 

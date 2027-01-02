@@ -116,7 +116,7 @@ test('date filter controls apply, remove and clear the whole operand while prese
   const source = fs.readFileSync('src/app/components/navbar/navbar.component.ts', 'utf8');
   const ast = ts.createSourceFile('navbar.ts', source, ts.ScriptTarget.Latest, true);
   const component = ast.statements.find(node => ts.isClassDeclaration(node));
-  const names = ['applyDateFilter', 'clearDateFilter', 'clearAllFilters', 'hasDateFilter', 'toggleDateFilter', 'focusDateSearch', 'isDateExampleActive', 'onSearchFocus', 'cancelSearchTimer', 'setSearchQueryImmediate'];
+  const names = ['applyDateFilter', 'clearDateFilter', 'clearAllFilters', 'hasDateFilter', 'toggleDateFilter', 'focusDateSearch', 'isDateExampleActive', 'onSearchFocus', 'cancelSearchTimer', 'setSearchQueryImmediate', 'flushSearchInput'];
   const methods = component.members.filter(node => node.name && names.includes(node.name.getText(ast)))
     .map(node => node.getText(ast)).join('\n');
   const exports = {};
@@ -154,34 +154,44 @@ test('date filter controls apply, remove and clear the whole operand while prese
   assert.equal(navbar.Shared.searchQuery, 'budget 1999');
 });
 
-test('filter actions cancel a pending debounced search update', () => {
+test('filters keep text typed a moment before they were chosen', () => {
   const source = fs.readFileSync('src/app/components/navbar/navbar.component.ts', 'utf8');
   const ast = ts.createSourceFile('navbar.ts', source, ts.ScriptTarget.Latest, true);
   const component = ast.statements.find(node => ts.isClassDeclaration(node));
-  const names = ['updateSearch', 'applyFilter', 'clearSearch', 'cancelSearchTimer', 'setSearchQueryImmediate'];
+  const names = ['updateSearch', 'applyFilter', 'toggleFilter', 'isFilterActive', 'activeFilters', 'removeFilter', 'escapeRegExp', 'applyDateFilter', 'clearDateFilter',
+    'toggleDateFilter', 'hasDateFilter', 'focusDateSearch', 'clearAllFilters', 'clearSearch', 'cancelSearchTimer', 'flushSearchInput', 'setSearchQueryImmediate'];
   const methods = component.members.filter(node => node.name && names.includes(node.name.getText(ast)))
     .map(node => node.getText(ast)).join('\n');
-  let cleared = 0;
-  let scheduled;
   const exports = {};
+  const timers = new Map();
+  let nextTimer = 1;
   vm.runInNewContext(ts.transpileModule(`class Harness {${methods}}; exports.Harness = Harness;`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 }
   }).outputText, {
     exports,
-    setTimeout: fn => { scheduled = fn; return 42; },
-    clearTimeout: id => { if (id === 42) cleared++; }
+    parseDateSearch,
+    setTimeout: fn => { timers.set(nextTimer, fn); return nextTimer++; },
+    clearTimeout: id => timers.delete(id)
   });
-  const navbar = new exports.Harness();
-  navbar.Shared = { searchQuery: '', setSearchQuery(value) { this.searchQuery = value; } };
-  navbar.updateSearch({ target: { value: 'abc' } });
-  assert.equal(navbar.searchDraft, 'abc');
-  assert.equal(navbar.Shared.searchQuery, '');
-  navbar.applyFilter('!todo');
-  assert.equal(cleared, 1);
-  assert.equal(navbar.Shared.searchQuery, '!todo');
-  assert.equal(navbar.searchDraft, '!todo');
-  assert.equal(navbar.searchInputTimer, undefined);
-  assert.ok(typeof scheduled === 'function');
+  const after = (typed, action, start = '') => {
+    const navbar = new exports.Harness();
+    navbar.Shared = { searchQuery: start, setSearchQuery(value) { this.searchQuery = value; } };
+    navbar.updateSearch({ target: { value: typed } });
+    assert.equal(navbar.Shared.searchQuery, start, 'typing waits for a pause');
+    action(navbar);
+    assert.equal(timers.size, 0, 'nothing is left to overwrite the filter');
+    assert.equal(navbar.searchDraft, navbar.Shared.searchQuery);
+    return navbar.Shared.searchQuery;
+  };
+  assert.equal(after('budget', navbar => navbar.applyFilter('!todo')), 'budget !todo');
+  assert.equal(after('budget', navbar => navbar.toggleFilter('!todo')), 'budget !todo');
+  assert.equal(after('budget !todo', navbar => navbar.toggleFilter('!todo'), '!todo'), 'budget');
+  assert.equal(after('budget !todo', navbar => navbar.removeFilter('!todo'), '!todo'), 'budget');
+  assert.equal(after('budget !todo', navbar => navbar.clearAllFilters(), '!todo'), 'budget');
+  assert.equal(after('budget', navbar => navbar.toggleDateFilter()), 'budget !date ');
+  assert.equal(after('budget', navbar => navbar.applyDateFilter('2024')), 'budget !date 2024');
+  assert.equal(after('budget !date 2024', navbar => navbar.clearDateFilter(), '!date 2024'), 'budget');
+  assert.equal(after('budget', navbar => navbar.clearSearch()), '');
 });
 
 for (const [name, query, text] of [

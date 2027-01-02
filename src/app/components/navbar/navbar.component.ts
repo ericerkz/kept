@@ -117,6 +117,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.searchInputTimer = undefined
   }
 
+  // Filters build on the search so far, including what was typed a moment ago.
   private flushSearchInput() {
     if (!this.searchInputTimer) return
     this.cancelSearchTimer()
@@ -185,6 +186,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   applyFilter(filter: string) {
+    this.flushSearchInput()
     const current = this.Shared.searchQuery.trim()
     if (current.includes(filter)) return
     const next = current ? `${current} ${filter}` : filter
@@ -227,12 +229,14 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   toggleDateFilter() {
+    this.flushSearchInput()
     if (this.hasDateFilter) this.clearDateFilter()
     else this.setSearchQueryImmediate(`${this.Shared.searchQuery.trim()} !date `.trimStart())
     this.focusDateSearch()
   }
 
   applyDateFilter(value: string) {
+    this.flushSearchInput()
     const base = parseDateSearch(this.Shared.searchQuery).text
     const candidate = parseDateSearch(`!date ${value.trim()}`)
     if (candidate.invalid || !candidate.range || candidate.filters.length !== 1 || candidate.text.trim()) return
@@ -245,6 +249,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   clearDateFilter() {
+    this.flushSearchInput()
     this.setSearchQueryImmediate(parseDateSearch(this.Shared.searchQuery).text)
   }
 
@@ -257,6 +262,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   removeFilter(code: string) {
+    this.flushSearchInput()
     const escaped = this.escapeRegExp(code)
     const regex = new RegExp(`(^|\\s)${escaped}(\\s|$)`, 'g')
     const next = this.Shared.searchQuery.replace(regex, ' ').replace(/\s+/g, ' ').trim()
@@ -264,6 +270,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   clearAllFilters() {
+    this.flushSearchInput()
     const current = parseDateSearch(this.Shared.searchQuery).text
     const next = current.split(/\s+/).filter(t => !t.startsWith('!')).join(' ').trim()
     this.setSearchQueryImmediate(next)
@@ -271,6 +278,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   toggleFilter(code: string) {
+    this.flushSearchInput()
     if (this.isFilterActive(code)) {
       this.removeFilter(code)
     } else {
