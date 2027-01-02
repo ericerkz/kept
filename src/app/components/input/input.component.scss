@@ -1344,6 +1344,26 @@
       padding-bottom: 12px;
     }
 
+    // A recording stays just above the toolbar, in view, until the text pushes
+    // it down: the text fills the space that's free rather than a set height,
+    // which hid the recording on some screens. It comes last, as the phone apps
+    // leave their room for the toolbar below it.
+    .note-main .note-container:has(app-audio-player) {
+      display: flex;
+      flex-direction: column;
+
+      > * { flex-shrink: 0; }
+      > .view-only-pill, > .reminder-chip { align-self: flex-start; }
+      > .reminder-chip { margin-bottom: 12px; }
+      > .voice-notice, > .attachments-list { order: 1; }
+      .labels-container { margin-bottom: 12px !important; margin-top: auto; }
+
+      &:not(.has-checklist) {
+        .checklist-text-section { display: flex; flex: 1 0 auto; flex-direction: column; }
+        .note-body:not(.ph) { flex: 1 0 auto; min-height: 96px; padding-bottom: 12px !important; }
+      }
+    }
+
     .note-container.mobile-new-note-empty {
       .note-body {
         min-height: 64px;

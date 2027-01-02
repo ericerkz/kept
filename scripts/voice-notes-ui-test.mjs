@@ -414,6 +414,42 @@ try {
       await shot(page, '13-no-scrollbar');
       await context.close();
     },
+    async 'a recording stays just above the toolbar until the text pushes it down'() {
+      const target = await note('Short', 'A few words');
+      const form = new FormData();
+      form.append('file', new Blob([Buffer.from(m4a, 'base64')], { type: 'audio/mp4' }), 'Voice note.m4a');
+      await api(`/notes/${target.id}/attachments`, form);
+      const { context, page } = await open();
+      // The phone apps keep room for their fixed toolbar inside the text and under the labels.
+      await page.addStyleTag({ content: '.mobile-compose-mode .note-main .note-container:not(.has-checklist) .note-body{padding-bottom:86px!important}.mobile-compose-mode .labels-container{margin-bottom:82px!important}' });
+      await page.locator(`app-notes .note-container[data-note-id="${target.id}"] .title`).tap();
+      const player = page.locator('app-input app-audio-player:visible');
+      await player.waitFor();
+      const gap = async () => {
+        const [box, bar] = [await player.boundingBox(), await page.locator('app-input .mobile-bottom-bar:visible').last().boundingBox()];
+        return bar.y - box.y - box.height;
+      };
+      for (const [width, height] of [[402, 874], [375, 667], [411, 914], [360, 640]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(200);
+        assert.ok(await gap() >= 8 && await gap() <= 24, `${width}x${height}: ${await gap()} between the player and the toolbar`);
+      }
+      const main = page.locator('.modal-container app-input .note-main');
+      assert.equal(await main.evaluate(el => getComputedStyle(el).scrollbarWidth), 'none', 'no scrollbar on a phone');
+      // The space above it is the note's text.
+      const box = await player.boundingBox();
+      await page.touchscreen.tap(180, box.y - 60);
+      await page.keyboard.press('ControlOrMeta+End');
+      await page.keyboard.type(' and more');
+      for (let line = 0; line < 30; line++) await page.keyboard.press('Enter');
+      await page.keyboard.type('the end');
+      assert.ok(await main.evaluate(el => el.scrollHeight - el.clientHeight) > 100, 'a long text scrolls');
+      await main.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      const [end, after] = [await body(page).evaluate(el => el.getBoundingClientRect().bottom), await player.boundingBox()];
+      assert.ok(after.y >= end, 'the text pushes the player down');
+      await until(async () => /A few words and more/.test((await stored(target.id)).noteBody), 'the text is saved');
+      await context.close();
+    },
     async 'recordings and audio files play on a computer'() {
       const target = await note('Listen', 'to this');
       for (const [bytes, type, name] of [[Buffer.from(m4a, 'base64'), 'audio/mp4', 'Voice note 2026-12-29 09.05.07 (0m04s).m4a'], [wav, 'audio/wav', 'interview.wav']]) {
