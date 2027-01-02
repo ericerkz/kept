@@ -34,14 +34,18 @@ type ReminderCreateData = {
 
 type ReminderUpdateData = {
   status?: ReminderStatus;
-  dueAtUtc?: string;
+  dueAtUtc?: string | null;
+  timezone?: string;
   repeatRule?: string | ReminderRepeatRule | null;
-  locationName?: string;
-  latitude?: number;
-  longitude?: number;
-  radiusMeters?: number;
+  locationName?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  radiusMeters?: number | null;
   locationTrigger?: 'arrive' | 'leave';
 };
+
+// What a reminder set for a date has in place of a location.
+export const NO_REMINDER_PLACE = { locationName: null, latitude: null, longitude: null, radiusMeters: null };
 
 type AndroidLocationPermissionStatus = {
   foregroundGranted: boolean;
@@ -276,13 +280,15 @@ export class ReminderService {
     if (this.offlineSync.writesLocally) {
       const previous = (await this.offlineStore.listReminders(this.offlineSync.partition)).find(item => item.id === id);
       if (!previous?.syncId) throw new Error('This reminder is unavailable.');
-      const changedSchedule = ['dueAtUtc','timezone','locationName','latitude','longitude','radiusMeters','locationTrigger'].some(field=>(data as any)[field] !== undefined && (data as any)[field] !== (previous as any)[field]) || (data.repeatRule !== undefined && this.serializeRepeatRule(data.repeatRule) !== previous.repeatRule);
+      const changedSchedule = ['dueAtUtc','timezone','locationName','latitude','longitude','radiusMeters','locationTrigger'].some(field=>(data as any)[field] !== undefined && (data as any)[field] !== (previous as any)[field]) || (data.repeatRule !== undefined && this.serializeRepeatRule(data.repeatRule) !== previous.repeatRule)
+        // The same place, set again after it went off.
+        || (data.status === 'pending' && previous.status !== 'pending');
       if (previous.managedExternally && changedSchedule && !window.confirm(uiText('reminder.this_schedule_is_managed_in_apple_reminders_replace_it_with_the_s'))) return previous;
       const value = await this.offlineSync.commit('reminder.upsert', previous.syncId, { ...previous, ...data,
         repeatRule: data.repeatRule === undefined ? previous.repeatRule : this.serializeRepeatRule(data.repeatRule),
         scheduleVersion: Number((previous as any).scheduleVersion || 1) + Number(changedSchedule),
         managedExternally: changedSchedule ? false : previous.managedExternally,
-        scheduleAnchorAtUtc: changedSchedule ? data.dueAtUtc || previous.dueAtUtc : previous.scheduleAnchorAtUtc });
+        scheduleAnchorAtUtc: changedSchedule ? (data.dueAtUtc === undefined ? previous.dueAtUtc : data.dueAtUtc) : previous.scheduleAnchorAtUtc });
       if (data.status === 'dismissed') {await this.nativeWorkspace.cancelReminders([previous.syncId]);this.cancelAndroidTimeReminder(id);}
       await this.load(); return value as unknown as ReminderI;
     }

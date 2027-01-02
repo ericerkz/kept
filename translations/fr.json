@@ -249,6 +249,7 @@
     "input.e_g_home_gym_costco": "ex. : Domicile, Salle de sport, Supermarché",
     "input.e_g_parking_spot": "ex. : Place de parking",
     "input.edit": "Modifier",
+    "input.edit_reminder": "Modifier le rappel",
     "input.edit_saved_place": "Modifier le lieu enregistré",
     "input.edited_just_now": "Modifiée à l'instant",
     "input.edited_on_datetime": "Modifiée le : {{datetime}}",

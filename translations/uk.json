@@ -261,6 +261,7 @@
     "input.e_g_home_gym_costco": "напр. Дім, Спортзал, Costco",
     "input.e_g_parking_spot": "напр. Місце паркування",
     "input.edit": "Редагування",
+    "input.edit_reminder": "Редагувати нагадування",
     "input.edit_saved_place": "Редагувати збережене місце",
     "input.edited_just_now": "Відредаговано щойно",
     "input.edited_on_datetime": "Відредаговано: {{datetime}}",

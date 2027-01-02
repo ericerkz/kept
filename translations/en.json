@@ -239,6 +239,7 @@
     "input.drawing": "Drawing",
     "input.e_g_home_gym_costco": "e.g. Home, Gym, Costco",
     "input.e_g_parking_spot": "e.g. Parking spot",
+    "input.edit_reminder": "Edit reminder",
     "input.edit_saved_place": "Edit saved place",
     "input.edited_just_now": "Edited just now",
     "input.edited_on_datetime": "Edited on: {{datetime}}",

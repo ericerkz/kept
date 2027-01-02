@@ -234,6 +234,7 @@
     "input.e_g_home_gym_costco": "np. Dom, Siłownia, Costco",
     "input.e_g_parking_spot": "np. Miejsce parkingowe",
     "input.edit": "Edycja",
+    "input.edit_reminder": "Edytuj przypomnienie",
     "input.edit_saved_place": "Edytuj zapisane miejsce",
     "input.edited_just_now": "Edytowano przed chwilą",
     "input.edited_on_datetime": "Edytowano: {{datetime}}",

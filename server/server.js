@@ -2922,8 +2922,8 @@ async function smartSetReminder(userId, action, fallbackNoteId) {
   const existing = noteId ? await get('SELECT * FROM reminders WHERE noteId = ? AND userId = ?', [noteId, userId]) : null;
   const timezone = action.timezone || 'UTC';
   const repeatRule = normalizeRepeatRule(action.repeatRule);
-  const nextSchedule = { dueAtUtc, timezone, repeatRule };
-  const scheduleChanged = existing ? reminderScheduleDefinitionChanged(existing, nextSchedule) : false;
+  const nextSchedule = { dueAtUtc, timezone, repeatRule, locationName, latitude, longitude, radiusMeters, locationTrigger };
+  const scheduleChanged = existing ? reminderScheduleDefinitionChanged(existing, nextSchedule) || (!!locationName && existing.status !== 'pending') : false;
   const scheduleVersion = existing ? Number(existing.scheduleVersion || 1) + (scheduleChanged ? 1 : 0) : 1;
   const scheduleAnchorAtUtc = scheduleChanged ? dueAtUtc : (existing?.scheduleAnchorAtUtc || existing?.dueAtUtc || dueAtUtc);
   // A sync id and stamp like any other reminder, so the phone apps' synced
@@ -2949,10 +2949,10 @@ async function smartSetReminder(userId, action, fallbackNoteId) {
        radiusMeters = excluded.radiusMeters,
        locationTrigger = excluded.locationTrigger,
        scheduleAnchorAtUtc = CASE
-         WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+         WHEN ${reminderRescheduledSql}
          THEN excluded.scheduleAnchorAtUtc ELSE COALESCE(reminders.scheduleAnchorAtUtc, reminders.dueAtUtc) END,
        scheduleVersion = reminders.scheduleVersion + CASE
-         WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+         WHEN ${reminderRescheduledSql}
          THEN 1 ELSE 0 END,
        updatedAt = excluded.updatedAt,
        lwwPhysicalMs = excluded.lwwPhysicalMs,
@@ -6580,7 +6580,11 @@ async function applySyncReminderMutation(userId, mutation) {
     }
   }
   const now = new Date().toISOString();
-  let scheduleChanged = existing ? reminderScheduleDefinitionChanged(existing, normalized) : false;
+  // Phones say when a reminder was set again without changing it, such as the
+  // same place for another visit: as a later version, or as a new reminder.
+  let scheduleChanged = !!existing && (reminderScheduleDefinitionChanged(existing, normalized) ||
+    Number(payload.scheduleVersion || 0) > Number(existing.scheduleVersion || 1) ||
+    (!!normalized.locationName && normalized.status === 'pending' && existing.status !== 'pending' && existing.syncId !== syncId));
   if (existing && mutation.baseScheduleVersion !== undefined) {
     const currentVersion = Number(existing.scheduleVersion || 1);
     const requestedVersion = payload.scheduleVersion === undefined ? currentVersion : Number(payload.scheduleVersion);
@@ -6657,10 +6661,10 @@ async function applySyncReminderMutation(userId, mutation) {
         radiusMeters = excluded.radiusMeters,
         locationTrigger = excluded.locationTrigger,
         scheduleAnchorAtUtc = CASE
-          WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+          WHEN ${reminderRescheduledSql}
           THEN excluded.scheduleAnchorAtUtc ELSE COALESCE(reminders.scheduleAnchorAtUtc, reminders.dueAtUtc) END,
         scheduleVersion = reminders.scheduleVersion + CASE
-          WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+          WHEN ${reminderRescheduledSql}
           THEN 1 ELSE 0 END,
         updatedAt = excluded.updatedAt,
        syncId = COALESCE(reminders.syncId, excluded.syncId),
@@ -8252,15 +8256,24 @@ function reminderScheduleDefinition(existing = {}) {
   return {
     dueAtUtc: normalizeReminderDueAt(existing.dueAtUtc),
     timezone: String(existing.timezone || 'UTC'),
-    repeatRule: normalizeRepeatRule(existing.repeatRule)
+    repeatRule: normalizeRepeatRule(existing.repeatRule),
+    place: existing.locationName && existing.latitude != null && existing.longitude != null
+      ? [Number(existing.latitude), Number(existing.longitude), Number(existing.radiusMeters || 120), normalizeLocationTrigger(existing.locationTrigger)].join() : ''
   };
 }
 
 function reminderScheduleDefinitionChanged(existing, next) {
   const before = reminderScheduleDefinition(existing);
   const after = reminderScheduleDefinition(next);
-  return before.dueAtUtc !== after.dueAtUtc || before.timezone !== after.timezone || before.repeatRule !== after.repeatRule;
+  return before.dueAtUtc !== after.dueAtUtc || before.timezone !== after.timezone || before.repeatRule !== after.repeatRule || before.place !== after.place;
 }
+
+// The same test when saving a new reminder over the note's last one. A place
+// that already went off and is chosen again counts too: a phone only watches
+// for it again when the schedule is new.
+const reminderRescheduledSql = `(reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+  OR reminders.latitude IS NOT excluded.latitude OR reminders.longitude IS NOT excluded.longitude
+  OR (excluded.locationName IS NOT NULL AND (COALESCE(reminders.radiusMeters, 120) IS NOT COALESCE(excluded.radiusMeters, 120) OR reminders.locationTrigger IS NOT excluded.locationTrigger OR reminders.status <> 'pending')))`;
 
 function parseRepeatRule(value) {
   if (!value) return null;
@@ -8690,7 +8703,7 @@ app.post('/api/reminders', requireAuth, databaseRoute(async (req, res) => {
   const syncId = String(req.body.syncId || req.body.clientId || `reminder-${crypto.randomUUID()}`);
 
   const existing = noteIdVal ? await get('SELECT * FROM reminders WHERE noteId = ? AND userId = ?', [noteIdVal, req.user.id]) : null;
-  const scheduleChanged = existing ? reminderScheduleDefinitionChanged(existing, payload) : false;
+  const scheduleChanged = existing ? reminderScheduleDefinitionChanged(existing, payload) || (!!payload.locationName && existing.status !== 'pending') : false;
   const scheduleVersion = existing ? Number(existing.scheduleVersion || 1) + (scheduleChanged ? 1 : 0) : 1;
   const scheduleAnchorAtUtc = scheduleChanged ? payload.dueAtUtc : (existing?.scheduleAnchorAtUtc || existing?.dueAtUtc || payload.dueAtUtc);
   const reminder = await get(
@@ -8712,10 +8725,10 @@ app.post('/api/reminders', requireAuth, databaseRoute(async (req, res) => {
        radiusMeters = excluded.radiusMeters,
        locationTrigger = excluded.locationTrigger,
        scheduleAnchorAtUtc = CASE
-         WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+         WHEN ${reminderRescheduledSql}
          THEN excluded.scheduleAnchorAtUtc ELSE COALESCE(reminders.scheduleAnchorAtUtc, reminders.dueAtUtc) END,
        scheduleVersion = reminders.scheduleVersion + CASE
-         WHEN reminders.dueAtUtc IS NOT excluded.dueAtUtc OR reminders.timezone IS NOT excluded.timezone OR reminders.repeatRule IS NOT excluded.repeatRule
+         WHEN ${reminderRescheduledSql}
          THEN 1 ELSE 0 END,
        updatedAt = excluded.updatedAt,
        lwwPhysicalMs = excluded.lwwPhysicalMs,
@@ -8780,7 +8793,8 @@ app.patch('/api/reminders/:id', requireAuth, databaseRoute(async (req, res) => {
   const locationTrigger = payload.locationTrigger;
   const repeatRule = payload.repeatRule;
   if (dueAtUtc && !Number.isFinite(Date.parse(dueAtUtc))) return res.status(400).json({ error: 'dueAtUtc must be a valid date.' });
-  const scheduleChanged = reminderScheduleDefinitionChanged(reminder, { dueAtUtc, timezone, repeatRule });
+  const scheduleChanged = reminderScheduleDefinitionChanged(reminder, { dueAtUtc, timezone, repeatRule, locationName, latitude, longitude, radiusMeters, locationTrigger })
+    || (!!locationName && req.body?.status === 'pending' && reminder.status !== 'pending');
   const scheduleVersion = Number(reminder.scheduleVersion || 1) + (scheduleChanged ? 1 : 0);
   const scheduleAnchorAtUtc = scheduleChanged ? dueAtUtc : (reminder.scheduleAnchorAtUtc || reminder.dueAtUtc || dueAtUtc);
   const repeat = status === 'fired' ? parseRepeatRule(repeatRule) : null;

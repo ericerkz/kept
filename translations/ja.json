@@ -238,6 +238,7 @@
     "input.e_g_home_gym_costco": "例：自宅、ジム、コストコ",
     "input.e_g_parking_spot": "例：駐車場所",
     "input.edit": "編集",
+    "input.edit_reminder": "リマインダーを編集",
     "input.edit_saved_place": "登録した場所を編集",
     "input.edited_just_now": "たった今編集",
     "input.edited_on_datetime": "編集日時：{{datetime}}",

@@ -57,8 +57,17 @@ test('protocol v2 catalog replay, ownership, tombstones, v1 compatibility and re
     // Set again for the next visit: a late report of the last one leaves it alone.
     const again=mutation('reminder.upsert',id,place,Date.now()+60000);assert.equal((await send([again]))[0].canonical.status,'pending');
     assert.equal((await send([trigger()]))[0].canonical.status,'pending');
+    // A phone only watches again when the schedule is new: another place,
+    // radius or direction, or the same one set again.
+    const version=(await send([mutation('reminder.upsert',id,{...place,title:'Buy oat milk'},Date.now()+70000)]))[0].canonical.scheduleVersion;
+    assert.equal(version,1,'a new title is not a new schedule');
+    for (const [at,change] of [[2,{radiusMeters:500}],[3,{radiusMeters:500,locationTrigger:locationTrigger==='arrive'?'leave':'arrive'}],[4,{latitude:46}],[5,{latitude:46,scheduleVersion:5}]])
+      assert.equal((await send([mutation('reminder.upsert',id,{...place,...change},Date.now()+70000+at*1000)]))[0].canonical.scheduleVersion,at,JSON.stringify(change));
+    // Set for a date instead: nothing of the place stays behind.
+    const dated=(await send([mutation('reminder.upsert',id,{...place,dueAtUtc:'2099-01-01T09:00:00.000Z',locationName:null,latitude:null,longitude:null,radiusMeters:null,scheduleVersion:6},Date.now()+90000)]))[0].canonical;
+    assert.deepEqual([dated.scheduleVersion,dated.locationName,dated.latitude,dated.dueAtUtc],[6,null,null,'2099-01-01T09:00:00.000Z']);
     await send([mutation('reminder.upsert',id,{...place,status:'dismissed'},Date.now()+120000)]);
-    assert.equal((await send([trigger()]))[0].canonical.status,'dismissed');
+    assert.equal((await send([trigger({scheduleVersion:7,occurrenceId:`${id}@${went}#v7`})]))[0].canonical.status,'dismissed');
   }
   const other=await request('/users',{...credentials,username:'other'},'POST',201);
   const otherToken=(await request('/auth/login',{username:'other',password:credentials.password})).token;

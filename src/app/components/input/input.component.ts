@@ -24,8 +24,9 @@ import { ShareUserI } from 'src/app/interfaces/users';
 import { LinkPreviewData, NotesService } from 'src/app/services/notes.service';
 import { LabelsService } from 'src/app/services/labels.service';
 import { PushNotificationService } from 'src/app/services/push-notification.service';
-import { ReminderService } from 'src/app/services/reminder.service';
-import { ReminderRepeatRule, ReminderRepeatType } from 'src/app/interfaces/reminder';
+import { NO_REMINDER_PLACE, ReminderService } from 'src/app/services/reminder.service';
+import { reminderDraft } from '../../utils/reminder-draft';
+import { ReminderI, ReminderRepeatRule, ReminderRepeatType } from 'src/app/interfaces/reminder';
 import { KeptPluginsService, type ResolvedLocation } from 'src/app/services/kept-plugins.service';
 import { LocationSavedPlacesService, type LocationSavedPlace, type LocationTrigger, type SavedPlaceType } from 'src/app/services/location-saved-places.service';
 import { NgZone } from '@angular/core';
@@ -144,6 +145,8 @@ export class InputComponent implements OnInit {
   @Input() isEditing = false
   @Input() noteToEdit: NoteI = {} as NoteI
   @Input() autoOpenImagePicker = false
+  // Opens on the reminder's own dialog, as its menu on the note card does.
+  @Input() autoEditReminder = false
   //? -----------------------------------------------------
   checkBoxes: CheckboxI[] = []
   images: NoteImageI[] = []
@@ -221,6 +224,8 @@ export class InputComponent implements OnInit {
     { value: 'monthly', label: 'Monthly' },
     { value: 'custom_days', label: '...' }
   ]
+  // The dialogs below change the reminder there is, rather than set a first one.
+  editingReminder = false
   showReminderTypeDialog = false
   showReminderDateDialog = false
   showReminderLocationDialog = false
@@ -6128,6 +6133,7 @@ export class InputComponent implements OnInit {
     if (this.autoOpenImagePicker) {
       setTimeout(() => this.openImagePicker(), 0)
     }
+    if (this.autoEditReminder) setTimeout(() => { this.editReminder(); this.cd.detectChanges() }, 0)
   }
 
   ngOnInit(): void {
@@ -6413,10 +6419,10 @@ export class InputComponent implements OnInit {
 
   getActiveReminder() {
     if (this.pendingReminderDate) {
-      return { dueAtUtc: this.pendingReminderDate.toISOString(), status: 'pending' as const }
+      return { dueAtUtc: this.pendingReminderDate.toISOString(), repeatRule: this.pendingReminderRepeatRule, locationName: null, status: 'pending' as const }
     }
     if (this.pendingReminderLocation) {
-      return { locationName: this.pendingReminderLocation.locationName, status: 'pending' as const }
+      return { ...this.pendingReminderLocation, status: 'pending' as const }
     }
     if (!this.isEditing || !this.noteToEdit.id) return null
     return this.reminderService.reminders$.value.find(r => r.noteId === this.noteToEdit.id && r.status === 'pending')
@@ -6442,6 +6448,44 @@ export class InputComponent implements OnInit {
     if (this.showReminderPicker) {
       setTimeout(() => document.addEventListener('mousedown', this.pickerOutsideHandler), 0)
     }
+  }
+
+  // A browser can't choose a place, so it can't change one either.
+  canEditReminder(reminder: { locationName?: string | null }) {
+    return !reminder.locationName || this.keptPlugins.supportsNativeLocationReminders
+  }
+
+  editReminder(event?: Event) {
+    event?.stopPropagation()
+    const reminder = this.getActiveReminder() as Partial<ReminderI> | undefined
+    if (!reminder || !this.canEditReminder(reminder)) return
+    this.openReminderTypeDialog()
+    this.editingReminder = true
+    const draft = reminderDraft(reminder)
+    this.reminderRepeatType = draft.repeatType
+    this.reminderRepeatCustomDays = draft.repeatDays
+    this.reminderMoveToTopOnTrigger = draft.moveToTop
+    if (!reminder.locationName) {
+      this.customDate = draft.date < this.todayDateInput() ? '' : draft.date
+      this.customTime = draft.time
+      this.calendarMonth = this.startOfMonth(this.customDate ? new Date(reminder.dueAtUtc!) : new Date())
+      this.chooseReminderDateTime()
+      return
+    }
+    this.showReminderTypeDialog = false
+    this.showReminderLocationDialog = true
+    this.editingSavedPlace = null
+    this.savedPlacesSearch = ''
+    this.placeDialogView = 'search'
+    this.locationTrigger = reminder.locationTrigger || 'arrive'
+    // Shown as a pin, whose name and spot on the map can both be changed.
+    this.mapPinName = reminder.locationName
+    this.resolvedLocation = { displayName: reminder.locationName, latitude: reminder.latitude!, longitude: reminder.longitude!,
+      radiusMeters: reminder.radiusMeters || 120, confidence: 'high', source: 'mapPin' }
+    this.locationState = 'resolved'
+    void this.loadSavedPlaces()
+    void this.loadCurrentLocation()
+    void this.hydrateLocationMapPreview(this.resolvedLocation)
   }
 
   reschedulePastReminder(event: Event) {
@@ -6668,8 +6712,14 @@ export class InputComponent implements OnInit {
   }
 
   cancelReminderDate() {
+    if (this.editingReminder) { this.closeReminderPicker(); return }
     this.customDate = ''
     this.showReminderDateDialog = false
+  }
+
+  cancelReminderPlace() {
+    if (this.editingReminder) this.closeReminderPicker()
+    else this.openPlaceChooser()
   }
 
   private positionPickerInput(input: HTMLInputElement, trigger: HTMLElement | null) {
@@ -6684,6 +6734,7 @@ export class InputComponent implements OnInit {
   }
 
   closeReminderPicker() {
+    this.editingReminder = false
     this.showReminderPicker = false
     this.showReminderTypeDialog = false
     this.showReminderDateDialog = false
@@ -6775,7 +6826,7 @@ export class InputComponent implements OnInit {
       const existing = this.getDisplayedReminder()
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
       if (existing && (existing as any).id) {
-        this.reminderService.update((existing as any).id, { dueAtUtc: date.toISOString(), status: 'pending', repeatRule })
+        this.reminderService.update((existing as any).id, { dueAtUtc: date.toISOString(), status: 'pending', repeatRule, ...((existing as any).locationName ? NO_REMINDER_PLACE : {}) })
           .then(result => {
             if (!result) this.showReminderSaveError()
             else this.reminderService.showArchivedReminderNotice(note)
@@ -6800,6 +6851,7 @@ export class InputComponent implements OnInit {
       // For new notes, store locally until save
       this.pendingReminderDate = date
       this.pendingReminderRepeatRule = repeatRule
+      this.pendingReminderLocation = null
     }
     this.closeReminderPicker()
     this.resetReminderRepeatState()
@@ -6856,7 +6908,7 @@ export class InputComponent implements OnInit {
       labels: uiTimepickerLabels(),
       clock: {
         type: this.preferences.value.useTwentyFourHourTime ? '24h' : '12h',
-        currentTime: { time: new Date(), updateInput: true }
+        currentTime: { time: this.pickerStartTime(), updateInput: true }
       },
       ui: {
         mode: this.preferences.value.useTwentyFourHourTime ? 'compact-wheel' : 'clock',
@@ -6880,6 +6932,12 @@ export class InputComponent implements OnInit {
       }
     })
     this.customTimePicker.create()
+  }
+
+  // A reminder being edited opens at its own time, a new one at the present.
+  private pickerStartTime() {
+    const time = this.toTwentyFourHourTime(this.customTime)
+    return time ? new Date(`${this.todayDateInput()}T${time}`) : new Date()
   }
 
   private timePickerDateInput?: HTMLInputElement
@@ -7392,10 +7450,13 @@ export class InputComponent implements OnInit {
       timezone: tz
     }
 
+    const existing = this.getDisplayedReminder() as Partial<ReminderI> | null | undefined
     this.pendingReminderDate = null
+    this.pendingReminderRepeatRule = null
     this.pendingReminderLocation = pendingLocation
     this.clearLocation()
     this.showReminderLocationDialog = false
+    this.editingReminder = false
     this.cd.detectChanges()
 
     if (this.isEditing && this.noteToEdit.id) {
@@ -7403,7 +7464,7 @@ export class InputComponent implements OnInit {
       const noteId = this.noteToEdit.id
       const title = this.notePlainText(this.noteTitle?.nativeElement?.innerHTML || this.noteToEdit.noteTitle || '')
       const body = this.notePlainText(this.editorBodyHtml() || this.noteToEdit.noteBody || '')
-      this.reminderService.create({
+      const save = existing?.id ? this.reminderService.update(existing.id, { ...pendingLocation, dueAtUtc: null, repeatRule: null, status: 'pending' }) : this.reminderService.create({
         noteId,
         locationName: pendingLocation.locationName,
         latitude: pendingLocation.latitude,
@@ -7413,7 +7474,8 @@ export class InputComponent implements OnInit {
         timezone: pendingLocation.timezone,
         title,
         body
-      }).then(result => {
+      })
+      save.then(result => {
         if (result) {
           this.pendingReminderLocation = null
           this.reminderService.showArchivedReminderNotice(note)

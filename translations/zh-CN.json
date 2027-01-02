@@ -239,6 +239,7 @@
     "input.drawing": "绘图",
     "input.e_g_home_gym_costco": "例如：家、健身房、Costco",
     "input.e_g_parking_spot": "例如：停车位",
+    "input.edit_reminder": "编辑提醒",
     "input.edit_saved_place": "编辑已保存的地点",
     "input.edited_just_now": "刚刚编辑",
     "input.edited_on_datetime": "编辑时间：{{datetime}}",

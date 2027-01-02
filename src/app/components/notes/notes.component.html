@@ -57,7 +57,7 @@
   <div class="reminder-date-dialog reminder-date-dialog--note"
     (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()"
     role="dialog" [attr.aria-label]="'reminder.set_reminder_date' | translate">
-    <div class="rd-title">{{ 'reminder.set_reminder' | translate }}</div>
+    <div class="rd-title">{{ (editingReminder ? 'input.edit_reminder' : 'reminder.set_reminder') | translate }}</div>
     <div class="rd-calendar" [attr.aria-label]="'reminder.date_calendar' | translate">
       <div class="rd-calendar-head">
         <button type="button" class="rd-nav" [attr.aria-label]="'reminder.previous_month' | translate" (click)="shiftCalendarMonth(-1)">
@@ -124,7 +124,7 @@
 <div #modalContainer class="modal-container" [class.native-phone-modal]="nativePhoneLayout">
   <div #modal class="modal">
     @if (modalContainer.style.display == 'block') {
-      <app-input #noteEditor [noteToEdit]="clickedNoteData" [isEditing]="true" [autoOpenImagePicker]="openImagePickerOnModal">
+      <app-input #noteEditor [noteToEdit]="clickedNoteData" [isEditing]="true" [autoOpenImagePicker]="openImagePickerOnModal" [autoEditReminder]="editReminderOnModal">
       </app-input>
     }
   </div>
@@ -310,7 +310,9 @@
             <div class="reminder-picker reminder-picker--inline"
               (mousedown)="$event.stopPropagation()" (mouseup)="$event.stopPropagation()" (click)="$event.stopPropagation()">
               @if (displayedReminder.status === 'fired') {
-                <button type="button" class="rp-clear" (click)="reschedulePastReminderForNote(note, $event)">{{ 'input.set_new_reminder' | translate }}</button>
+                <button type="button" class="rp-clear rp-edit" (click)="reschedulePastReminderForNote(note, $event)">{{ 'input.set_new_reminder' | translate }}</button>
+              } @else if (canEditReminder(displayedReminder)) {
+                <button type="button" class="rp-clear rp-edit" (click)="editReminderForNote(note, noteEL, $event)">{{ 'input.edit_reminder' | translate }}</button>
               }
               <button type="button" class="rp-clear" (click)="clearReminder(note, $event)">{{ 'input.remove_reminder' | translate }}</button>
             </div>

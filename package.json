@@ -108,6 +108,7 @@
     "test:catalog-order": "node --test scripts/binder-order.test.cjs",
     "test:catalog-order:ui": "node scripts/catalog-order-test.mjs",
     "test:oidc": "node --test server/oidc-only.test.js server/oidc-registration.test.js mcp/oidc-link.test.mjs scripts/login-errors.test.cjs",
+    "test:edit-reminder:ui": "node scripts/edit-reminder-ui-test.mjs",
     "test:reminder-navigation": "node --test scripts/reminder-navigation.test.cjs",
     "test:checklist-undo-typing": "node --test scripts/checklist-undo-typing.test.cjs",
     "test:checklist-completed-collapse": "node --test scripts/note-view-state.test.cjs server/note-view-state.test.js",

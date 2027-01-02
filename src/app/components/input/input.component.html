@@ -456,15 +456,17 @@
     <div class="reminder-picker reminder-picker--inline"
       (mousedown)="$event.stopPropagation()" (mouseup)="$event.stopPropagation()" (click)="$event.stopPropagation()">
       @if (displayedReminder.status === 'fired') {
-        <button type="button" class="rp-clear" (click)="reschedulePastReminder($event)">{{ 'input.set_new_reminder' | translate }}</button>
+        <button type="button" class="rp-clear rp-edit" (click)="reschedulePastReminder($event)">{{ 'input.set_new_reminder' | translate }}</button>
+      } @else if (canEditReminder(displayedReminder)) {
+        <button type="button" class="rp-clear rp-edit" (click)="editReminder($event)">{{ 'input.edit_reminder' | translate }}</button>
       }
       <button type="button" class="rp-clear" (click)="clearReminder($event)">{{ 'input.remove_reminder' | translate }}</button>
     </div>
   }
-  @if (showReminderTypeDialog && !getActiveReminder()) {
+  @if (showReminderTypeDialog && (editingReminder || !getActiveReminder())) {
     <div class="reminder-date-dialog reminder-choice-dialog" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()"
       role="dialog" [attr.aria-label]="'reminder.set_reminder' | translate">
-      <h2 class="rd-choice-title">{{ 'reminder.set_reminder' | translate }}</h2>
+      <h2 class="rd-choice-title">{{ (editingReminder ? 'input.edit_reminder' : 'reminder.set_reminder') | translate }}</h2>
       <p class="rd-choice-subtitle">{{ 'input.how_should_we_remind_you' | translate }}</p>
       <button type="button" class="rd-choice-card" (click)="chooseReminderDateTime()">
         <span class="rd-choice-icon">
@@ -491,11 +493,11 @@
       <button type="button" class="rd-choice-cancel" (click)="cancelReminderType()">{{ 'common.cancel' | translate }}</button>
     </div>
   }
-  @if (showReminderDateDialog && !getActiveReminder()) {
+  @if (showReminderDateDialog && (editingReminder || !getActiveReminder())) {
     <div class="reminder-date-dialog" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()"
       role="dialog" [attr.aria-label]="'reminder.set_reminder_date' | translate">
       <div class="rd-title">
-        {{ 'reminder.set_reminder' | translate }}
+        {{ (editingReminder ? 'input.edit_reminder' : 'reminder.set_reminder') | translate }}
       </div>
       <div class="rd-calendar" [attr.aria-label]="'reminder.date_calendar' | translate">
         <div class="rd-calendar-head">
@@ -561,7 +563,7 @@
   }
   <input #customTimeInp type="text" class="timepicker-ui-input rp-hidden-time" autocomplete="off" readonly [(ngModel)]="customTime"
     aria-hidden="true" tabindex="-1">
-  @if (showReminderLocationDialog && !getActiveReminder() && keptPlugins.supportsNativeLocationReminders) {
+  @if (showReminderLocationDialog && (editingReminder || !getActiveReminder()) && keptPlugins.supportsNativeLocationReminders) {
     <div class="reminder-date-dialog reminder-place-dialog" [class.location-map-open]="showLocationMap" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation()"
       role="dialog" [attr.aria-label]="'input.set_location_reminder' | translate">
       <div class="rd-place-header">
@@ -569,7 +571,7 @@
           (click)="backFromPlaceDialog()">
           <span class="material-symbols-outlined">chevron_left</span>
         </button>
-        <h2>{{ (showLocationMap ? 'input.choose_on_map' : (placeDialogView === 'manage' ? 'input.saved_places' : (placeDialogView === 'add' ? (editingSavedPlace ? 'input.edit_saved_place' : 'input.add_saved_place') : 'input.place'))) | translate }}</h2>
+        <h2>{{ (showLocationMap ? 'input.choose_on_map' : (placeDialogView === 'manage' ? 'input.saved_places' : (placeDialogView === 'add' ? (editingSavedPlace ? 'input.edit_saved_place' : 'input.add_saved_place') : editingReminder && placeDialogView === 'search' ? 'input.edit_reminder' : 'input.place'))) | translate }}</h2>
       </div>
 
       @if (placeDialogView === 'choose') {
@@ -746,13 +748,13 @@
         }
 
         <div class="rd-place-actions">
-          <button type="button" class="rd-place-cancel" [disabled]="addPlaceSaving" (click)="placeDialogView === 'search' ? openPlaceChooser() : cancelSavedPlace()">{{ 'common.cancel' | translate }}</button>
+          <button type="button" class="rd-place-cancel" [disabled]="addPlaceSaving" (click)="placeDialogView === 'search' ? cancelReminderPlace() : cancelSavedPlace()">{{ 'common.cancel' | translate }}</button>
           @if (placeDialogView === 'add') {
             <button type="button" class="rd-place-save" (click)="saveSavedPlace()" [disabled]="addPlaceSaving || resolving || !resolvedLocation || !addPlaceName.trim()">
               {{ (addPlaceSaving) ? ('input.saving' | translate) : ((editingSavedPlace) ? ('input.save_changes' | translate) : ('input.save_place' | translate)) }}
             </button>
           } @else if (resolvedLocation) {
-            <button type="button" class="rd-place-save" (click)="confirmLocationReminder()">{{ 'reminder.set_reminder' | translate }}</button>
+            <button type="button" class="rd-place-save" (click)="confirmLocationReminder()">{{ (editingReminder ? 'input.save_changes' : 'reminder.set_reminder') | translate }}</button>
           } @else {
             <button type="button" class="rd-place-save" (click)="resolveLocation('search')" [disabled]="resolving || !locationPhrase.trim()">
               {{ (resolving) ? ('input.searching' | translate) : ('input.find_place' | translate) }}

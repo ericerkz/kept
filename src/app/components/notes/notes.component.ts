@@ -23,7 +23,9 @@ import { LabelI } from 'src/app/interfaces/labels';
 import { ActivationEnd, NavigationEnd, Router } from '@angular/router';
 import { AuthService } from 'src/app/services/auth.service';
 import { ShareUserI } from 'src/app/interfaces/users';
-import { ReminderService } from 'src/app/services/reminder.service';
+import { NO_REMINDER_PLACE, ReminderService } from 'src/app/services/reminder.service';
+import { KeptPluginsService } from 'src/app/services/kept-plugins.service';
+import { reminderDraft } from '../../utils/reminder-draft';
 import { ReminderRepeatRule, ReminderRepeatType } from 'src/app/interfaces/reminder';
 import { NotesService } from 'src/app/services/notes.service';
 import { TimepickerUI, type ConfirmEventData } from 'timepicker-ui';
@@ -204,8 +206,10 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   binderMenuError = ''
   isSavingCollaborators = false
   openImagePickerOnModal = false
+  editReminderOnModal = false
   activePickerNoteId: number | null = null
   reschedulingPastReminderNoteId: number | null = null
+  editingReminder = false
 
   // Returns the note object the date picker is currently open for. Used by
   // the template's body-level reminder-date-dialog (the dialog is rendered
@@ -1236,6 +1240,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   // Desktop drag-to-select: press on empty space around the notes and drag a
   // box across them. Phones, tablets and the apps keep long-press to select.
   private readonly hostElement = inject(ElementRef<HTMLElement>)
+  private readonly keptPlugins = inject(KeptPluginsService)
   private readonly marquee = new NoteMarquee({
     canStart: target => this.canStartMarquee(target),
     selected: () => this.Shared.selectedNoteIds.value,
@@ -1330,6 +1335,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.modalClosePromise = new Promise(resolve => setTimeout(() => {
       modalContainer.style.display = 'none'
       this.openImagePickerOnModal = false
+      this.editReminderOnModal = false
       this.modal.nativeElement.removeAttribute('style')
       this.restoreModalScrollPosition()
       this.scheduleIPadMasonrySettle()
@@ -3077,6 +3083,33 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
   }
 
+  // A browser can't choose a place, so it can't change one either.
+  canEditReminder(reminder: { locationName?: string | null }) {
+    return !reminder.locationName || this.keptPlugins.supportsNativeLocationReminders
+  }
+
+  async editReminderForNote(note: NoteI, card: HTMLDivElement, event: Event) {
+    const reminder = this.getActiveReminderForNote(note.id!)
+    if (!reminder) return
+    if (reminder.locationName) {
+      // Places are chosen in the note itself.
+      event.stopPropagation()
+      this.closeReminderPicker()
+      this.editReminderOnModal = true
+      if (!await this.openModal(card, note)) this.editReminderOnModal = false
+      return
+    }
+    this.reschedulePastReminderForNote(note, event)
+    this.editingReminder = true
+    const draft = reminderDraft(reminder)
+    this.customDate = draft.date < this.todayDateInput() ? '' : draft.date
+    this.customTime = draft.time
+    this.calendarMonth = this.startOfMonth(this.customDate ? new Date(reminder.dueAtUtc) : new Date())
+    this.reminderRepeatType = draft.repeatType
+    this.reminderRepeatCustomDays = draft.repeatDays
+    this.reminderMoveToTopOnTrigger = draft.moveToTop
+  }
+
   reschedulePastReminderForNote(note: NoteI, event: Event) {
     event.stopPropagation()
     this.reschedulingPastReminderNoteId = note.id!
@@ -3135,8 +3168,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
     this.pendingNoteDateConfirm = null
     this.customDate = ''
-    this.activePickerNoteId = null
-    this.pendingPickerNote = null
+    this.closeReminderPicker()
   }
 
   formatPendingDateLabel(iso: string): string {
@@ -3240,6 +3272,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   closeReminderPicker() {
+    this.editingReminder = false
     this.activePickerNoteId = null
     this.reschedulingPastReminderNoteId = null
     this.pendingPickerNote = null
@@ -3310,7 +3343,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.closeReminderPicker()
     let saved
     if (existing) {
-      saved = await this.reminderService.update(existing.id, { dueAtUtc: date.toISOString(), status: 'pending', repeatRule })
+      saved = await this.reminderService.update(existing.id, { dueAtUtc: date.toISOString(), status: 'pending', repeatRule, ...(existing.locationName ? NO_REMINDER_PLACE : {}) })
     } else {
       saved = await this.reminderService.create({
         noteId: note.id,
@@ -3350,7 +3383,7 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       labels: uiTimepickerLabels(),
       clock: {
         type: this.preferences.value.useTwentyFourHourTime ? '24h' : '12h',
-        currentTime: { time: new Date(), updateInput: true }
+        currentTime: { time: this.pickerStartTime(), updateInput: true }
       },
       ui: {
         mode: this.preferences.value.useTwentyFourHourTime ? 'compact-wheel' : 'clock',
@@ -3441,6 +3474,12 @@ export class NotesComponent implements OnInit, OnDestroy, AfterViewChecked {
       if (!field.value) return
       field.value = String(Number(field.value)).padStart(2, '0')
     })
+  }
+
+  // A reminder being edited opens at its own time, a new one at the present.
+  private pickerStartTime() {
+    const time = this.toTwentyFourHourTime(this.customTime)
+    return time ? new Date(`${this.todayDateInput()}T${time}`) : new Date()
   }
 
   private currentTimeValue() {

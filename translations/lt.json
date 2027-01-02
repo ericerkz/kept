@@ -262,6 +262,7 @@
     "input.drawing": "Piešinys",
     "input.e_g_home_gym_costco": "pvz., Namai, Sporto salė, Parduotuvė",
     "input.e_g_parking_spot": "pvz., Automobilio stovėjimo vieta",
+    "input.edit_reminder": "Redaguoti priminimą",
     "input.edit_saved_place": "Redaguoti išsaugotą vietą",
     "input.edited_just_now": "Redaguota ką tik",
     "input.edited_on_datetime": "Redaguota: {{datetime}}",

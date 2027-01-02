@@ -250,6 +250,7 @@
     "input.e_g_home_gym_costco": "p. ej., Casa, Gimnasio, Mercadona",
     "input.e_g_parking_spot": "p. ej., Plaza de aparcamiento",
     "input.edit": "Editar",
+    "input.edit_reminder": "Editar recordatorio",
     "input.edit_saved_place": "Editar sitio guardado",
     "input.edited_just_now": "Editada hace un momento",
     "input.edited_on_datetime": "Editada: {{datetime}}",

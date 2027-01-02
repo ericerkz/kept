@@ -3660,6 +3660,9 @@ app-notes .modal:has(.reminder-place-dialog, .reminder-picker) {
   }
 
   .rp-clear { color: #f6aea9; }
+  // Only removing is red.
+  .rp-clear.rp-edit { color: #e8eaed; }
+  .rp-clear:first-child { border-top: none; }
   .rp-debug { color: #fbbc04; }
 }
 
