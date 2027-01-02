@@ -1604,6 +1604,8 @@
     "widget_empty_error.couldn_t_load_notes": "メモを読み込めませんでした",
     "widget_empty_no_notes.no_notes_yet": "メモはまだありません",
     "widget_empty_sign_in.sign_in_to_kept": "Keptにログイン",
+    "widget_mode_overview.overview": "一覧",
+    "widget_mode_overview.shows_your_default_notes_homepage": "メモのホーム画面と同じ内容を表示します",
     "widget_mode_pinned.pinned_notes": "固定したメモ",
     "widget_mode_recent.recent_notes": "最近のメモ",
     "widget_preview_row_1.grocery_list": "買い物リスト",

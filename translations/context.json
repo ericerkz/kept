@@ -5196,6 +5196,13 @@
       "java/xyz/keepitkept/app/widget/KeptSingleNoteWidgetProvider.kt:116",
       "java/xyz/keepitkept/app/widget/KeptWidgetRemoteViewsService.kt:67"
     ],
+    "widget_mode_overview.overview": [
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:89",
+      "java/xyz/keepitkept/app/widget/KeptWidgetProvider.kt:52"
+    ],
+    "widget_mode_overview.shows_your_default_notes_homepage": [
+      "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:89"
+    ],
     "widget_mode_pinned.pinned_notes": [
       "java/xyz/keepitkept/app/widget/KeptWidgetConfigActivity.kt:99",
       "java/xyz/keepitkept/app/widget/KeptWidgetProvider.kt:39"
@@ -6230,6 +6237,13 @@
     "widgets.one_line_per_item": [
       "KeptWidgets/WidgetConfiguration.swift:66",
       "KeptWidgets/WidgetConfiguration.swift:144"
+    ],
+    "widgets.overview": [
+      "KeptWidgets/KeptListWidget.swift:42",
+      "KeptWidgets/WidgetConfiguration.swift:11"
+    ],
+    "widgets.overview_description": [
+      "KeptWidgets/WidgetConfiguration.swift:11"
     ],
     "widgets.pinned_first": [
       "KeptWidgets/WidgetConfiguration.swift:23"

@@ -1627,6 +1627,8 @@
     "widget_empty_error.couldn_t_load_notes": "No se han podido cargar las notas",
     "widget_empty_no_notes.no_notes_yet": "Todavía no hay notas",
     "widget_empty_sign_in.sign_in_to_kept": "Inicia sesión en Kept",
+    "widget_mode_overview.overview": "Vista general",
+    "widget_mode_overview.shows_your_default_notes_homepage": "Muestra la página principal de tus notas",
     "widget_mode_pinned.pinned_notes": "Notas fijadas",
     "widget_mode_recent.recent_notes": "Notas recientes",
     "widget_preview_row_1.grocery_list": "Lista de la compra",

@@ -1554,6 +1554,8 @@
     "widget_empty_error.couldn_t_load_notes": "Nie udało się wczytać notatek",
     "widget_empty_no_notes.no_notes_yet": "Brak notatek",
     "widget_empty_sign_in.sign_in_to_kept": "Zaloguj się do Kept",
+    "widget_mode_overview.overview": "Widok ogólny",
+    "widget_mode_overview.shows_your_default_notes_homepage": "Pokazuje stronę główną notatek",
     "widget_mode_pinned.pinned_notes": "Przypięte notatki",
     "widget_mode_recent.recent_notes": "Ostatnie notatki",
     "widget_preview_row_1.grocery_list": "Lista zakupów",

@@ -131,6 +131,8 @@
     "widgets.new_photo_note": "android/widget_create_camera_description.new_photo_note",
     "widgets.no_notes": "android/widget_empty_no_notes.no_notes_yet",
     "widgets.note_unavailable": "android/widget_single_empty_not_found.this_note_is_no_longer_available",
+    "widgets.overview": "android/widget_mode_overview.overview",
+    "widgets.overview_description": "android/widget_mode_overview.shows_your_default_notes_homepage",
     "widgets.pinned_first": "android/keptwidgetconfigactivity.pinned_first_then_most_recent",
     "widgets.pinned_notes": "android/widget_mode_pinned.pinned_notes",
     "widgets.recent_notes": "android/widget_mode_recent.recent_notes",

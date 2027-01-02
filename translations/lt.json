@@ -1650,6 +1650,8 @@
     "widget_empty_error.couldn_t_load_notes": "Nepavyko įkelti užrašų",
     "widget_empty_no_notes.no_notes_yet": "Užrašų dar nėra",
     "widget_empty_sign_in.sign_in_to_kept": "Prisijungti prie Kept",
+    "widget_mode_overview.overview": "Apžvalga",
+    "widget_mode_overview.shows_your_default_notes_homepage": "Rodo jūsų užrašų pradžios puslapį",
     "widget_mode_pinned.pinned_notes": "Prisegti užrašai",
     "widget_mode_recent.recent_notes": "Naujausi užrašai",
     "widget_preview_row_1.grocery_list": "Pirkinių sąrašas",

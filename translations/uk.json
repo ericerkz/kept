@@ -1640,6 +1640,8 @@
     "widget_empty_error.couldn_t_load_notes": "Не вдалося завантажити нотатки",
     "widget_empty_no_notes.no_notes_yet": "Нотаток ще немає",
     "widget_empty_sign_in.sign_in_to_kept": "Увійти в Kept",
+    "widget_mode_overview.overview": "Огляд",
+    "widget_mode_overview.shows_your_default_notes_homepage": "Показує головну сторінку ваших нотаток",
     "widget_mode_pinned.pinned_notes": "Закріплені нотатки",
     "widget_mode_recent.recent_notes": "Недавні нотатки",
     "widget_preview_row_1.grocery_list": "Список покупок",

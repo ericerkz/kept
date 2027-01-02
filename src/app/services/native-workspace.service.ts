@@ -309,7 +309,9 @@ export class NativeWorkspaceService {
         for (let index = offset; index < Math.min(offset + 50, notes.length); index++) {
           const note = notes[index];
           if (note.locked) {
-            page.push({ id: note.id, syncId: note.syncId, locked: true, archived: note.archived, trashed: note.trashed });
+            // Only what places it among the others, and not the binder's name (#276).
+            page.push({ id: note.id, syncId: note.syncId, locked: true, archived: note.archived, trashed: note.trashed,
+              pinned: !!note.pinned, sortOrder: note.sortOrder, inBinder: !!note.binder?.trim() });
             continue;
           }
           const snapshot: Record<string, unknown> = { ...note, images: [], attachments: [] };

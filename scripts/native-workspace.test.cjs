@@ -181,13 +181,15 @@ for(const platform of ['ios','android']) test(`${platform}: snapshots use a cach
  const h=thumbnailHarness(platform),image={id:'photo',dataUrl:'/__kept_local_media/first',placement:'top'};
  h.setNotes([{id:1,syncId:'photo-note',images:[image,{...image,id:'other',dataUrl:'/second'}]},
   {id:2,syncId:'same-image',images:[image]},
-  {id:3,syncId:'locked',locked:true,noteTitle:'Secret',noteBody:'Secret body',images:[{...image,dataUrl:'/secret'}],thumbnailDataUrl:'must-not-leak'}]);
+  {id:3,syncId:'locked',locked:true,noteTitle:'Secret',noteBody:'Secret body',images:[{...image,dataUrl:'/secret'}],thumbnailDataUrl:'must-not-leak',binder:'Private binder',pinned:true,sortOrder:7}]);
  await h.native.publish(h.workspace);
  assert.equal(h.state.loaded.length,1,'reused images are generated once');
  assert.deepEqual(h.state.draws,[[128,64]]);assert.deepEqual(h.state.renders,[['image/jpeg',0.8]]);
  assert.equal(h.pages[0].notes[0].thumbnailDataUrl,'data:image/jpeg;base64,dGh1bWI=');
  assert.equal(h.pages[0].notes[1].thumbnailDataUrl,h.pages[0].notes[0].thumbnailDataUrl);
- assert.deepEqual(Object.keys(h.pages[0].notes[2]).sort(),['archived','id','locked','syncId','trashed']);
+ assert.deepEqual(Object.keys(h.pages[0].notes[2]).sort(),['archived','id','inBinder','locked','pinned','sortOrder','syncId','trashed']);
+ assert.deepEqual([h.pages[0].notes[2].inBinder,h.pages[0].notes[2].pinned,h.pages[0].notes[2].sortOrder],[true,true,7]);
+ assert.doesNotMatch(JSON.stringify(h.pages[0].notes[2]),/Private|Secret/);
  assert.deepEqual([...h.pages[0].notes[0].images],[]);
  assert.deepEqual(h.state.revoked,h.state.loaded,'temporary source URLs are released');
  h.workspace.revision++;await h.native.publish(h.workspace);assert.equal(h.state.loaded.length,1,'ordinary edits reuse thumbnails');

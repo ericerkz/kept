@@ -1604,6 +1604,8 @@
     "widget_empty_error.couldn_t_load_notes": "Couldn't load notes",
     "widget_empty_no_notes.no_notes_yet": "No notes yet",
     "widget_empty_sign_in.sign_in_to_kept": "Sign in to Kept",
+    "widget_mode_overview.overview": "Overview",
+    "widget_mode_overview.shows_your_default_notes_homepage": "Shows your default notes homepage",
     "widget_mode_pinned.pinned_notes": "Pinned notes",
     "widget_mode_recent.recent_notes": "Recent notes",
     "widget_preview_row_1.grocery_list": "Grocery list",

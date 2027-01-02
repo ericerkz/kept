@@ -1429,6 +1429,8 @@
     "keptwidgetconfigactivity.same_as_kept": "כמו ב-Kept",
     "keptwidgetconfigactivity.tap_a_checklist_item_to_tick_it": "יש להקיש על פריט ברשימה כדי לסמן אותו",
     "localmodelmanager.the_downloaded_model_didn_t_match_the_expected_file": "המודל שהורד לא תאם לקובץ הצפוי ולכן נמחק. כדאי לנסות להוריד אותו שוב.",
+    "widget_mode_overview.overview": "סקירה כללית",
+    "widget_mode_overview.shows_your_default_notes_homepage": "מציג את דף הבית של הפתקים שלך",
     "widget_mode_pinned.pinned_notes": "פתקים מוצמדים"
   },
   "ios": {

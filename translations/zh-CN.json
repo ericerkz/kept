@@ -1604,6 +1604,8 @@
     "widget_empty_error.couldn_t_load_notes": "无法加载笔记",
     "widget_empty_no_notes.no_notes_yet": "暂无笔记",
     "widget_empty_sign_in.sign_in_to_kept": "登录 Kept",
+    "widget_mode_overview.overview": "总览",
+    "widget_mode_overview.shows_your_default_notes_homepage": "显示您的笔记主页",
     "widget_mode_pinned.pinned_notes": "已置顶笔记",
     "widget_mode_recent.recent_notes": "最近笔记",
     "widget_preview_row_1.grocery_list": "购物清单",
