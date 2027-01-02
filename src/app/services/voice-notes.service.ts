@@ -17,7 +17,7 @@ import { OfflineSyncService } from './offline-sync.service';
 
 // Voice notes (#236): recorded by the phone apps, for up to an hour, while Kept
 // is on screen. KeptVoiceNotesPlugin is what the apps implement; they transcribe
-// on the phone only, never through Apple's or Google's servers.
+// on the phone. On iOS, Apple's servers are the fallback, as in Smart Capture.
 export const VOICE_NOTE_LIMIT_MS = 60 * 60_000;
 export const VOICE_NOTE_WARNING_MS = 2 * 60_000;
 const CHUNK = 512 * 1024;

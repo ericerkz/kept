@@ -91,8 +91,8 @@ try {
   const chrome = await chromium.launch({ headless: true });
   browsers.push(chrome);
   const errors = [];
-  async function open({ transcription = 'available', app = true, dark = false, before } = {}) {
-    const context = await chrome.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  async function open({ transcription = 'available', app = true, dark = false, before, context } = {}) {
+    context ||= await chrome.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
     if (app) await context.addInitScript(phone, { m4a, transcription });
     await context.addInitScript(({ session, app }) => {
       if (app) localStorage.setItem('gk_session', JSON.stringify({ ...session.user, token: session.token }));
@@ -385,6 +385,33 @@ try {
       await panel(page).getByRole('button', { name: 'Stop and save' }).tap();
       await page.locator('app-input app-audio-player:visible').getByText('0:00 / 1:05').waitFor();
       await until(async () => await left(page) === 0, 'stored on the device');
+      await context.close();
+    },
+    async 'no scrollbar pushes the panel off centre'() {
+      // Android's scrollbar takes up width. Headless Chromium hides scrollbars unless told not to.
+      const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
+      browsers.push(browser);
+      await note('Long note', '<div>line</div>'.repeat(80));
+      const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, serviceWorkers: 'block' });
+      const { page } = await open({ context });
+      await openNote(page, 'Long note');
+      const scroller = page.locator('app-input .note-main:visible').last();
+      const track = () => scroller.evaluate(el => el.offsetWidth - el.clientWidth);
+      assert.ok(await track() >= 10, 'this browser shows one while editing');
+      await page.locator('app-input .mobile-icon.attachment:visible').last().tap();
+      await page.locator('.attach-menu[data-is-tooltip-open="true"]').getByText('Record voice').tap();
+      await panel(page).waitFor();
+      assert.equal(await track(), 0);
+      const [box, stop] = await Promise.all([panel(page).boundingBox(), panel(page).locator('.voice-stop').boundingBox()]);
+      // On some computers the page also keeps room for its own scrollbar; the phone apps turn that off.
+      const width = await page.evaluate(() => document.documentElement.offsetWidth);
+      assert.ok(Math.abs(box.width - width) < 1, `the panel is full width (${box.width} of ${width})`);
+      assert.ok(Math.abs(stop.x + stop.width / 2 - width / 2) < 1, `Stop is centred (${stop.x + stop.width / 2})`);
+      const from = await scroller.evaluate(el => { el.scrollTop = 0; return el.scrollTop; });
+      await scroller.hover({ position: { x: 100, y: 200 } });
+      await page.mouse.wheel(0, 300);
+      await until(async () => await scroller.evaluate(el => el.scrollTop) > from, 'the note still scrolls');
+      await shot(page, '13-no-scrollbar');
       await context.close();
     },
     async 'recordings and audio files play on a computer'() {

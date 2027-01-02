@@ -1786,6 +1786,10 @@
 // Named twice to outweigh the phone layouts that force the toolbar on.
 :host .note-main.voice-recording.voice-recording.voice-recording {
   .icons-container, .mobile-bottom-bar { display: none !important; }
+
+  // Android's scrollbar takes up width, which would push the panel off centre.
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 .voice-notice {
