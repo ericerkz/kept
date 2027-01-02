@@ -4,7 +4,6 @@ import { uiLocale, uiWeekdays, uiPlural, uiText, uiTimepickerLabels } from 'src/
 import { MAX_FILE_BYTES, isNoteImageFile } from '../../utils/note-images';
 import { newChecklistItemId } from '../../../../shared/checklist-merge';
 import { CollaboratorAccess, binderViewerAccess, isBinderViewer as isBinderViewerUser, usesCollaboratorAccessSheet, viewOnlyCollaboratorIds as viewOnlyIdsOf, withBinderViewerAccess } from '../../utils/collaborator-access';
-import { linkSharesLine } from '../../utils/link-line';
 import { createNoteHtmlContainer, hasJoinedNoteUrls, NO_LINK_PREVIEW_CLASS, sanitizeNoteHtml } from '../../utils/note-html';
 import { checklistBodyParts, serializeChecklistBody, checklistId, DEFAULT_CHECKLIST_ID, type ChecklistBodyPart } from '../../utils/checklist-placement';
 import { NoteI, CheckboxI, NoteImageI, NoteAttachmentI } from '../../interfaces/notes';
@@ -2278,7 +2277,7 @@ export class InputComponent implements OnInit {
     // as in checklist rows and other editors.
     const clicked = event.currentTarget as HTMLElement
     if (event instanceof MouseEvent && (event.ctrlKey || event.metaKey) && clicked.isContentEditable) {
-      const link = this.linkAt(target, clicked, event)
+      const link = this.linkAt(target, clicked)
       if (link) {
         event.preventDefault()
         this.openLink(link)
@@ -2306,7 +2305,7 @@ export class InputComponent implements OnInit {
     this.cancelBodyLinkTouch()
     const body = event.currentTarget as HTMLElement
     if (event.touches.length !== 1 || !body.isContentEditable || document.activeElement === body) return
-    const href = this.linkAt(event.target, body, event.touches[0])
+    const href = this.linkAt(event.target, body)
     if (!href) return
     const touch = event.touches[0]
     const start = { body, href, identifier: touch.identifier, x: touch.clientX, y: touch.clientY, held: false,
@@ -2697,7 +2696,7 @@ export class InputComponent implements OnInit {
     }
     // A tap on a link in a row that isn't being edited opens it, as links do
     // elsewhere. While editing the row, a tap still places the caret.
-    const link = !start.wasFocused && this.linkAt(event.target, el, touch)
+    const link = !start.wasFocused && this.linkAt(event.target, el)
     if (link) {
       event.preventDefault()
       this.pendingCboxFocusPoint = undefined
@@ -2720,40 +2719,21 @@ export class InputComponent implements OnInit {
   // a link instead, like other editors.
   cboxLinkClick(event: MouseEvent, el: HTMLDivElement) {
     if (!(event.ctrlKey || event.metaKey)) return
-    const link = this.linkAt(event.target, el, event)
+    const link = this.linkAt(event.target, el)
     if (!link) return
     event.preventDefault()
     this.openLink(link)
   }
 
   // The link under a click or tap in a note's text or a checklist row: the
-  // nearest http(s), mailto or tel link, or a web address typed as plain text,
-  // never one in code.
-  private linkAt(target: EventTarget | null, el: HTMLElement, point: { clientX: number, clientY: number }) {
+  // nearest http(s), mailto or tel link, never one in code.
+  private linkAt(target: EventTarget | null, el: HTMLElement) {
     const node = target as (Node & Partial<Element>) | null
     const element = typeof node?.closest === 'function' ? node as Element : node?.parentElement
     const anchor = element?.closest<HTMLAnchorElement>('a[href]')
-    if (!anchor && element && el.contains(element) && !element.closest('pre, code, .editor-link-preview-slot')) {
-      return this.textUrlAt(element, point.clientX, point.clientY)
-    }
     if (!anchor || !el.contains(anchor) || anchor.closest('pre, code')) return ''
     const href = anchor.href || anchor.getAttribute('href') || ''
     return /^(https?:|mailto:|tel:)/i.test(href) ? href : ''
-  }
-
-  private textUrlAt(element: Element, x: number, y: number) {
-    for (const node of Array.from(element.childNodes)) {
-      if (node.nodeType !== Node.TEXT_NODE) continue
-      for (const match of (node.textContent || '').matchAll(/https?:\/\/[^\s"'<>]+/g)) {
-        const url = match[0].replace(/[),.;:!?]+$/, '')
-        const range = document.createRange()
-        range.setStart(node, match.index)
-        range.setEnd(node, match.index + url.length)
-        const hit = Array.from(range.getClientRects()).some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)
-        if (hit) return hasJoinedNoteUrls(url) ? '' : url
-      }
-    }
-    return ''
   }
 
   private openLink(href: string) {
@@ -3515,7 +3495,7 @@ export class InputComponent implements OnInit {
       if (anchor.closest(`.editor-link-preview-slot, pre, code, .${NO_LINK_PREVIEW_CLASS}`)) return
       const href = anchor.href || anchor.getAttribute('href') || ''
       if (!/^https?:\/\//i.test(href)) return
-      if (hasJoinedNoteUrls(href) || linkSharesLine(anchor, div)) return
+      if (hasJoinedNoteUrls(href)) return
       const marker = document.createElement('span')
       marker.className = 'editor-link-preview-slot'
       marker.contentEditable = 'false'
@@ -3542,7 +3522,7 @@ export class InputComponent implements OnInit {
         const start = match.index || 0
         const visibleUrl = rawUrl.replace(/[),.;:!?]+$/, '')
         if (!visibleUrl) continue
-        if (hasJoinedNoteUrls(visibleUrl) || linkSharesLine(node, div, start, start + visibleUrl.length)) continue
+        if (hasJoinedNoteUrls(visibleUrl)) continue
         const linkText = node.splitText(start)
         linkText.splitText(visibleUrl.length)
         const marker = document.createElement('span')
@@ -3669,10 +3649,17 @@ export class InputComponent implements OnInit {
         return
       }
       // Text typed straight after a card shows below it, but restored as plain
-      // text it would join the URL and become part of the link (#198).
-      const inline = next && next.nodeName !== 'BR' && !(next instanceof HTMLElement &&
-        /^(DIV|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TABLE|HR)$/.test(next.tagName))
-      if (inline && /^\S/.test(next!.textContent || '')) marker.after(document.createElement('br'))
+      // text it would join the URL and become part of the link (#198). A quote
+      // or closing punctuation already ends the URL, so `"URL" | sh` and
+      // `(see URL).` stay as written.
+      let following = ''
+      for (; next && next.nodeName !== 'BR' && !(next instanceof HTMLElement &&
+        /^(DIV|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TABLE|HR)$/.test(next.tagName)); next = next.nextSibling) {
+        following += next instanceof HTMLElement && next.classList.contains('editor-link-preview-slot')
+          ? next.dataset['url'] || '' : next.textContent || ''
+      }
+      const joined = following.match(/^[^\s"'<>]+/)?.[0] || ''
+      if (joined.replace(/[),.;:!?]+$/, '')) marker.after(document.createElement('br'))
     })
     markers.forEach(marker => {
       const template = document.createElement('template')

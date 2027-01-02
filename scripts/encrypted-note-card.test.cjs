@@ -53,7 +53,7 @@ function harness({ hidden = false, openable = true, globals } = {}) {
     showMessage: message => log.messages.push(message),
     scheduleBuildMasonry() {},
     ignoreOverviewCheckboxEvent: () => false,
-    buildBodySegments(html, richLinkPreviews) { log.segments.push({ html, richLinkPreviews }); return { segments: [], urls: [], inlineLinkCount: 0 } },
+    buildBodySegments(html, richLinkPreviews) { log.segments.push({ html, richLinkPreviews }); return { segments: [], urls: [] } },
     noteLock: {
       isEncrypted: note => note.lockHash === 'e2e',
       lockPreviewHidden: () => hidden,
