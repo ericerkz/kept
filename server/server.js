@@ -37,6 +37,7 @@ const { createWorkspaceImport } = require('./workspace-import');
 const { createBrowserSessions } = require('./browser-session');
 const { authenticateRealtime } = require('./realtime-auth');
 const { initNativeClientSchema, occurrenceId } = require('./native-client');
+const { hashPassword } = require('./password-hash');
 const { mountImageProxyRoutes } = require('./image-proxy');
 const { nextRepeatDueAt, isRepeatOccurrence } = require('./reminder-recurrence');
 const { initOAuthTables, mountOAuthAndMcpRoutes, oauthTokenCanCallApi, resolveOAuthAccessToken,
@@ -1426,10 +1427,6 @@ function generateBackupCodes() {
   const codes = [];
   for (let i = 0; i < 3; i++) codes.push(randomHex(4).toUpperCase());
   return codes;
-}
-
-function hashPassword(password, salt) {
-  return crypto.pbkdf2Sync(String(password), salt, 120000, 32, 'sha256').toString('hex');
 }
 
 function randomAvatarPreset() {

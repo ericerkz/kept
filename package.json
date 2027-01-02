@@ -71,6 +71,7 @@
     "test:overview-image-checklist": "node --test scripts/overview-image-checklist.test.cjs",
     "test:checklist-preview-cache": "node --test scripts/checklist-preview-cache.test.cjs",
     "test:invite": "node server/invite.test.js",
+    "test:reset-password": "node --test server/reset-password.test.js",
     "test:duplicate-users": "node --test server/duplicate-users.test.js",
     "test:duplicate-users:ui": "node scripts/duplicate-user-ui-test.mjs",
     "test:user-roles": "node --test server/user-roles.test.js",

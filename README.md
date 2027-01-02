@@ -454,6 +454,26 @@ docker compose up -d
 
 Your `./data` folder is not replaced by updates.
 
+## Forgotten Password
+
+An admin can set a new password for anyone in User Management. If no admin can sign in, set one from the server itself. Kept can stay running:
+
+```bash
+docker exec -it kept-app node server/reset-password.js
+```
+
+This lists the accounts. Add a username to set its new password, which is asked for without being shown:
+
+```bash
+docker exec -it kept-app node server/reset-password.js <username>
+```
+
+The account is then signed out everywhere. If you have also lost your authenticator and backup codes, add `--turn-off-2fa`.
+
+Use your own container's name if it isn't `kept-app`. On Unraid, open the container's **Console** and run the part starting with `node`. Without Docker, run that part in Kept's folder with the same `SQLITE_PATH` or `DATA_DIR` that Kept uses.
+
+This doesn't unlock locked notes, which have their own passcodes.
+
 ## Configuration
 
 Useful environment variables are documented in `docker-compose.yml`. The common ones are:
