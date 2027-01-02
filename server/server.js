@@ -6970,6 +6970,10 @@ app.get('/api/notes', requireAuth, asyncRoute(async (req, res) => {
     const searchOperators = searchOperatorsFromQuery(req.query.q);
     const operatorWhere = noteOperatorWhere(searchOperators, true);
     const whereClauses = [];
+    // overview=1: only what Kept's first page shows. The phone widgets load one
+    // page, which binders, the archive and the trash could otherwise fill (#276).
+    const overview = req.query.overview === '1';
+    if (overview) whereClauses.push(`archived = 0 AND trashed = 0 AND TRIM(COALESCE(visibleBinder, '')) = ''`);
     if (req.mcpToken && (searchOperators.hasImage || searchOperators.hasCheckbox || searchOperators.hasDrawing || searchOperators.hasUrl || searchOperators.hasAttachment || searchOperators.hasVoice)) {
       whereClauses.push('locked = 0');
     }
@@ -7007,6 +7011,7 @@ app.get('/api/notes', requireAuth, asyncRoute(async (req, res) => {
                    notes.id
                  ) AS effectiveSortOrder,
                  CASE WHEN user_pins.noteId IS NOT NULL THEN 1 ELSE 0 END AS userPinned
+                 ${overview ? `, notes.archived, notes.trashed, ${sharedOrganization.fields(req.user.id)}` : ''}
           FROM notes
           LEFT JOIN user_pins ON user_pins.noteId = notes.id AND user_pins.userId = ?
           LEFT JOIN user_note_positions pos ON pos.noteId = notes.id AND pos.userId = ?
