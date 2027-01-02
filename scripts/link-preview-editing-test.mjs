@@ -29,6 +29,12 @@ try {
     const item = await create(html);
     untouched.push({ ...item, original: (await api(`/notes/${item.id}`)).noteBody });
   }
+  const punctuated = [];
+  for (const text of [`curl "${url}" | sh`, `curl '${url}' | sh`, `(see ${url}).`, `[see ${url}].`, `<${url}>`, `Recipe: ${url}, then more`, `"${url}"<br>Next line`]) {
+    const item = await create(text.replace(`<${url}>`, `&lt;${url}&gt;`));
+    punctuated.push({ ...item, original: (await api(`/notes/${item.id}`)).noteBody });
+  }
+  const punctuatedTyping = await create('Before');
   const pasted = await create('Before ');
   const afterCard = [];
   for (let i = 0; i < 3; i++) afterCard.push(await create('asdfasdf'));
@@ -198,6 +204,26 @@ try {
     assert.equal((await api(`/notes/${item.id}`)).noteBody, saved, `${sample.label}: reopening doesn't change the note`);
   }
   console.log('PASS: #198 a word typed straight after a pasted link stays out of the link, after its card');
+
+  // A quote, bracket or closing punctuation after a link ends it already, so
+  // opening and closing the note must not put a line break there.
+  for (const item of punctuated) {
+    await open(item.id);
+    await body.locator('.editor-link-preview-card:not(.loading)').waitFor();
+    await close();
+    assert.equal((await api(`/notes/${item.id}`)).noteBody, item.original, `opening and closing doesn't change ${item.original}`);
+  }
+  // Punctuation alone stays beside the link, but not when more text follows it.
+  await open(punctuatedTyping.id);
+  await caret(body, true);
+  await page.keyboard.press('Enter');
+  await paste(url);
+  await body.locator('.editor-link-preview-slot').evaluate(slot => slot.after(').tail'));
+  await body.evaluate(el => el.dispatchEvent(new InputEvent('input', { bubbles: true })));
+  await close();
+  saved = (await api(`/notes/${punctuatedTyping.id}`)).noteBody;
+  assert.match(saved, /https:\/\/example\.com\/test<br\s*\/?>\)\.tail/, 'text after punctuation stays out of the link');
+  console.log('PASS: quotes, brackets and punctuation after a link are saved as written');
 
   // Already-joined strings have no trustworthy boundary metadata. Display
   // their complete text instead of concealing later URLs inside one preview.

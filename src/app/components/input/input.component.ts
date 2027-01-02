@@ -3948,10 +3948,17 @@ export class InputComponent implements OnInit {
         return
       }
       // Text typed straight after a card shows below it, but restored as plain
-      // text it would join the URL and become part of the link (#198).
-      const inline = next && next.nodeName !== 'BR' && !(next instanceof HTMLElement &&
-        /^(DIV|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TABLE|HR)$/.test(next.tagName))
-      if (inline && /^\S/.test(next!.textContent || '')) marker.after(document.createElement('br'))
+      // text it would join the URL and become part of the link (#198). A quote
+      // or closing punctuation already ends the URL, so `"URL" | sh` and
+      // `(see URL).` stay as written.
+      let following = ''
+      for (; next && next.nodeName !== 'BR' && !(next instanceof HTMLElement &&
+        /^(DIV|P|UL|OL|LI|H[1-6]|PRE|BLOCKQUOTE|TABLE|HR)$/.test(next.tagName)); next = next.nextSibling) {
+        following += next instanceof HTMLElement && next.classList.contains('editor-link-preview-slot')
+          ? next.dataset['url'] || '' : next.textContent || ''
+      }
+      const joined = following.match(/^[^\s"'<>]+/)?.[0] || ''
+      if (joined.replace(/[),.;:!?]+$/, '')) marker.after(document.createElement('br'))
     })
     markers.forEach(marker => {
       const template = document.createElement('template')
