@@ -12,7 +12,7 @@ import { Component, OnInit, ViewChild, ElementRef, ChangeDetectorRef, Input, Hos
 import { Router } from '@angular/router';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-import { noteAppearance, noteIllustrationBase, notePatternImage, validNotePattern } from '../../utils/note-appearance';
+import { noteAppearance, noteColourHex, noteIllustrationBase, notePatternImage, validNotePattern } from '../../utils/note-appearance';
 import { drawingHasTransparency } from '../../utils/drawing-background';
 import { bgImages, bgColors } from 'src/app/interfaces/tooltip';
 import { SharedService, type WidgetCreateRequest } from 'src/app/services/shared.service';
@@ -1076,7 +1076,7 @@ export class InputComponent implements OnInit {
       noteTitle: this.noteTitle.nativeElement.innerHTML,
       noteBody: bodyHtml,
       pinned: this.notePin.nativeElement.dataset['pinned'] === "true", // converting string to bool,
-      bgColor: this.noteMain.nativeElement.style.backgroundColor,
+      bgColor: this.noteColourForSave(),
       bgImage: this.illustrationBackground,
       pattern: this.pattern,
       checkBoxes: checkBoxesForSave,
@@ -1259,18 +1259,29 @@ export class InputComponent implements OnInit {
     }
   }
 
+  // The browser reads #77172e back as rgb(119, 23, 46). Keep the colour as it
+  // was stored unless a different one was chosen.
+  private noteColourForSave() {
+    const colour = this.noteMain.nativeElement.style.backgroundColor
+    const stored = this.noteToEdit?.bgColor
+    return stored && noteColourHex(stored) === noteColourHex(colour) ? stored : colour
+  }
+
   private noteSaveSnapshot(note: NoteI) {
     return JSON.stringify({
       noteTitle: note.noteTitle || '',
       noteBody: this.auth.canonicalImageHtml(note.noteBody || ''),
       pinned: !!note.pinned,
-      bgColor: note.bgColor || '',
+      bgColor: noteColourHex(note.bgColor) || note.bgColor || '',
       bgImage: note.bgImage || '',
       pattern: validNotePattern(note.pattern),
       checkBoxes: this.normalizeCheckBoxes(note.checkBoxes || []),
       images: this.normalizeImages(note.images || []),
       isCbox: !!note.isCbox,
-      labels: this.normalizeLabels(note.labels || []),
+      // By name, as an opened note's labels are matched: the label list can give
+      // them another order, or an id the stored note lacks.
+      labels: this.normalizeLabels(note.labels || []).map(({ name, added }) => ({ name, added }))
+        .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
       binder: note.binder || '',
       archived: !!note.archived,
       trashed: !!note.trashed

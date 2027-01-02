@@ -146,7 +146,7 @@ async function fixture(local = false) {
     labelsForSave: async () => [], isDrawingNote: false, isCbox: { value: false },
     currentCheckBoxesForSave: () => [], editorBodyHtml: () => '<p>Final mobile edit</p>',
     images: [], attachments: [], pendingAttachmentFiles: [], selectedCollaboratorIds: [], viewOnlyCollaboratorIds: [],
-    hasMeaningfulBody: value => !!value, noteChangedForSave: () => true, noteSaveSnapshot: JSON.stringify,
+    hasMeaningfulBody: value => !!value, noteChangedForSave: () => true, noteSaveSnapshot: JSON.stringify, noteColourForSave: () => '',
     notesService: service, auth: { canonicalImageUrl: value => value, isAuthExpiredError: () => false },
     uploadPendingAttachments: async () => {}, flushPendingReminderSaves() {}, updateLastEditedTime() {},
     Shared: { closeModal: { next: () => { editor.closed = true; } } },

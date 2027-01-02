@@ -47,7 +47,7 @@ function editor() {
     hasMeaningfulBody: html => !!html?.replace(/<[^>]*>/g, '').replace(/[\u200b-\u200d\ufeff]/g, '').trim() || /<(img|hr|table)\b/.test(html || ''),
     auth: { canonicalImageUrl: url => url, isAuthExpiredError: () => false },
     reminderService: { reminders$: { value: [] } },
-    noteChangedForSave: () => true, noteSaveSnapshot: JSON.stringify,
+    noteChangedForSave: () => true, noteSaveSnapshot: JSON.stringify, noteColourForSave: () => '',
     applyPendingCollaborators: async () => {}, uploadPendingAttachments: async () => {},
     flushPendingReminderSaves: () => {},
     closeNote: () => { instance.closed = true; instance.editorGeneration++; },
