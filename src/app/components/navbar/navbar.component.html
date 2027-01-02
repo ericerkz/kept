@@ -115,6 +115,11 @@
                     <span class="label">{{ 'common.attachments' | translate }}</span>
                   </div>
 
+                  <div class="filter-item" [class.active]="isFilterActive('!voice')" (click)="toggleFilter('!voice')">
+                    <div class="checkbox"><div class="check-mark"></div></div>
+                    <span class="label">{{ 'voice.voice' | translate }}</span>
+                  </div>
+
                   <div class="filter-item" [class.active]="isFilterActive('!todo')" (click)="toggleFilter('!todo')">
                     <div class="checkbox"><div class="check-mark"></div></div>
                     <span class="label">{{ 'navbar.checkboxes' | translate }}</span>

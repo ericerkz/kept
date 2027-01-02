@@ -71,6 +71,10 @@ test('MCP and OAuth list/search responses hide locked content and verifiers; fir
     customPreview: 'SECRET-CUSTOM-7391', bodyPreview: 'SECRET-PREVIEW-7391'
   });
   const ordinary = await createNote({ noteTitle: 'Ordinary', noteBody: 'Public body', checkBoxes: [], locked: false });
+  const recording = new FormData();
+  recording.append('file', new Blob(['audio'], { type: 'audio/mp4' }), 'memo.m4a');
+  assert.equal((await fetch(`${fixture.origin}/api/notes/${note.id}/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` }, body: recording })).status, 201);
+  assert.deepEqual((await request('/api/notes?view=card&q=!voice', { token: sessionToken })).payload.notes.map(item => item.id), [note.id]);
   const readToken = await oauthToken('kept.read');
   for (const token of [mcpToken, readToken]) {
     for (const path of ['/api/notes', '/api/notes?view=card', `/api/notes/${note.id}`, '/api/notes/search?q=Locked']) {
@@ -94,6 +98,7 @@ test('MCP and OAuth list/search responses hide locked content and verifiers; fir
       }
     }
     assert.equal((await request('/api/notes?view=card&q=!todo', { token })).payload.notes.some(item => item.id === note.id), false);
+    assert.deepEqual((await request('/api/notes?view=card&q=!voice', { token })).payload.notes, [], 'nor that it holds a recording');
     assert.equal((await request(`/api/notes/${ordinary.id}`, { token })).payload.noteBody, 'Public body');
     await request('/api/sync/bootstrap?protocolVersion=2', { token, status: 403 });
   }

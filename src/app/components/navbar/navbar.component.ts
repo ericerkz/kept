@@ -207,6 +207,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       else if (/^!d(?:r(?:a(?:w(?:ing)?)?)?)?$/.test(t)) filters.push({ label: 'Drawings', code: t })
       else if (/^!url?$/.test(t)) filters.push({ label: 'Links', code: t })
       else if (/^!a(?:t(?:t(?:a(?:c(?:h(?:m(?:e(?:n(?:t)?)?)?)?)?)?)?)?)?$/.test(t)) filters.push({ label: 'Attachments', code: t })
+      else if (/^!v(?:o(?:i(?:c(?:e)?)?)?)?$/.test(t)) filters.push({ label: 'Voice', code: t })
       else if (/^!label:[a-z0-9_-]+$/.test(t)) filters.push({ label: `Label: ${t.replace(/^!label:/, '')}`, code: t })
       else if (/^!l(?:a(?:b(?:e(?:l(?::[a-z0-9_-]+)?)?)?)?)?$/.test(t)) filters.push({ label: 'Any Label', code: t })
     }

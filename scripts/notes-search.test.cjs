@@ -10,6 +10,7 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/pipes/notes-tools
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true }
 }).outputText, { exports: pipeExports, require(name) {
   if (name.endsWith('/note-search-date')) return require('../shared/note-search-date');
+  if (name.endsWith('/utils/attachments')) return require('../src/app/utils/attachments.ts');
   if (name === '@angular/core') return { Pipe: () => value => value, Optional: () => () => undefined };
   return {};
 } });
@@ -261,9 +262,11 @@ for (const [query, fields] of [
   ['!label', { labels: [{ name: 'Projects', added: true }] }],
   ['!url', { noteBody: 'https://example.com' }],
   ['!attachment', { hasAttachments: true }],
+  ['!voice', { attachments: [{ originalName: 'Voice note 2026-12-29 09.05.07 (0m04s).m4a' }] }],
+  ['!v', { attachments: [{ originalName: 'plan.pdf' }, { originalName: 'Interview.MP3' }] }],
 ]) {
   test(`${query} still filters without literal text`, () => {
-    assert.deepEqual(search([note(1, fields), note(2)], query), [1]);
+    assert.deepEqual(search([note(1, fields), note(2, { attachments: query.startsWith('!v') ? [{ originalName: 'voice.pdf' }] : [] })], query), [1]);
   });
 }
 

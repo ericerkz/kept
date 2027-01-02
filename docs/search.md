@@ -8,6 +8,7 @@ Use **Filters** beside the search box, or type a filter directly. Combine filter
 | `!drawing` | A drawing |
 | `!url` | Links |
 | `!attachment` | File attachments |
+| `!voice` | Voice notes and other audio files |
 | `!todo` | Checklist items |
 | `!label` | Any label |
 | `!label:travel` | The Travel label; use lowercase and hyphens for spaces, such as `!label:home-office` |

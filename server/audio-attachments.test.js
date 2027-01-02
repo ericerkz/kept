@@ -35,6 +35,15 @@ test('audio attachments (#236)', async () => {
       assert.match(file.headers.get('content-disposition'), /^attachment;/);
       assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
     }
+    // !voice finds notes with something to listen to.
+    const document = await (await api('/notes', { noteTitle: 'Voice lessons', noteBody: 'voice', isCbox: false, labels: [], images: [] })).json();
+    const form = new FormData();
+    form.append('file', new Blob(['%PDF'], { type: 'application/pdf' }), 'voice.pdf');
+    assert.equal((await api(`/notes/${document.id}/attachments`, form)).status, 201);
+    const found = async q => (await (await api(`/notes?view=card&q=${encodeURIComponent(q)}`)).json()).notes.map(item => item.id);
+    for (const q of ['!voice', '!v', 'audio !VOICE', '!voice !attachment']) assert.deepEqual(await found(q), [note.id], q);
+    assert.deepEqual(await found('lessons !voice'), []);
+    assert.deepEqual((await found('!attachment')).sort(), [note.id, document.id].sort());
     for (const [name, type] of [['a.mp3', 'audio/mp4'], ['a.html', 'audio/mp4'], ['a.mp4', 'video/mp4'], ['a.m4a', 'text/html'], ['a.svg', 'audio/mpeg']]) {
       const response = await upload(name, type);
       assert.equal(response.status, 400, `${name} as ${type} is refused`);

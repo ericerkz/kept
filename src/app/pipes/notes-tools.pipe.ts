@@ -1,4 +1,5 @@
 import { parseDateSearch } from '../../../shared/note-search-date';
+import { audioAttachmentType } from '../utils/attachments';
 import { createNoteHtmlContainer } from '../utils/note-html';
 import { NgZone, Optional, Pipe, PipeTransform } from '@angular/core';
 import { NoteI } from '../interfaces/notes';
@@ -7,7 +8,7 @@ import { AuthService } from '../services/auth.service';
 interface ParsedSearch {
   text: string
   dateRange: { start: Date; end: Date } | null
-  operators: { hasImage: boolean; hasCheckbox: boolean; hasDrawing: boolean; hasAnyLabel: boolean; hasUrl: boolean; hasAttachment: boolean; labels: string[] }
+  operators: { hasImage: boolean; hasCheckbox: boolean; hasDrawing: boolean; hasAnyLabel: boolean; hasUrl: boolean; hasAttachment: boolean; hasVoice: boolean; labels: string[] }
   empty: boolean
   invalidDate: boolean
   textTokens: string[]
@@ -193,16 +194,18 @@ export class NotesToolsPipe implements PipeTransform {
     let hasAnyLabel = false
     let hasUrl = false
     let hasAttachment = false
+    let hasVoice = false
     for (const t of tokens) {
       if (/^!i(?:m(?:a(?:g(?:e)?)?)?)?$/.test(t)) hasImage = true
       else if (/^!t(?:o(?:d(?:o)?)?)?$/.test(t)) hasCheckbox = true
       else if (/^!d(?:r(?:a(?:w(?:ing)?)?)?)?$/.test(t)) hasDrawing = true
       else if (/^!url?$/.test(t)) hasUrl = true
       else if (/^!a(?:t(?:t(?:a(?:c(?:h(?:m(?:e(?:n(?:t)?)?)?)?)?)?)?)?)?$/.test(t)) hasAttachment = true
+      else if (/^!v(?:o(?:i(?:c(?:e)?)?)?)?$/.test(t)) hasVoice = true
       else if (/^!label:[a-z0-9_-]+$/.test(t)) labels.push(t.replace(/^!label:/, ''))
       else if (/^!l(?:a(?:b(?:e(?:l(?::[a-z0-9_-]+)?)?)?)?)?$/.test(t)) hasAnyLabel = true
     }
-    return { hasImage, hasCheckbox, hasDrawing, hasAnyLabel, hasUrl, hasAttachment, labels }
+    return { hasImage, hasCheckbox, hasDrawing, hasAnyLabel, hasUrl, hasAttachment, hasVoice, labels }
   }
 
   private removeOperators(query: string) {
@@ -214,23 +217,25 @@ export class NotesToolsPipe implements PipeTransform {
         !/^!d(?:r(?:a(?:w(?:ing)?)?)?)?$/.test(t) &&
         !/^!t(?:o(?:d(?:o)?)?)?$/.test(t) &&
         !/^!a(?:t(?:t(?:a(?:c(?:h(?:m(?:e(?:n(?:t)?)?)?)?)?)?)?)?)?$/.test(t) &&
+        !/^!v(?:o(?:i(?:c(?:e)?)?)?)?$/.test(t) &&
         !/^!url?$/.test(t)
       )
       .join(' ')
       .trim()
   }
 
-  private hasOperators(operators: { hasImage: boolean; hasCheckbox: boolean; hasDrawing: boolean; hasAnyLabel: boolean; hasUrl: boolean; hasAttachment: boolean; labels: string[] }) {
-    return operators.hasImage || operators.hasCheckbox || operators.hasDrawing || operators.hasAnyLabel || operators.hasUrl || operators.hasAttachment || !!operators.labels.length
+  private hasOperators(operators: { hasImage: boolean; hasCheckbox: boolean; hasDrawing: boolean; hasAnyLabel: boolean; hasUrl: boolean; hasAttachment: boolean; hasVoice: boolean; labels: string[] }) {
+    return operators.hasImage || operators.hasCheckbox || operators.hasDrawing || operators.hasAnyLabel || operators.hasUrl || operators.hasAttachment || operators.hasVoice || !!operators.labels.length
   }
 
-  private matchesOperators(note: NoteI, operators: { hasImage: boolean; hasCheckbox: boolean; hasDrawing: boolean; hasAnyLabel: boolean; hasUrl: boolean; hasAttachment: boolean; labels: string[] }) {
+  private matchesOperators(note: NoteI, operators: { hasImage: boolean; hasCheckbox: boolean; hasDrawing: boolean; hasAnyLabel: boolean; hasUrl: boolean; hasAttachment: boolean; hasVoice: boolean; labels: string[] }) {
     if (operators.hasImage && !this.noteHasImage(note)) return false
     if (operators.hasCheckbox && !this.noteHasTodos(note)) return false
     if (operators.hasDrawing && !this.noteHasDrawing(note)) return false
     if (operators.hasAnyLabel && !this.noteHasAnyLabel(note)) return false
     if (operators.hasUrl && !this.noteHasUrl(note)) return false
     if (operators.hasAttachment && !this.noteHasAttachment(note)) return false
+    if (operators.hasVoice && !this.noteHasVoice(note)) return false
     if (operators.labels.length) {
       const noteLabels = (note.labels || [])
         .filter(label => label.added)
@@ -264,6 +269,10 @@ export class NotesToolsPipe implements PipeTransform {
 
   private noteHasAttachment(note: NoteI) {
     return !!(note.hasAttachments || note.attachmentCount || (note.attachments || []).length)
+  }
+
+  private noteHasVoice(note: NoteI) {
+    return !!(note.attachments || []).some(attachment => audioAttachmentType(attachment.originalName))
   }
 
   private labelSlug(label: string) {

@@ -2136,6 +2136,7 @@ function searchTextFromQuery(query) {
       !/^!d(?:r(?:a(?:w(?:ing)?)?)?)?$/i.test(token) &&
       !/^!t(?:o(?:d(?:o)?)?)?$/i.test(token) &&
       !/^!a(?:t(?:t(?:a(?:c(?:h(?:m(?:e(?:n(?:t)?)?)?)?)?)?)?)?)?$/i.test(token) &&
+      !/^!v(?:o(?:i(?:c(?:e)?)?)?)?$/i.test(token) &&
       !/^!url?$/i.test(token)
     )
     .join(' ')
@@ -2160,6 +2161,7 @@ function searchOperatorsFromQuery(query) {
     hasAnyLabel: false,
     hasUrl: false,
     hasAttachment: false,
+    hasVoice: false,
     labels: []
   };
   for (const token of String(query || '').toLowerCase().split(/\s+/).filter(Boolean)) {
@@ -2168,6 +2170,7 @@ function searchOperatorsFromQuery(query) {
     else if (/^!d(?:r(?:a(?:w(?:ing)?)?)?)?$/.test(token)) operators.hasDrawing = true;
     else if (/^!url?$/.test(token)) operators.hasUrl = true;
     else if (/^!a(?:t(?:t(?:a(?:c(?:h(?:m(?:e(?:n(?:t)?)?)?)?)?)?)?)?)?$/.test(token)) operators.hasAttachment = true;
+    else if (/^!v(?:o(?:i(?:c(?:e)?)?)?)?$/.test(token)) operators.hasVoice = true;
     else if (/^!label:[a-z0-9_-]+$/.test(token)) operators.labels.push(token.slice('!label:'.length));
     else if (/^!l(?:a(?:b(?:e(?:l)?)?)?)?$/.test(token)) operators.hasAnyLabel = true;
   }
@@ -2197,6 +2200,10 @@ function noteOperatorWhere(operators, organizationVisible = false) {
     )`);
   }
   if (operators.hasAttachment) clauses.push(`attachmentCount > 0`);
+  if (operators.hasVoice) {
+    clauses.push(`EXISTS (SELECT 1 FROM note_attachments audio WHERE audio.noteId = accessible_notes.id
+      AND (${['m4a', 'mp3', 'wav', 'ogg', 'aac', 'flac'].map(type => `LOWER(audio.originalName) LIKE '%.${type}'`).join(' OR ')}))`);
+  }
   for (const label of operators.labels) {
     clauses.push(`LOWER(REPLACE(COALESCE(${labelField}, ''), ' ', '-')) LIKE ?`);
     params.push(`%${label}%`);
@@ -6962,7 +6969,7 @@ app.get('/api/notes', requireAuth, asyncRoute(async (req, res) => {
     const searchOperators = searchOperatorsFromQuery(req.query.q);
     const operatorWhere = noteOperatorWhere(searchOperators, true);
     const whereClauses = [];
-    if (req.mcpToken && (searchOperators.hasImage || searchOperators.hasCheckbox || searchOperators.hasDrawing || searchOperators.hasUrl || searchOperators.hasAttachment)) {
+    if (req.mcpToken && (searchOperators.hasImage || searchOperators.hasCheckbox || searchOperators.hasDrawing || searchOperators.hasUrl || searchOperators.hasAttachment || searchOperators.hasVoice)) {
       whereClauses.push('locked = 0');
     }
     const queryParams = [req.user.id, req.user.id, req.user.id, req.user.id];
