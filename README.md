@@ -68,6 +68,7 @@ Keep notes on your device with no account or server. Use the native app offline,
 ## More than basic notes
 
 - Text and rich notes, including code blocks with syntax highlighting
+- Voice notes: record up to an hour in the iOS and Android apps, with live transcription on supported phones, and play them back on any device
 - Rich hyperlinks - copy and paste just a URL and a pretty whole-card preview will get created
 - Nested checklists with drag-to-reorder
 - Images, drawings, links and file attachments
