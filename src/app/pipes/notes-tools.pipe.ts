@@ -130,7 +130,7 @@ export class NotesToolsPipe implements PipeTransform {
       for (const note of NotesToolsPipe.searchQueue) {
         if (deadline ? deadline.timeRemaining() <= 1 : performance.now() >= until) break
         NotesToolsPipe.searchQueue.delete(note)
-        this.noteWords(this.getNoteHaystack(note))
+        this.getNoteHaystack(note)
       }
       if (NotesToolsPipe.searchQueue.size) this.outsideAngular(() => idle(step))
       else NotesToolsPipe.searchQueueRunning = false
@@ -339,9 +339,9 @@ export class NotesToolsPipe implements PipeTransform {
   }
 
   private closeEnough(word: string, token: string) {
-    if (Math.abs(word.length - token.length) > 2) return false
     const limit = token.length > 7 ? 2 : (token.length > 4 ? 1 : 0)
-    return this.levenshtein(word, token) <= limit
+    if (limit === 0 || Math.abs(word.length - token.length) > limit) return false
+    return this.levenshtein(word, token, limit) <= limit
   }
 
   private isSubsequence(needle: string, word: string) {
@@ -353,18 +353,22 @@ export class NotesToolsPipe implements PipeTransform {
     return false
   }
 
-  private levenshtein(a: string, b: string) {
+  private levenshtein(a: string, b: string, limit = Infinity) {
+    if (Math.abs(a.length - b.length) > limit) return limit + 1
     const row = Array.from({ length: b.length + 1 }, (_, i) => i)
     for (let i = 1; i <= a.length; i++) {
       let previous = row[0]
       row[0] = i
+      let rowMin = row[0]
       for (let j = 1; j <= b.length; j++) {
         const temp = row[j]
         row[j] = a[i - 1] === b[j - 1]
           ? previous
           : Math.min(previous + 1, row[j] + 1, row[j - 1] + 1)
+        if (row[j] < rowMin) rowMin = row[j]
         previous = temp
       }
+      if (rowMin > limit) return limit + 1
     }
     return row[b.length]
   }

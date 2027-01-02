@@ -1,6 +1,6 @@
 import { uiText } from 'src/app/i18n/messages';
 import { parseDateSearch } from '../../../../shared/note-search-date';
-import { Component, ElementRef, HostBinding, HostListener, OnInit, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { Component, ElementRef, HostBinding, HostListener, OnDestroy, OnInit, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from 'src/app/services/auth.service';
 import { SharedService } from 'src/app/services/shared.service';
@@ -20,7 +20,7 @@ import { noteLinksAsIds } from 'src/app/utils/note-link';
     styleUrls: ['./navbar.component.scss'],
     standalone: false
 })
-export class NavbarComponent implements OnInit {
+export class NavbarComponent implements OnInit, OnDestroy {
   logoClickCount = 0;
   logoClickTimer?: any;
   eggDismissTimer?: any;
@@ -99,9 +99,53 @@ export class NavbarComponent implements OnInit {
   }
 
   searchExpanded = false
+  searchDraft = ''
+  private lastSyncedSearchQuery = ''
+  private searchInputTimer?: ReturnType<typeof setTimeout>
+
+  get displaySearchQuery() {
+    if (this.Shared.searchQuery !== this.lastSyncedSearchQuery) {
+      this.lastSyncedSearchQuery = this.Shared.searchQuery
+      this.searchDraft = this.Shared.searchQuery
+    }
+    return this.searchDraft
+  }
+
+  private cancelSearchTimer() {
+    if (!this.searchInputTimer) return
+    clearTimeout(this.searchInputTimer)
+    this.searchInputTimer = undefined
+  }
+
+  private flushSearchInput() {
+    if (!this.searchInputTimer) return
+    this.cancelSearchTimer()
+    this.lastSyncedSearchQuery = this.searchDraft
+    this.Shared.setSearchQuery(this.searchDraft)
+  }
+
+  private setSearchQueryImmediate(query: string) {
+    this.cancelSearchTimer()
+    this.searchDraft = query
+    this.lastSyncedSearchQuery = query
+    this.Shared.setSearchQuery(query)
+  }
 
   updateSearch(event: Event) {
-    this.Shared.setSearchQuery((event.target as HTMLInputElement).value)
+    const value = (event.target as HTMLInputElement).value
+    this.searchDraft = value
+    this.cancelSearchTimer()
+    if (!value) {
+      this.lastSyncedSearchQuery = ''
+      this.Shared.setSearchQuery('')
+      return
+    }
+    // Debounce filtering and network search so typing stays responsive on large libraries.
+    this.searchInputTimer = setTimeout(() => {
+      this.searchInputTimer = undefined
+      this.lastSyncedSearchQuery = value
+      this.Shared.setSearchQuery(value)
+    }, 180)
   }
 
   // A pasted link to one of this server's notes becomes its #id, which finds
@@ -120,7 +164,7 @@ export class NavbarComponent implements OnInit {
   }
 
   clearSearch() {
-    this.Shared.setSearchQuery('')
+    this.setSearchQueryImmediate('')
   }
 
   onSearchFocus() {
@@ -135,6 +179,7 @@ export class NavbarComponent implements OnInit {
 
   onSearchKeydown(event: KeyboardEvent) {
     if (event.key === 'Enter') {
+      this.flushSearchInput()
       this.searchInput?.nativeElement.blur()
     }
   }
@@ -143,7 +188,7 @@ export class NavbarComponent implements OnInit {
     const current = this.Shared.searchQuery.trim()
     if (current.includes(filter)) return
     const next = current ? `${current} ${filter}` : filter
-    this.Shared.setSearchQuery(next)
+    this.setSearchQueryImmediate(next)
     if (this.searchInput) {
       this.searchInput.nativeElement.value = next
       this.searchInput.nativeElement.blur()
@@ -183,7 +228,7 @@ export class NavbarComponent implements OnInit {
 
   toggleDateFilter() {
     if (this.hasDateFilter) this.clearDateFilter()
-    else this.Shared.setSearchQuery(`${this.Shared.searchQuery.trim()} !date `.trimStart())
+    else this.setSearchQueryImmediate(`${this.Shared.searchQuery.trim()} !date `.trimStart())
     this.focusDateSearch()
   }
 
@@ -191,7 +236,7 @@ export class NavbarComponent implements OnInit {
     const base = parseDateSearch(this.Shared.searchQuery).text
     const candidate = parseDateSearch(`!date ${value.trim()}`)
     if (candidate.invalid || !candidate.range || candidate.filters.length !== 1 || candidate.text.trim()) return
-    this.Shared.setSearchQuery(`${base} ${candidate.filters[0].code}`.trim())
+    this.setSearchQueryImmediate(`${base} ${candidate.filters[0].code}`.trim())
     this.focusDateSearch()
   }
 
@@ -200,7 +245,7 @@ export class NavbarComponent implements OnInit {
   }
 
   clearDateFilter() {
-    this.Shared.setSearchQuery(parseDateSearch(this.Shared.searchQuery).text)
+    this.setSearchQueryImmediate(parseDateSearch(this.Shared.searchQuery).text)
   }
 
   private focusDateSearch() {
@@ -215,13 +260,13 @@ export class NavbarComponent implements OnInit {
     const escaped = this.escapeRegExp(code)
     const regex = new RegExp(`(^|\\s)${escaped}(\\s|$)`, 'g')
     const next = this.Shared.searchQuery.replace(regex, ' ').replace(/\s+/g, ' ').trim()
-    this.Shared.setSearchQuery(next)
+    this.setSearchQueryImmediate(next)
   }
 
   clearAllFilters() {
     const current = parseDateSearch(this.Shared.searchQuery).text
     const next = current.split(/\s+/).filter(t => !t.startsWith('!')).join(' ').trim()
-    this.Shared.setSearchQuery(next)
+    this.setSearchQueryImmediate(next)
     this.isFiltersOpen = false
   }
 
@@ -715,6 +760,10 @@ export class NavbarComponent implements OnInit {
   }
 
   ngOnInit(): void {
+  }
+
+  ngOnDestroy(): void {
+    this.cancelSearchTimer()
   }
 
   @HostListener('window:scroll')
