@@ -397,7 +397,7 @@ try {
       await openNote(page, 'Long note');
       const scroller = page.locator('app-input .note-main:visible').last();
       const track = () => scroller.evaluate(el => el.offsetWidth - el.clientWidth);
-      assert.ok(await track() >= 10, 'this browser shows one while editing');
+      assert.equal(await track(), 0, 'nor while editing');
       await page.locator('app-input .mobile-icon.attachment:visible').last().tap();
       await page.locator('.attach-menu[data-is-tooltip-open="true"]').getByText('Record voice').tap();
       await panel(page).waitFor();

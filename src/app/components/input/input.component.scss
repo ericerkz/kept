@@ -1304,6 +1304,12 @@
       overflow-x: hidden;
       overflow-y: auto;
       height: 100%;
+
+      // Android would keep a scrollbar on screen, even at rest.
+      @media (pointer: coarse) {
+        scrollbar-width: none;
+        &::-webkit-scrollbar { display: none; }
+      }
     }
 
     .note-main > .note-container {
