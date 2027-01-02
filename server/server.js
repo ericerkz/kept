@@ -6772,18 +6772,30 @@ async function applyWorkspaceReminderOccurrence(userId,mutation) {
   const version=Number(reminder.scheduleVersion || 1);
   if (Number(payload.scheduleVersion) !== version || reminder.status === 'dismissed') return {ok:true,skipped:true,id:reminder.id};
   const due=normalizeReminderDueAt(payload.occurrenceDueAtUtc);
-  if (!due || !Number.isFinite(Date.parse(due)) || Date.parse(due) > Date.now() ||
-    occurrenceId({...reminder,dueAtUtc:due,scheduleVersion:version}) !== payload.occurrenceId ||
-    !isRepeatOccurrence(reminder.scheduleAnchorAtUtc || reminder.dueAtUtc,due,parseRepeatRule(reminder.repeatRule),reminder.timezone || 'UTC')) return {ok:false,error:'Invalid reminder occurrence.'};
+  const happened=!!due && Number.isFinite(Date.parse(due)) && Date.parse(due) <= Date.now() &&
+    occurrenceId({...reminder,dueAtUtc:due,scheduleVersion:version}) === payload.occurrenceId;
+  const scheduled=happened && !!(reminder.scheduleAnchorAtUtc || reminder.dueAtUtc) &&
+    isRepeatOccurrence(reminder.scheduleAnchorAtUtc || reminder.dueAtUtc,due,parseRepeatRule(reminder.repeatRule),reminder.timezone || 'UTC');
+  // A location reminder goes off on arriving or leaving, whenever that is (#273).
+  if (happened && !scheduled && reminder.locationName && reminder.latitude != null && reminder.longitude != null) {
+    // One set again since then is waiting for the next visit.
+    if (reminder.status === 'pending' && normalizeLwwStamp(mutation.lww || {}).physicalMs >= Number(reminder.lwwPhysicalMs || 0)) await saveReminderProgress(reminder,reminder.dueAtUtc,'fired');
+    return {ok:true,resourceType:'reminder',syncId:reminder.syncId,id:reminder.id};
+  }
+  if (!scheduled) return {ok:false,error:'Invalid reminder occurrence.'};
   await persistReminderOccurrence({...await enrichReminderResponse(reminder),dueAtUtc:due});
   const next=nextRepeatDueAt(due,parseRepeatRule(reminder.repeatRule),reminder.timezone || 'UTC',Date.now(),reminder.scheduleAnchorAtUtc || due);
   if ((next && Date.parse(next) > Date.parse(reminder.dueAtUtc || '')) || (!next && reminder.status === 'pending' && Date.parse(reminder.dueAtUtc) === Date.parse(due))) {
-    const stamp=serverLwwStamp();
-    await run(`UPDATE reminders SET dueAtUtc = ?,status = ?,updatedAt = ?,lwwPhysicalMs = ?,lwwLogical = ?,lwwDeviceId = ?,lwwOperationId = ?
-      WHERE id = ? AND userId = ?`, [next || due,next ? 'pending' : 'fired',new Date().toISOString(),stamp.physicalMs,stamp.logical,stamp.deviceId,stamp.operationId,reminder.id,userId]);
-    await recordReminderSyncChange(await get('SELECT * FROM reminders WHERE id = ?', [reminder.id]),'upsert');
+    await saveReminderProgress(reminder,next || due,next ? 'pending' : 'fired');
   }
   return {ok:true,resourceType:'reminder',syncId:reminder.syncId,id:reminder.id};
+}
+
+async function saveReminderProgress(reminder,dueAtUtc,status) {
+  const stamp=serverLwwStamp();
+  await run(`UPDATE reminders SET dueAtUtc = ?,status = ?,updatedAt = ?,lwwPhysicalMs = ?,lwwLogical = ?,lwwDeviceId = ?,lwwOperationId = ?
+    WHERE id = ? AND userId = ?`, [dueAtUtc,status,new Date().toISOString(),stamp.physicalMs,stamp.logical,stamp.deviceId,stamp.operationId,reminder.id,reminder.userId]);
+  await recordReminderSyncChange(await get('SELECT * FROM reminders WHERE id = ?', [reminder.id]),'upsert');
 }
 
 async function persistReminderOccurrence(reminder) {

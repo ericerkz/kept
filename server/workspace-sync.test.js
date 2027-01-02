@@ -44,6 +44,22 @@ test('protocol v2 catalog replay, ownership, tombstones, v1 compatibility and re
   const advanced=(await send([occurrence]))[0];assert.equal(advanced.ok,true);assert.equal(advanced.canonical.scheduleVersion,1,'native progress does not edit the schedule definition');
   assert.ok(Date.parse(advanced.canonical.dueAtUtc)>Date.now());
   assert.deepEqual((await send([occurrence]))[0],advanced);
+  // A location reminder goes off on arrival or leaving, at no scheduled time (#273).
+  for (const locationTrigger of ['arrive','leave']) {
+    const id=`place-${locationTrigger}`,place={noteSyncId:null,dueAtUtc:null,timezone:'UTC',status:'pending',title:'Buy milk',locationName:'Shop',latitude:45.5,longitude:-73.5,radiusMeters:120,locationTrigger};
+    assert.equal((await send([mutation('reminder.upsert',id,place)]))[0].ok,true);
+    const went=new Date(Date.now()-1000).toISOString(),trigger=(payload={})=>mutation('reminder.occurrence',id,{...place,occurrenceId:`${id}@${went}#v1`,occurrenceDueAtUtc:went,scheduleVersion:1,...payload});
+    assert.equal((await send([trigger({occurrenceId:`other@${went}#v1`})]))[0].ok,false,'an occurrence of something else is still refused');
+    const fired=(await send([trigger()]))[0];
+    assert.equal(fired.ok,true,fired.error);
+    assert.equal(fired.canonical.status,'fired');assert.equal(fired.canonical.dueAtUtc,null,'it gains no due date');assert.equal(fired.canonical.scheduleVersion,1);
+    assert.equal((await send([trigger()]))[0].ok,true,'reporting it again is harmless');
+    // Set again for the next visit: a late report of the last one leaves it alone.
+    const again=mutation('reminder.upsert',id,place,Date.now()+60000);assert.equal((await send([again]))[0].canonical.status,'pending');
+    assert.equal((await send([trigger()]))[0].canonical.status,'pending');
+    await send([mutation('reminder.upsert',id,{...place,status:'dismissed'},Date.now()+120000)]);
+    assert.equal((await send([trigger()]))[0].canonical.status,'dismissed');
+  }
   const other=await request('/users',{...credentials,username:'other'},'POST',201);
   const otherToken=(await request('/auth/login',{username:'other',password:credentials.password})).token;
   const denied=await request('/sync/mutations',{protocolVersion:2,mutations:[mutation('note.upsert','existing',{id:before[0].id,noteTitle:'Hacked'})]},'POST',200,otherToken);

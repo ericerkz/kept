@@ -223,6 +223,19 @@ test('native reminder occurrences keep the schedule version; external edits pres
  assert.equal((await store.listConflicts(workspace.partition)).length,1);
 });
 
+test('a location reminder that went off is done, and gains no due date',async()=>{
+ for(const [mode,dueAtUtc] of [['server',null],['local',null],['server','2099-01-01T09:00:00.000Z']]){
+  const store=createStore(),workspace=mode==='local'?local():await store.ensureServerWorkspace('server|1');
+  if(mode==='local')await store.saveWorkspace(workspace);
+  await store.commitMutation(workspace,'reminder.upsert','place',{noteId:null,dueAtUtc,scheduleVersion:1,title:'Buy milk',status:'pending',locationName:'Shop',latitude:45.5,longitude:-73.5,locationTrigger:'arrive'});
+  const went='2026-12-29T09:00:00.000Z',action={actionId:'arrived',workspaceId:workspace.id,generation:workspace.generation,sequence:1,kind:'reminder.occurrence',targetSyncId:'place',payload:{dueAtUtc:went,occurrenceId:`place@${went}#v1`,scheduleVersion:1}};
+  await store.commitMutation(workspace,'reminder.occurrence','place',{status:'fired',dueAtUtc:went},{action});
+  const [reminder]=await store.listReminders(workspace.partition);
+  assert.equal(reminder.status,'fired');assert.equal(reminder.dueAtUtc,dueAtUtc);assert.equal(reminder.lastOccurrenceId,action.payload.occurrenceId);
+  if(mode==='server')assert.equal((await store.listOutbox(workspace.partition)).find(entry=>entry.type==='reminder.occurrence').payload.occurrenceDueAtUtc,went);
+ }
+});
+
 test('an additive schema upgrade preserves an existing outbox, cursor and blob',async()=>{
  const {IDBFactory}=require('fake-indexeddb');const factory=new IDBFactory();
  const old=await new Promise((resolve,reject)=>{const request=factory.open('kept-offline-v1',1);request.onupgradeneeded=()=>{for(const name of ['notes','reminders','attachments','savedPlaces','outbox','blobs','syncState']){const store=request.result.createObjectStore(name,{keyPath:'key'});store.createIndex('partition','partition');}};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});

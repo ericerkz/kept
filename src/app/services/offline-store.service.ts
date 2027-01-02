@@ -910,7 +910,9 @@ export class OfflineStoreService {
             if (action.kind === 'reminder.occurrence') {
               if (Number(current.scheduleVersion || 1) !== Number(action.payload['scheduleVersion'])) throw new Error('The reminder schedule changed.');
               const due = action.payload['dueAtUtc'];
-              if (current.lastOccurrenceId !== action.payload['occurrenceId'] && (!due || Date.parse(String(due)) >= Date.parse(current.dueAtUtc || ''))) {
+              // A location reminder goes off on arriving or leaving: that time isn't a due date (#273).
+              if (current.locationName) merged.dueAtUtc = current.dueAtUtc;
+              if (current.lastOccurrenceId !== action.payload['occurrenceId'] && (!due || current.locationName || Date.parse(String(due)) >= Date.parse(current.dueAtUtc || ''))) {
                 merged.status = action.payload['nextDueAtUtc'] ? 'pending' : 'fired';
                 if (action.payload['nextDueAtUtc']) merged.dueAtUtc = action.payload['nextDueAtUtc'];
                 merged.lastOccurrenceId = action.payload['occurrenceId'];
